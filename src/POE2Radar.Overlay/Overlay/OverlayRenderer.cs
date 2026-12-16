@@ -112,7 +112,7 @@ public sealed class OverlayRenderer : IDisposable
             {
                 DrawNameplates(rt, ctx);                   // world-space HP bars over hostile mobs
                 DrawItemLabels(rt, ctx);                   // priced unique drops over their loot icons
-                if (ctx.Map.IsVisible)
+                if (ctx.RadarMapVisible)
                     DrawMap(rt, ctx);                      // terrain + dots + on-map path polylines
                 else
                     DrawPathsWorld(rt, ctx);               // ground waypoints + lines when the map is closed
@@ -989,11 +989,12 @@ public sealed class OverlayRenderer : IDisposable
 
     private void DrawMap(ID2D1RenderTarget rt, RenderContext ctx)
     {
-        // MapCenter = window center + DefaultShift(0,-20) + Shift + manual offset.
+        // Radar projection is independent from the game's map panel. Keep it centered and let only
+        // the dashboard calibration (ScaleMul/OffsetX/OffsetY) affect its position and scale.
         var center = new NumVec2(
-            ctx.WindowWidth  * 0.5f + ctx.Map.ShiftX + ctx.OffsetX,
-            ctx.WindowHeight * 0.5f + ctx.Map.ShiftY - 20f + ctx.OffsetY);
-        var scale = ctx.Map.Zoom * (ctx.WindowHeight / 677f) * ctx.ScaleMul;
+            ctx.WindowWidth  * 0.5f + ctx.OffsetX,
+            ctx.WindowHeight * 0.5f + ctx.OffsetY);
+        var scale = (ctx.WindowHeight / 677f) * ctx.ScaleMul;
         var player = ctx.PlayerGrid;
 
         // Terrain bitmap, projected via the same affine grid→screen transform.

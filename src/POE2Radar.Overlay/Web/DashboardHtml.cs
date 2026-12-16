@@ -600,6 +600,17 @@ internal static class DashboardHtml
             <div class="row"><div class="rl hint-row">Adjust here &mdash; changes apply live (no in-game hotkeys).</div></div>
           </div>
           <div class="card">
+            <h3>Hotkeys</h3>
+            <div class="row"><div class="rl">Toggle radar map<small>independent of the in-game map</small></div><input class="numin hotkeyin" maxlength="3" data-set="radarToggleKey"></div>
+            <div class="row"><div class="rl">Add nearest route target</div><input class="numin hotkeyin" maxlength="3" data-set="addNearestKey"></div>
+            <div class="row"><div class="rl">Clear route targets</div><input class="numin hotkeyin" maxlength="3" data-set="clearPathsKey"></div>
+            <div class="row"><div class="rl">Toggle auto-flask</div><input class="numin hotkeyin" maxlength="3" data-set="autoFlaskToggleKey"></div>
+            <div class="row"><div class="rl">Quit overlay</div><input class="numin hotkeyin" maxlength="3" data-set="quitKey"></div>
+            <div class="row"><div class="rl">Inspect Atlas tile</div><input class="numin hotkeyin" maxlength="3" data-set="atlasInspectKey"></div>
+            <div class="row"><div class="rl">Open dashboard</div><input class="numin hotkeyin" maxlength="3" data-set="dashboardKey"></div>
+            <div class="row"><div class="rl hint-row">Enter a key such as F5, F12, A, or 1. Keep each action on a different key.</div></div>
+          </div>
+          <div class="card">
             <h3>Auto-Flask</h3>
             <div class="row"><div class="rl">Life flask triggers on<small>which pool the life flask key watches &mdash; ES is ignored if your build has none</small></div>
               <select class="numin selin" data-set="lifeFlaskMode">
@@ -758,6 +769,7 @@ async function loadSettings(){
     $$('[data-set]').forEach(el=>{
       const k=el.dataset.set;
       if(el.type==='checkbox') el.checked=!!s[k];
+      else if(el.classList.contains('hotkeyin')) el.value=vkToHotkey(s[k]);
       else if(el.classList.contains('keyin')) el.value=vkToChar(s[k]);
       else if(s[k]!==undefined) el.value=s[k];
     });
@@ -878,6 +890,7 @@ function wireSettings(){
   $$('[data-set]').forEach(el=>{
     const k=el.dataset.set;
     if(el.type==='checkbox') el.onchange=()=>saveSetting(k,el.checked);
+    else if(el.classList.contains('hotkeyin')) el.onchange=()=>{ const vk=hotkeyToVk(el.value); if(vk) saveSetting(k,vk); el.value=vkToHotkey(vk); };
     else if(el.classList.contains('keyin')) el.onchange=()=>{ const vk=charToVk(el.value); if(vk) saveSetting(k,vk); el.value=vkToChar(vk); };
     else if(el.tagName==='SELECT') el.onchange=()=>saveSetting(k,el.value); // string value (e.g. flask mode)
     else el.onchange=()=>{ const v=parseFloat(el.value); if(!isNaN(v)) saveSetting(k,v); };
@@ -886,6 +899,8 @@ function wireSettings(){
 // Flask key inputs accept a single character ('1'-'9', letters) → Win32 VK (== ASCII of uppercase).
 const charToVk = s => { const c=(s||'').trim().toUpperCase().charCodeAt(0); return isNaN(c)?0:c; };
 const vkToChar = v => v ? String.fromCharCode(v) : '';
+const hotkeyToVk = s => { const t=(s||'').trim().toUpperCase(); const f=t.match(/^F([1-9]|1[0-2])$/); if(f) return 0x70+Number(f[1])-1; return t.length===1 && /^[A-Z0-9]$/.test(t) ? t.charCodeAt(0) : 0; };
+const vkToHotkey = v => v>=0x70&&v<=0x7B ? 'F'+(v-0x70+1) : vkToChar(v);
 
 /* ── icon / HP-bar / mechanics editors (nested objects: POST the whole {styles}/{hpBars}) ── */
 let styles=null, hpBars=null, terrain=null;

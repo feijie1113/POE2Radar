@@ -115,6 +115,7 @@ public sealed record RenderContext(
     // local player is filtered out of that), so it's correct even when alive/dead state changes.
     Vector3? PlayerWorld,
     Poe2Live.MapUi Map,
+    bool RadarMapVisible,
     IReadOnlyList<Poe2Live.EntityDot> Entities,
     IReadOnlyList<Poe2Live.Landmark> Landmarks,
     uint AreaHash,

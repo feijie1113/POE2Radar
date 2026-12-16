@@ -141,6 +141,7 @@ public sealed class RadarApp : IDisposable
     private readonly object _atlasLock = new();
     private readonly HashSet<nint> _atlasSel = new();   // selected node element addresses (from the dashboard)
     private DateTime _nextInspectAt = DateTime.MinValue; // F10 hotkey debounce (render thread)
+    private DateTime _nextRadarToggleAt = DateTime.MinValue;
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
     // (and routes between them through the connection graph), 3rd resets. Stored by GRID coord so they
     // survive pan/zoom and the tiles going off-screen. Written by F10 (render thread), read by UpdateAtlas
@@ -242,8 +243,6 @@ public sealed class RadarApp : IDisposable
     // at the palette size so colors stay distinct (and per-tick planning stays bounded). On a zone
     // change the selection is cleared, then the persistent auto-nav patterns re-select matching
     // targets in the new zone.
-    private const int AddNearestVk = 0x75; // F6
-    private const int ClearPathsVk = 0x76; // F7
     private const int MaxSelectedTargets = 8; // == OverlayRenderer.PathPalette.Length
     // Background A* replanner (single reused PathPlanner on a worker thread) + one RouteTracker per
     // selected id. The tick thread does only CHEAP per-tick maintenance (cursor advance) and rebuilds
@@ -1216,6 +1215,7 @@ public sealed class RadarApp : IDisposable
             PlayerGrid: player,
             PlayerWorld: playerWorld,
             Map: map,
+            RadarMapVisible: _settings.RadarMapVisible,
             Entities: entities,
             Landmarks: landmarks,
             AreaHash: _areaHash,
@@ -1740,8 +1740,16 @@ public sealed class RadarApp : IDisposable
     /// Map calibration is web-config-only (no in-game keys, to avoid accidental presses).</summary>
     private void HandleHotkeys()
     {
+        // Independent radar-map visibility toggle (F5 by default). This never changes the game's map.
+        if (Down(_settings.RadarToggleKey) && DateTime.UtcNow >= _nextRadarToggleAt)
+        {
+            _settings.RadarMapVisible = !_settings.RadarMapVisible;
+            _nextRadarToggleAt = DateTime.UtcNow.AddMilliseconds(300);
+            _settings.Save();
+        }
+
         // F8 master kill-switch for auto-flask (debounced).
-        if (_inputEnabled && Down(0x77) && DateTime.UtcNow >= _nextToggleAt)
+        if (_inputEnabled && Down(_settings.AutoFlaskToggleKey) && DateTime.UtcNow >= _nextToggleAt)
         {
             _autoFlask = !_autoFlask;
             _nextToggleAt = DateTime.UtcNow.AddMilliseconds(300);
@@ -1750,11 +1758,11 @@ public sealed class RadarApp : IDisposable
             Console.WriteLine($"\nAuto-flask: {(_autoFlask ? "ON" : "OFF")}");
         }
         // F9 quits the overlay (besides the tray-icon Exit).
-        if (Down(0x78)) { Console.WriteLine("\nF9 — exiting."); RequestShutdown(); }
+        if (Down(_settings.QuitKey)) { Console.WriteLine("\nQuit hotkey — exiting."); RequestShutdown(); }
 
         // F12 opens the web dashboard in the default browser — only while PoE2 is the foreground
         // window (debounced). Purely launches a browser; sends nothing to the game.
-        if (Down(0x7B) && DateTime.UtcNow >= _nextBrowserAt
+        if (Down(_settings.DashboardKey) && DateTime.UtcNow >= _nextBrowserAt
             && _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd)
         {
             _nextBrowserAt = DateTime.UtcNow.AddMilliseconds(800);
@@ -1765,12 +1773,12 @@ public sealed class RadarApp : IDisposable
         // Both debounced.
         if (DateTime.UtcNow >= _nextPathKeyAt)
         {
-            if (Down(AddNearestVk))
+            if (Down(_settings.AddNearestKey))
             {
                 AddNearestPathTarget();
                 _nextPathKeyAt = DateTime.UtcNow.AddMilliseconds(300);
             }
-            else if (Down(ClearPathsVk))
+            else if (Down(_settings.ClearPathsKey))
             {
                 ClearPathTargets();
                 _nextPathKeyAt = DateTime.UtcNow.AddMilliseconds(300);
@@ -1779,7 +1787,7 @@ public sealed class RadarApp : IDisposable
 
         // Atlas tile inspector: F10 = dump the tile under the cursor (map/content/biome/flags) as an
         // on-atlas tooltip so you can see what to set as a web-UI filter.
-        if (Down(0x79) && DateTime.UtcNow >= _nextInspectAt) // F10
+        if (Down(_settings.AtlasInspectKey) && DateTime.UtcNow >= _nextInspectAt)
         {
             _nextInspectAt = DateTime.UtcNow.AddMilliseconds(250);
             AtlasRoutePick();

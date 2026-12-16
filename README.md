@@ -73,10 +73,11 @@ Reading another process generally requires running the overlay **as Administrato
 To **exit**: right-click the **POE2Radar system-tray icon → Exit**, or press **F9** (or close the
 console window).
 
-Hotkeys: **F8** toggles auto-flask; **F9** quits; **F12** opens the web dashboard; **F6** routes to
-the nearest landmark/POI and **F7** clears routes; **F10** (with the Atlas open) inspects the
-hovered tile and sets a route start/end. All other settings live in the dashboard (no calibration
-hotkeys, to avoid accidental presses).
+Hotkeys default to **F5** toggle the independent radar map, **F6** add the nearest route target,
+**F7** clear routes, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
+**F12** open the dashboard. They can be edited in the dashboard's Settings tab. The radar map
+stays centered and ignores the in-game map toggle, zoom, and pan; dashboard calibration defaults to
+0.5 scale and zero offset.
 
 ## Architecture
 

@@ -489,6 +489,13 @@ public sealed class ApiServer : IDisposable
         scaleMul = _settings.ScaleMul,
         offX = _settings.OffX,
         offY = _settings.OffY,
+        radarToggleKey = _settings.RadarToggleKey,
+        addNearestKey = _settings.AddNearestKey,
+        clearPathsKey = _settings.ClearPathsKey,
+        autoFlaskToggleKey = _settings.AutoFlaskToggleKey,
+        quitKey = _settings.QuitKey,
+        atlasInspectKey = _settings.AtlasInspectKey,
+        dashboardKey = _settings.DashboardKey,
         lifeFlaskMode = _settings.LifeFlaskMode,
         lifeThresholdPct = _settings.LifeThresholdPct,
         esThresholdPct = _settings.EsThresholdPct,
@@ -536,6 +543,13 @@ public sealed class ApiServer : IDisposable
                 case "scaleMul" when TryFloat(p.Value, out var f): _settings.ScaleMul = f; applied.Add(p.Name); break;
                 case "offX" when TryFloat(p.Value, out var f): _settings.OffX = f; applied.Add(p.Name); break;
                 case "offY" when TryFloat(p.Value, out var f): _settings.OffY = f; applied.Add(p.Name); break;
+                case "radarToggleKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.RadarToggleKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
+                case "addNearestKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.AddNearestKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
+                case "clearPathsKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.ClearPathsKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
+                case "autoFlaskToggleKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.AutoFlaskToggleKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
+                case "quitKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.QuitKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
+                case "atlasInspectKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.AtlasInspectKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
+                case "dashboardKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.DashboardKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
                 case "showMonsters" when TryBool(p.Value, out var b): _settings.ShowMonsters = b; applied.Add(p.Name); break;
                 case "showTerrain" when TryBool(p.Value, out var b): _settings.ShowTerrain = b; applied.Add(p.Name); break;
                 case "showPlayerBlip" when TryBool(p.Value, out var b): _settings.ShowPlayerBlip = b; applied.Add(p.Name); break;
@@ -593,6 +607,15 @@ public sealed class ApiServer : IDisposable
         if (applied.Count > 0) _settings.Save();
         return applied.ToArray();
     }
+
+    private bool IsHotkeyAvailable(int key, string edited) =>
+        (edited == "radarToggleKey" || key != _settings.RadarToggleKey) &&
+        (edited == "addNearestKey" || key != _settings.AddNearestKey) &&
+        (edited == "clearPathsKey" || key != _settings.ClearPathsKey) &&
+        (edited == "autoFlaskToggleKey" || key != _settings.AutoFlaskToggleKey) &&
+        (edited == "quitKey" || key != _settings.QuitKey) &&
+        (edited == "atlasInspectKey" || key != _settings.AtlasInspectKey) &&
+        (edited == "dashboardKey" || key != _settings.DashboardKey);
 
     private static readonly Regex HexColor = new("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
 

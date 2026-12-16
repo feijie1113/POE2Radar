@@ -59,9 +59,20 @@ public sealed class RadarSettings
     public bool HpBarUnique { get; set; } = true;
 
     // ── Projection calibration (PageUp/Down = scale, arrows = offset, Home = reset). ──
-    public float ScaleMul { get; set; } = 1.0f;
+    public float ScaleMul { get; set; } = 0.5f;
     public float OffX { get; set; } = 0f;
     public float OffY { get; set; } = 0f;
+
+    // Independent radar map visibility and controls. The projection remains player-centered and no
+    // longer follows the game's map toggle, zoom, or pan offsets.
+    public bool RadarMapVisible { get; set; } = false;
+    public int RadarToggleKey { get; set; } = 0x74; // F5
+    public int AddNearestKey { get; set; } = 0x75; // F6
+    public int ClearPathsKey { get; set; } = 0x76; // F7
+    public int AutoFlaskToggleKey { get; set; } = 0x77; // F8
+    public int QuitKey { get; set; } = 0x78; // F9
+    public int AtlasInspectKey { get; set; } = 0x79; // F10
+    public int DashboardKey { get; set; } = 0x7B; // F12
 
     // Draw the overlay even when PoE2 isn't the foreground window (e.g. while tweaking the dashboard).
     // Auto-flask stays foreground-gated regardless (safety). Default off (overlay hides when unfocused).
