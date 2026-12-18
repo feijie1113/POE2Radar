@@ -78,7 +78,7 @@ Hotkeys default to **F5** toggle the independent radar map, **F6** add the neare
 **F7** clear routes, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
 **F12** open the dashboard. They can be edited in the dashboard's Settings tab. The radar map
 stays centered and ignores the in-game map toggle, zoom, and pan; dashboard calibration defaults to
-0.5 scale and zero offset.
+0.5 scale and zero offset. Radar-map opacity is adjustable in the dashboard (default 100%).
 
 ## Architecture
 

@@ -670,16 +670,17 @@ public sealed class OverlayRenderer : IDisposable
     /// <summary>Runeshape-monolith map markers: a value-coloured ring with the hole count N inside, and a
     /// "{best} ex · {reward}" label to the right. Drawn on the big map (grid → screen via the same
     /// projection as entity dots / landmarks). Augments the generic POI dot with the monolith's value.</summary>
-    private void DrawMonoliths(ID2D1RenderTarget rt, RenderContext ctx, NumVec2 player, NumVec2 center, float scale)
+    private void DrawMonoliths(ID2D1RenderTarget rt, RenderContext ctx, NumVec2 player, NumVec2 center, float scale, float opacity)
     {
         if (ctx.Monoliths is not { Count: > 0 } monos) return;
         foreach (var m in monos)
         {
             var p = Project(new NumVec2(m.Grid.X, m.Grid.Y), player, center, scale);
-            _bStyle!.Color = ColorFromU(m.Color);
+            _bStyle!.Color = MultiplyAlpha(ColorFromU(m.Color), opacity);
             rt.DrawEllipse(new Ellipse(p, 9f, 9f), _bStyle, 2.4f);          // value-coloured ring
+            _bStyle.Color = MultiplyAlpha(_bText!.Color, opacity);
             rt.DrawText(m.Holes.ToString(), _tf!,                           // N badge (white) inside the ring
-                new Rect(p.X - 4f, p.Y - 8f, p.X + 10f, p.Y + 8f), _bText!, DrawTextOptions.Clip);
+                new Rect(p.X - 4f, p.Y - 8f, p.X + 10f, p.Y + 8f), _bStyle, DrawTextOptions.Clip);
             var label = m.BestEx > 0 ? $"{m.BestEx:F0}ex · {m.BestName}" : $"{m.AnchorName} {m.Holes}h";
             rt.DrawText(label, _tf!, new Rect(p.X + 13f, p.Y - 8f, p.X + 340f, p.Y + 9f), _bStyle, DrawTextOptions.Clip);
         }
@@ -1002,7 +1003,7 @@ public sealed class OverlayRenderer : IDisposable
                 var ey = (p01 - p00) / t.Height;
                 var prev = rt.Transform;
                 rt.Transform = new Matrix3x2(ex.X, ex.Y, ey.X, ey.Y, p00.X, p00.Y);
-                rt.DrawBitmap(bmp, 1f, BitmapInterpolationMode.Linear, new Rect(0, 0, t.Width, t.Height));
+                rt.DrawBitmap(bmp, ctx.RadarMapOpacity, BitmapInterpolationMode.Linear, new Rect(0, 0, t.Width, t.Height));
                 rt.Transform = prev;
             }
         }
@@ -1020,7 +1021,7 @@ public sealed class OverlayRenderer : IDisposable
             if (rule is null || rule.Hide) continue;
 
             var p = Project(new NumVec2(e.Grid.X, e.Grid.Y), player, center, scale);
-            _bStyle!.Color = ParseColor(rule.Color, rule.Opacity);
+            _bStyle!.Color = MultiplyAlpha(ParseColor(rule.Color, rule.Opacity), ctx.RadarMapOpacity);
             DrawIcon(rt, rule.Shape, p, rule.Size, _bStyle, filled: true);
             if (!string.IsNullOrEmpty(rule.Label))
                 rt.DrawText(rule.Label, _tf!, new Rect(p.X + 7, p.Y - 7, p.X + 240, p.Y + 9), _bStyle, DrawTextOptions.Clip);
@@ -1034,14 +1035,14 @@ public sealed class OverlayRenderer : IDisposable
         var lmStyle = ctx.Styles.Landmark;
         if (lmStyle.Enabled || ctx.ResolveTile != null)
         {
-            var defColor = ParseColor(lmStyle.Color, lmStyle.Opacity);
+            var defColor = MultiplyAlpha(ParseColor(lmStyle.Color, lmStyle.Opacity), ctx.RadarMapOpacity);
             foreach (var lm in ctx.Landmarks)
             {
                 var tr = ctx.ResolveTile?.Invoke(lm.Path);
                 if (tr is { Hide: true }) continue;                 // a tile rule hides this landmark
                 if (tr is null && !lmStyle.Enabled) continue;       // no rule + default layer off → skip
                 var shape = tr?.Shape ?? lmStyle.Shape;
-                var color = tr != null ? ParseColor(tr.Color, tr.Opacity) : defColor;
+                var color = tr != null ? MultiplyAlpha(ParseColor(tr.Color, tr.Opacity), ctx.RadarMapOpacity) : defColor;
                 var size  = tr?.Size ?? lmStyle.Size;
                 var p = Project(new NumVec2(lm.Center.X, lm.Center.Y), player, center, scale);
                 _bStyle!.Color = color;
@@ -1056,14 +1057,19 @@ public sealed class OverlayRenderer : IDisposable
         // Draw-only guidance routes: one full smoothed A* polyline per selected landmark, each in its
         // own legend color (precomputed by RadarApp). Drawn whenever a target is selected (selecting =
         // intent to navigate); not gated on ShowPath.
-        DrawPaths(rt, ctx, player, center, scale);
+        DrawPaths(rt, ctx, player, center, scale, ctx.RadarMapOpacity);
 
         // Runeshape monoliths: value-coloured ring + N badge + value/reward label.
-        DrawMonoliths(rt, ctx, player, center, scale);
+        DrawMonoliths(rt, ctx, player, center, scale, ctx.RadarMapOpacity);
 
         // Player blip on top (toggleable — some prefer no self-marker).
         if (ctx.ShowPlayerBlip)
+        {
+            var playerColor = _bPlayer!.Color;
+            _bPlayer.Color = MultiplyAlpha(playerColor, ctx.RadarMapOpacity);
             rt.FillEllipse(new Ellipse(center, 5f, 5f), _bPlayer!);
+            _bPlayer.Color = playerColor;
+        }
     }
 
     /// <summary>
@@ -1071,12 +1077,12 @@ public sealed class OverlayRenderer : IDisposable
     /// (grid → screen), drawn in that landmark's legend color (<see cref="PathColor"/>). Routes are
     /// precomputed per-target by RadarApp; here we just project and stroke them.
     /// </summary>
-    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, NumVec2 player, NumVec2 center, float scale)
+    private void DrawPaths(ID2D1RenderTarget rt, RenderContext ctx, NumVec2 player, NumVec2 center, float scale, float opacity)
     {
         foreach (var path in ctx.SelectedPaths)
         {
             if (path.Points.Count < 1) continue;
-            _bPath!.Color = PathColor(path.ColorSlot);
+            _bPath!.Color = MultiplyAlpha(PathColor(path.ColorSlot), opacity);
             // Anchor the line head at the live player marker (center) so the route stays attached to the
             // player every frame, even between world-rate cursor updates / replans.
             NumVec2? prev = center;
@@ -1196,6 +1202,7 @@ public sealed class OverlayRenderer : IDisposable
     }
 
     private static Color4 WithAlpha(Color4 c, float a) => new(c.R, c.G, c.B, a);
+    private static Color4 MultiplyAlpha(Color4 c, float multiplier) => new(c.R, c.G, c.B, c.A * Math.Clamp(multiplier, 0f, 1f));
 
     private static NumVec2 Project(NumVec2 cell, NumVec2 player, NumVec2 center, float scale)
     {

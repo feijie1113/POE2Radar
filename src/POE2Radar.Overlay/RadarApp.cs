@@ -155,7 +155,6 @@ public sealed class RadarApp : IDisposable
     // Live atlas zoom (= canvas/node scale @ +0x130; 0.85 max-out … larger zoomed in). relPos is read
     // live (pan baked in) and the projection scales by this zoom, so rings track pan AND zoom.
     private volatile float _atlasZoom = 0.85f;
-    private volatile UpdateChecker.Result? _update;   // GitHub version check (best-effort, set async at startup)
     // Atlas projection is derived live from the game window height (UIscale = winH/1600 × live zoom) in
     // AtlasProjection — resolution-correct, no calibration. (The 1080p reference: scale = (1080/1600)×0.85
     // ≈ 0.574 at max zoom-out, offset 0.)
@@ -610,20 +609,9 @@ public sealed class RadarApp : IDisposable
                           + "F8=auto-flask  F9=quit  F12=open dashboard");
         Console.WriteLine("         F10 (Atlas open) = inspect hovered tile (dumps map name + code + content"
                           + " to console for web-UI filters) and set route START->END (3rd press resets)");
-        // Best-effort version check against GitHub (non-blocking; never fails startup).
-        _ = Task.Run(async () =>
-        {
-            var u = await UpdateChecker.CheckAsync();
-            _update = u;
-            if (u.UpdateAvailable)
-                Console.WriteLine($"\n*** UPDATE AVAILABLE: {u.Latest} — you have v{u.Current}. Download: {u.Url} ***\n");
-            else
-                Console.WriteLine($"POE2Radar v{u.Current}" + (u.Latest != null ? " (up to date)." : " (update check unavailable)."));
-        });
     }
 
-    /// <summary>API (/api/version): this build's version + the latest known on GitHub + a download URL.
-    /// Lets the dashboard show an "update available" banner. Null-ish until the async check completes.</summary>
+    /// <summary>API compatibility payload: reports this build's version without checking upstream releases.</summary>
     /// <summary>PriceBook status for the dashboard ground-item panel.</summary>
     private object PricesJson() => new
     {
@@ -638,13 +626,12 @@ public sealed class RadarApp : IDisposable
 
     private object VersionJson()
     {
-        var u = _update;
         return new
         {
-            current = u?.Current ?? UpdateChecker.Current,
-            latest = u?.Latest,
-            updateAvailable = u?.UpdateAvailable ?? false,
-            url = u?.Url ?? UpdateChecker.ReleasesPage,
+            current = typeof(RadarApp).Assembly.GetName().Version?.ToString() ?? "?",
+            latest = (string?)null,
+            updateAvailable = false,
+            url = "",
         };
     }
 
@@ -1171,6 +1158,7 @@ public sealed class RadarApp : IDisposable
             PlayerWorld: playerWorld,
             Map: map,
             RadarMapVisible: _settings.RadarMapVisible,
+            RadarMapOpacity: _settings.RadarMapOpacity,
             Entities: entities,
             Landmarks: landmarks,
             AreaHash: _areaHash,

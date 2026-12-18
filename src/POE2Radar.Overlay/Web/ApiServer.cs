@@ -61,7 +61,7 @@ public sealed class ApiServer : IDisposable
     private readonly Action<IReadOnlyList<long>>? _atlasSelect;
     // Atlas highlight rules (tag + colour + track/arrow) — only matching nodes draw in-game; loopback-gated.
     private readonly Action<IReadOnlyList<(string tag, string color, bool track, bool nav, bool arrow)>>? _atlasHighlight;
-    // Version/update info provider ({current, latest, updateAvailable, url}) for the dashboard banner.
+    // Optional version payload provider; the custom build reports its own version without upstream checks.
     private readonly Func<object>? _version;
     private volatile bool _running;
 
@@ -348,7 +348,7 @@ public sealed class ApiServer : IDisposable
                 break;
 
             case "/api/version":
-                // This build's version + latest known on GitHub + download URL (for the update banner).
+                // Compatibility endpoint. The custom build never checks upstream releases.
                 Write(ctx, 200, JsonSerializer.Serialize(_version?.Invoke() ?? new { current = "?", latest = (string?)null, updateAvailable = false, url = "" }, Json));
                 break;
 
@@ -489,6 +489,7 @@ public sealed class ApiServer : IDisposable
         scaleMul = _settings.ScaleMul,
         offX = _settings.OffX,
         offY = _settings.OffY,
+        radarMapOpacity = _settings.RadarMapOpacity,
         radarToggleKey = _settings.RadarToggleKey,
         addNearestKey = _settings.AddNearestKey,
         clearPathsKey = _settings.ClearPathsKey,
@@ -543,6 +544,7 @@ public sealed class ApiServer : IDisposable
                 case "scaleMul" when TryFloat(p.Value, out var f): _settings.ScaleMul = f; applied.Add(p.Name); break;
                 case "offX" when TryFloat(p.Value, out var f): _settings.OffX = f; applied.Add(p.Name); break;
                 case "offY" when TryFloat(p.Value, out var f): _settings.OffY = f; applied.Add(p.Name); break;
+                case "radarMapOpacity" when TryFloat(p.Value, out var f): _settings.RadarMapOpacity = Math.Clamp(f, 0f, 1f); applied.Add(p.Name); break;
                 case "radarToggleKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.RadarToggleKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
                 case "addNearestKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.AddNearestKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;
                 case "clearPathsKey" when TryInt(p.Value, out var n) && IsHotkeyAvailable(n, p.Name): _settings.ClearPathsKey = Math.Clamp(n, 1, 255); applied.Add(p.Name); break;

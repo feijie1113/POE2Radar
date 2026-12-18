@@ -343,10 +343,6 @@ internal static class DashboardHtml
 </style>
 </head>
 <body>
-<a id="updateBanner" href="#" target="_blank" rel="noopener" hidden
-   style="display:none;align-items:center;gap:10px;padding:9px 16px;margin:0;background:#e0b341;color:#1a1400;font-weight:600;text-decoration:none">
-  <span>&#x2B06; Update available</span><span id="updateMsg" style="font-weight:400"></span><span style="margin-left:auto;text-decoration:underline">Download &rarr;</span>
-</a>
 <div class="shell">
   <header>
     <div class="mark">
@@ -598,6 +594,8 @@ internal static class DashboardHtml
               <input class="numin" type="number" step="0.01" data-set="scaleMul"></div>
             <div class="row"><div class="rl">Offset X</div><input class="numin" type="number" step="1" data-set="offX"></div>
             <div class="row"><div class="rl">Offset Y</div><input class="numin" type="number" step="1" data-set="offY"></div>
+            <div class="row"><div class="rl">Radar map opacity<small>100% = fully visible</small></div>
+              <span style="display:flex;align-items:center;gap:8px"><input class="opacityin" type="range" min="0" max="100" step="1" data-set="radarMapOpacity"><span id="radarOpacityValue">100%</span></span></div>
             <div class="row"><div class="rl hint-row">Adjust here &mdash; changes apply live (no in-game hotkeys).</div></div>
           </div>
           <div class="card">
@@ -771,6 +769,7 @@ async function loadSettings(){
       const k=el.dataset.set;
       if(el.type==='checkbox') el.checked=!!s[k];
       else if(el.classList.contains('hotkeyin')) el.value=vkToHotkey(s[k]);
+      else if(el.classList.contains('opacityin')) { el.value=Math.round((s[k]??1)*100); $('#radarOpacityValue').textContent=el.value+'%'; }
       else if(el.classList.contains('keyin')) el.value=vkToChar(s[k]);
       else if(s[k]!==undefined) el.value=s[k];
     });
@@ -892,6 +891,7 @@ function wireSettings(){
     const k=el.dataset.set;
     if(el.type==='checkbox') el.onchange=()=>saveSetting(k,el.checked);
     else if(el.classList.contains('hotkeyin')) el.onchange=()=>{ const vk=hotkeyToVk(el.value); if(vk) saveSetting(k,vk); el.value=vkToHotkey(vk); };
+    else if(el.classList.contains('opacityin')) { el.oninput=()=>$('#radarOpacityValue').textContent=el.value+'%'; el.onchange=()=>saveSetting(k,Number(el.value)/100); }
     else if(el.classList.contains('keyin')) el.onchange=()=>{ const vk=charToVk(el.value); if(vk) saveSetting(k,vk); el.value=vkToChar(vk); };
     else if(el.tagName==='SELECT') el.onchange=()=>saveSetting(k,el.value); // string value (e.g. flask mode)
     else el.onchange=()=>{ const v=parseFloat(el.value); if(!isNaN(v)) saveSetting(k,v); };
@@ -1588,22 +1588,9 @@ function renderState(){
   } else { zn.hidden=true; }
 }
 
-// Update banner: show a download link if a newer version exists on GitHub (best-effort).
-async function checkVersion(){
-  try{
-    const v=await getJSON('/api/version');
-    if(v && v.updateAvailable){
-      const b=$('#updateBanner'); if(!b) return;
-      const m=$('#updateMsg'); if(m) m.textContent=' — '+(v.latest||'')+' (you have v'+(v.current||'?')+')';
-      b.href=v.url||'#'; b.hidden=false; b.style.display='flex';
-    }
-  }catch(e){}
-}
-
 wireSettings(); wireHpBars(); wireTerrain(); wireGround(); wireHover(); wireMono(); wireExchange();
 loadIcons().then(()=>{ loadSettings(); loadFilters(); }); // Rules is the default tab
 tick(); setInterval(tick, 1000);
-checkVersion();
 </script>
 </body>
 </html>

@@ -116,6 +116,7 @@ public sealed record RenderContext(
     Vector3? PlayerWorld,
     Poe2Live.MapUi Map,
     bool RadarMapVisible,
+    float RadarMapOpacity,
     IReadOnlyList<Poe2Live.EntityDot> Entities,
     IReadOnlyList<Poe2Live.Landmark> Landmarks,
     uint AreaHash,

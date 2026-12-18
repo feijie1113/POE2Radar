@@ -62,6 +62,7 @@ public sealed class RadarSettings
     public float ScaleMul { get; set; } = 0.5f;
     public float OffX { get; set; } = 0f;
     public float OffY { get; set; } = 0f;
+    public float RadarMapOpacity { get; set; } = 1f;
 
     // Independent radar map visibility and controls. The projection remains player-centered and no
     // longer follows the game's map toggle, zoom, or pan offsets.
