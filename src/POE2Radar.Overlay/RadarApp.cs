@@ -143,7 +143,7 @@ public sealed class RadarApp : IDisposable
     private readonly HashSet<nint> _atlasSel = new();   // selected node element addresses (from the dashboard)
     private DateTime _nextInspectAt = DateTime.MinValue; // F10 hotkey debounce (render thread)
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
-    private static readonly int[] RadarAdjustmentKeys = { 0x68, 0x64, 0x66, 0x62, 0x67, 0x69 }; // NumPad 8/4/6/2/7/9
+    private static readonly int[] RadarAdjustmentKeys = { 0x68, 0x64, 0x66, 0x62, 0x67, 0x69, 0x61, 0x63 }; // NumPad 8/4/6/2/7/9/1/3
     private readonly HashSet<int> _radarAdjustmentKeysDown = new();
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
     // (and routes between them through the connection graph), 3rd resets. Stored by GRID coord so they
@@ -1775,6 +1775,8 @@ public sealed class RadarApp : IDisposable
         if (RadarAdjustmentKeyPressed(0x62)) { _settings.OffY += 20f; changed = true; } // NumPad 2: down
         if (RadarAdjustmentKeyPressed(0x67)) { _settings.RadarMapOpacity = Math.Max(0f, _settings.RadarMapOpacity - 0.05f); changed = true; } // NumPad 7
         if (RadarAdjustmentKeyPressed(0x69)) { _settings.RadarMapOpacity = Math.Min(1f, _settings.RadarMapOpacity + 0.05f); changed = true; } // NumPad 9
+        if (RadarAdjustmentKeyPressed(0x61)) { _settings.ScaleMul = Math.Max(0.05f, _settings.ScaleMul - 0.05f); changed = true; } // NumPad 1: zoom out
+        if (RadarAdjustmentKeyPressed(0x63)) { _settings.ScaleMul = Math.Min(5f, _settings.ScaleMul + 0.05f); changed = true; } // NumPad 3: zoom in
         if (changed) _settings.Save();
     }
 

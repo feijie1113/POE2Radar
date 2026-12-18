@@ -11,7 +11,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Keep the custom build version aligned with its GitHub release tag. -->
-    <Version>0.19.3.2</Version>
+    <Version>0.19.3.3</Version>
   </PropertyGroup>
 
   <ItemGroup>

@@ -58,7 +58,7 @@ public sealed class RadarSettings
     public bool HpBarRare { get; set; } = true;
     public bool HpBarUnique { get; set; } = true;
 
-    // ── Projection calibration (PageUp/Down = scale, arrows = offset, Home = reset). ──
+    // ── Independent radar projection calibration (dashboard and foreground-gated NumPad shortcuts). ──
     public float ScaleMul { get; set; } = 0.5f;
     public float OffX { get; set; } = 0f;
     public float OffY { get; set; } = 0f;

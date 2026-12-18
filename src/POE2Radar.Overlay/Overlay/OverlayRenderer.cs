@@ -981,7 +981,10 @@ public sealed class OverlayRenderer : IDisposable
         var center = new NumVec2(
             ctx.WindowWidth  * 0.5f + ctx.OffsetX,
             ctx.WindowHeight * 0.5f + ctx.OffsetY);
-        var scale = (ctx.WindowHeight / 677f) * ctx.ScaleMul;
+        // Keep the projection at the game's former default live map zoom (0.5) as a fixed reference.
+        // This preserves existing dashboard calibration while no longer following live game zoom.
+        const float RadarReferenceZoom = 0.5f;
+        var scale = (ctx.WindowHeight / 677f) * RadarReferenceZoom * ctx.ScaleMul;
         var player = ctx.PlayerGrid;
 
         // Terrain bitmap, projected via the same affine grid→screen transform.

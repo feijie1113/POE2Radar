@@ -590,14 +590,15 @@ internal static class DashboardHtml
           </div>
           <div class="card">
             <h3>Map Calibration</h3>
-            <div class="row"><div class="rl">Scale multiplier<small>projection scale of the map overlay</small></div>
+            <div class="row"><div class="rl">Scale multiplier<small>projection scale relative to the fixed map reference</small></div>
               <input class="numin" type="number" step="0.01" data-set="scaleMul"></div>
+            <div class="row"><div class="rl hint-row">Uses a fixed 0.5 reference zoom; in-game map zoom and pan do not affect the radar.</div></div>
             <div class="row"><div class="rl">Offset X</div><input class="numin" type="number" step="1" data-set="offX"></div>
             <div class="row"><div class="rl">Offset Y</div><input class="numin" type="number" step="1" data-set="offY"></div>
             <div class="row"><div class="rl">Radar map opacity<small>100% = fully visible</small></div>
               <span style="display:flex;align-items:center;gap:8px"><input class="opacityin" type="range" min="0" max="100" step="1" data-set="radarMapOpacity"><span id="radarOpacityValue">100%</span></span></div>
-            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; NumPad 7/9 changes opacity by 5% per press.</div></div>
-            <div class="row"><div class="rl hint-row">Adjust here &mdash; changes apply live (no in-game hotkeys).</div></div>
+            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; 7/9 changes opacity by 5%; 1/3 changes scale by 0.05 per press.</div></div>
+            <div class="row"><div class="rl hint-row">Changes apply live. You can also adjust scale, position, and opacity with the NumPad shortcuts while the game is focused.</div></div>
           </div>
           <div class="card">
             <h3>Hotkeys</h3>
