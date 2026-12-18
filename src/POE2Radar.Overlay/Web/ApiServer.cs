@@ -61,7 +61,7 @@ public sealed class ApiServer : IDisposable
     private readonly Action<IReadOnlyList<long>>? _atlasSelect;
     // Atlas highlight rules (tag + colour + track/arrow) — only matching nodes draw in-game; loopback-gated.
     private readonly Action<IReadOnlyList<(string tag, string color, bool track, bool nav, bool arrow)>>? _atlasHighlight;
-    // Optional version payload provider; the custom build reports its own version without upstream checks.
+    // Optional version payload provider; upstream check is passive and never applies updates.
     private readonly Func<object>? _version;
     private volatile bool _running;
 
@@ -348,8 +348,8 @@ public sealed class ApiServer : IDisposable
                 break;
 
             case "/api/version":
-                // Compatibility endpoint. The custom build never checks upstream releases.
-                Write(ctx, 200, JsonSerializer.Serialize(_version?.Invoke() ?? new { current = "?", latest = (string?)null, updateAvailable = false, url = "" }, Json));
+                // Reports local/upstream version status only; it never downloads or applies an update.
+                Write(ctx, 200, JsonSerializer.Serialize(_version?.Invoke() ?? new { current = "?", latest = (string?)null, updateAvailable = false, url = "", checkComplete = true }, Json));
                 break;
 
             case "/api/atlas":

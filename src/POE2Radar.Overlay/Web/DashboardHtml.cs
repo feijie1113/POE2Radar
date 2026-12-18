@@ -524,6 +524,11 @@ internal static class DashboardHtml
 
       <section class="view" data-view="settings" hidden>
         <div class="panel-grid">
+          <div class="card" id="upstreamReleaseCard" style="grid-column:1/-1" hidden>
+            <h3>Author release available</h3>
+            <div class="row"><div class="rl" id="upstreamReleaseText"></div>
+              <a id="upstreamReleaseLink" target="_blank" rel="noopener noreferrer" style="color:var(--poi)">View the original release</a></div>
+          </div>
           <div class="card">
             <h3>Radar Display</h3>
             <div class="row"><div class="rl">Show terrain<small>walkable-terrain bitmap</small></div>
@@ -764,7 +769,32 @@ async function tick(){
 }
 
 /* ── settings tab (writes radar/visual + flask via the loopback-gated /api/settings) ── */
+let upstreamReleasePoll = null;
+async function loadUpstreamRelease(){
+  if(upstreamReleasePoll){clearTimeout(upstreamReleasePoll);upstreamReleasePoll=null;}
+  const card=$('#upstreamReleaseCard');
+  try{
+    const v=await getJSON('/api/version');
+    if(v.updateAvailable && v.latest){
+      $('#upstreamReleaseText').textContent=`The original author released ${v.latest}, newer than this custom build ${v.current}.`;
+      $('#upstreamReleaseLink').href=v.url;
+      $('#upstreamReleaseLink').hidden=false;
+      card.hidden=false;
+    }else if(v.checkComplete){
+      card.hidden=true;
+    }else{
+      $('#upstreamReleaseText').textContent='Checking the original author’s latest release…';
+      $('#upstreamReleaseLink').hidden=true;
+      card.hidden=false;
+      upstreamReleasePoll=setTimeout(loadUpstreamRelease,750);
+    }
+  }catch(e){
+    if(upstreamReleasePoll){clearTimeout(upstreamReleasePoll);upstreamReleasePoll=null;}
+    card.hidden=true;
+  }
+}
 async function loadSettings(){
+  loadUpstreamRelease();
   try{
     const s = await getJSON('/api/settings');
     $$('[data-set]').forEach(el=>{

@@ -82,6 +82,8 @@ stays centered and ignores the in-game map toggle, zoom, and pan; dashboard cali
 Radar-map opacity is adjustable in the dashboard (default 100%).
 With Num Lock on and the game focused, NumPad 8/4/6/2 moves the map by 20 px per press;
 NumPad 7/9 changes opacity by 5%, and NumPad 1/3 changes scale by 0.05 per press.
+At startup the custom build checks the original author's latest GitHub release once (4-second timeout).
+It only shows a notice in the F12 Settings page when the author is ahead; it never downloads or installs updates.
 
 ## Architecture
 

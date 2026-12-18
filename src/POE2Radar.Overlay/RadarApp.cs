@@ -145,6 +145,8 @@ public sealed class RadarApp : IDisposable
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
     private static readonly int[] RadarAdjustmentKeys = { 0x68, 0x64, 0x66, 0x62, 0x67, 0x69, 0x61, 0x63 }; // NumPad 8/4/6/2/7/9/1/3
     private readonly HashSet<int> _radarAdjustmentKeysDown = new();
+    private UpstreamReleaseInfo? _upstreamRelease;
+    private volatile bool _upstreamReleaseCheckComplete;
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
     // (and routes between them through the connection graph), 3rd resets. Stored by GRID coord so they
     // survive pan/zoom and the tiles going off-screen. Written by F10 (render thread), read by UpdateAtlas
@@ -607,13 +609,13 @@ public sealed class RadarApp : IDisposable
                              SetAtlasHighlight, VersionJson, _settings.ApiPort);
         try { _api.Start(); Console.WriteLine($"API on http://localhost:{_settings.ApiPort} (dashboard at /)"); }
         catch (Exception ex) { Console.Error.WriteLine($"API server disabled: {ex.Message}"); }
+        _ = CheckUpstreamReleaseAsync();
         Console.WriteLine("Hotkeys: F6=add nearest path target  F7=clear path targets  "
                           + "F8=auto-flask  F9=quit  F12=open dashboard");
         Console.WriteLine("         F10 (Atlas open) = inspect hovered tile (dumps map name + code + content"
                           + " to console for web-UI filters) and set route START->END (3rd press resets)");
     }
 
-    /// <summary>API compatibility payload: reports this build's version without checking upstream releases.</summary>
     /// <summary>PriceBook status for the dashboard ground-item panel.</summary>
     private object PricesJson() => new
     {
@@ -628,13 +630,34 @@ public sealed class RadarApp : IDisposable
 
     private object VersionJson()
     {
+        var current = typeof(RadarApp).Assembly.GetName().Version?.ToString() ?? "?";
+        var upstream = Volatile.Read(ref _upstreamRelease);
         return new
         {
-            current = typeof(RadarApp).Assembly.GetName().Version?.ToString() ?? "?",
-            latest = (string?)null,
-            updateAvailable = false,
-            url = "",
+            current,
+            latest = upstream?.TagName,
+            updateAvailable = upstream?.IsNewer ?? false,
+            url = upstream?.ReleaseUrl ?? "",
+            checkComplete = _upstreamReleaseCheckComplete,
         };
+    }
+
+    private async Task CheckUpstreamReleaseAsync()
+    {
+        try
+        {
+            var current = typeof(RadarApp).Assembly.GetName().Version;
+            if (current is not null)
+                Volatile.Write(ref _upstreamRelease, await UpstreamReleaseChecker.CheckAsync(current).ConfigureAwait(false));
+        }
+        catch
+        {
+            // This passive check must never interfere with startup or radar operation.
+        }
+        finally
+        {
+            _upstreamReleaseCheckComplete = true;
+        }
     }
 
     public void Run()
