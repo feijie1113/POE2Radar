@@ -596,6 +596,7 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Offset Y</div><input class="numin" type="number" step="1" data-set="offY"></div>
             <div class="row"><div class="rl">Radar map opacity<small>100% = fully visible</small></div>
               <span style="display:flex;align-items:center;gap:8px"><input class="opacityin" type="range" min="0" max="100" step="1" data-set="radarMapOpacity"><span id="radarOpacityValue">100%</span></span></div>
+            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; NumPad 7/9 changes opacity by 5% per press.</div></div>
             <div class="row"><div class="rl hint-row">Adjust here &mdash; changes apply live (no in-game hotkeys).</div></div>
           </div>
           <div class="card">

@@ -143,6 +143,8 @@ public sealed class RadarApp : IDisposable
     private readonly HashSet<nint> _atlasSel = new();   // selected node element addresses (from the dashboard)
     private DateTime _nextInspectAt = DateTime.MinValue; // F10 hotkey debounce (render thread)
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
+    private static readonly int[] RadarAdjustmentKeys = { 0x68, 0x64, 0x66, 0x62, 0x67, 0x69 }; // NumPad 8/4/6/2/7/9
+    private readonly HashSet<int> _radarAdjustmentKeysDown = new();
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
     // (and routes between them through the connection graph), 3rd resets. Stored by GRID coord so they
     // survive pan/zoom and the tiles going off-screen. Written by F10 (render thread), read by UpdateAtlas
@@ -1694,6 +1696,8 @@ public sealed class RadarApp : IDisposable
     /// Map calibration is web-config-only (no in-game keys, to avoid accidental presses).</summary>
     private void HandleHotkeys()
     {
+        HandleRadarAdjustmentHotkeys();
+
         // Independent radar-map visibility toggle (F5 by default). This never changes the game's map.
         if (Down(_settings.RadarToggleKey) && DateTime.UtcNow >= _nextRadarToggleAt)
         {
@@ -1746,6 +1750,42 @@ public sealed class RadarApp : IDisposable
             _nextInspectAt = DateTime.UtcNow.AddMilliseconds(250);
             AtlasRoutePick();
         }
+    }
+
+    /// <summary>NumPad calibration is accepted only while the actual game window is foreground.
+    /// Each press nudges once; holding a key does not repeat and alter settings unexpectedly.</summary>
+    private void HandleRadarAdjustmentHotkeys()
+    {
+        var gameFocused = _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd;
+        if (!gameFocused)
+        {
+            // Track keys while unfocused so a key held during Alt-Tab cannot fire when focus returns.
+            foreach (var key in RadarAdjustmentKeys)
+            {
+                if (Down(key)) _radarAdjustmentKeysDown.Add(key);
+                else _radarAdjustmentKeysDown.Remove(key);
+            }
+            return;
+        }
+
+        var changed = false;
+        if (RadarAdjustmentKeyPressed(0x68)) { _settings.OffY -= 20f; changed = true; } // NumPad 8: up
+        if (RadarAdjustmentKeyPressed(0x64)) { _settings.OffX -= 20f; changed = true; } // NumPad 4: left
+        if (RadarAdjustmentKeyPressed(0x66)) { _settings.OffX += 20f; changed = true; } // NumPad 6: right
+        if (RadarAdjustmentKeyPressed(0x62)) { _settings.OffY += 20f; changed = true; } // NumPad 2: down
+        if (RadarAdjustmentKeyPressed(0x67)) { _settings.RadarMapOpacity = Math.Max(0f, _settings.RadarMapOpacity - 0.05f); changed = true; } // NumPad 7
+        if (RadarAdjustmentKeyPressed(0x69)) { _settings.RadarMapOpacity = Math.Min(1f, _settings.RadarMapOpacity + 0.05f); changed = true; } // NumPad 9
+        if (changed) _settings.Save();
+    }
+
+    private bool RadarAdjustmentKeyPressed(int key)
+    {
+        if (!Down(key))
+        {
+            _radarAdjustmentKeysDown.Remove(key);
+            return false;
+        }
+        return _radarAdjustmentKeysDown.Add(key);
     }
 
     /// <summary>F10: pick the atlas tile under the cursor and advance the route workflow (START → END → reset).
