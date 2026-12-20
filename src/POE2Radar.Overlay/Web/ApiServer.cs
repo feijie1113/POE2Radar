@@ -199,6 +199,10 @@ public sealed class ApiServer : IDisposable
                 break;
             }
 
+            case "/api/i18n/zh-TW":
+                Write(ctx, 200, DashboardLocalization.TraditionalChineseJson);
+                break;
+
             case "/stash":
                 Write(ctx, 200, JsonSerializer.Serialize(_stashValue?.Invoke() ?? new { }, Json));
                 break;

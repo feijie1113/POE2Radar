@@ -12,11 +12,11 @@ internal static class DashboardHtml
 {
     public const string Page = """
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>POE2Radar — Console</title>
+<title>POE2Radar — 控制台</title>
 <!-- Self-contained: no external fonts/CDNs. Falls back to local system serif/mono fonts. -->
 <style>
   :root{
@@ -927,6 +927,65 @@ $$('.tab').forEach(t=>t.onclick=()=>{
 /* ── polling (left rail vitals/zone/census) ── */
 async function getJSON(u){ const r=await fetch(u,{cache:'no-store'}); if(!r.ok) throw 0; return r.json(); }
 function setConn(live){ $('#conn').classList.toggle('live',live); $('#connTxt').textContent = live?'live':'offline'; }
+
+/* Apply exact UI-string translations from a separate resource. Dynamic area, item, monster, and
+   metadata names stay in their original game language because only known interface phrases match. */
+async function installTraditionalChinese(){
+  try{
+    const resource=await getJSON('/api/i18n/zh-TW');
+    if(!resource || typeof resource!=='object') return;
+    const dict=Object.create(null);
+    for(const [key,value] of Object.entries(resource)) dict[key.trim()]=value;
+    document.documentElement.lang='zh-Hant-TW';
+    const patterns=Object.keys(dict).filter(key=>key.includes('*'));
+    const translateValue=value=>{
+      if(Object.prototype.hasOwnProperty.call(dict,value)) return dict[value];
+      for(const key of patterns){
+        const parts=key.split('*');
+        const escaped=parts.map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('(.*?)');
+        const match=value.match(new RegExp('^'+escaped+'$'));
+        if(!match) continue;
+        const replacement=dict[key].split('*');
+        let result=replacement[0]||'';
+        for(let i=1;i<replacement.length;i++) result+=(match[i]||'')+replacement[i];
+        return result;
+      }
+      return null;
+    };
+    const translateText=node=>{
+      if(node.nodeType!==Node.TEXT_NODE) return;
+      const original=node.nodeValue||'', value=original.trim(), translated=translateValue(value);
+      if(translated) node.nodeValue=original.replace(value,translated);
+    };
+    const translateAttributes=el=>{
+      if(el.nodeType!==Node.ELEMENT_NODE) return;
+      for(const name of ['title','placeholder','aria-label']){
+        const value=el.getAttribute(name);
+        const translated=value ? translateValue(value) : null;
+        if(translated) el.setAttribute(name,translated);
+      }
+    };
+    const translateTree=root=>{
+      if(root.nodeType===Node.TEXT_NODE) translateText(root);
+      else if(root.nodeType===Node.ELEMENT_NODE){
+        translateAttributes(root);
+        const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+        while(walker.nextNode()) translateText(walker.currentNode);
+        root.querySelectorAll?.('[title],[placeholder],[aria-label]').forEach(translateAttributes);
+      }
+    };
+    new MutationObserver(records=>{
+      for(const record of records){
+        if(record.type==='characterData') translateText(record.target);
+        else if(record.type==='attributes') translateAttributes(record.target);
+        else record.addedNodes.forEach(translateTree);
+      }
+    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','placeholder','aria-label']});
+    translateTree(document.head);
+    translateTree(document.body);
+  }catch(e){ /* Keep the dashboard usable in English if the local resource cannot be read. */ }
+}
+installTraditionalChinese();
 
 async function tick(){
   try{
