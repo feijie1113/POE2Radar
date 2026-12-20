@@ -5,6 +5,7 @@ using POE2Radar.Core;
 using POE2Radar.Core.Game;
 using POE2Radar.Overlay.Config;
 using POE2Radar.Overlay.Input;
+using POE2Radar.Overlay.Items;
 using POE2Radar.Overlay.Native;
 using POE2Radar.Overlay.Navigation;
 using POE2Radar.Overlay.Web;
@@ -36,6 +37,9 @@ public sealed class RadarApp : IDisposable
     private readonly Poe2Atlas _atlas;
     private readonly Poe2Runeforge _runeforge;    // world thread (reads the rune-crafting reward panel)
     private readonly Poe2CurrencyExchange _exchange; // world thread (reads the currency-exchange order book)
+    private readonly Poe2Expedition _expedition;     // world thread (reads classic Expedition / Logbook encounters)
+    private readonly ItemPanelScanner _itemPanels;
+    private readonly AbyssMarkerMemory _abyssMarkers = new();
     private readonly OverlayWindow _window;
     private readonly OverlayRenderer _renderer;
     private readonly ApiServer _api;
@@ -77,6 +81,9 @@ public sealed class RadarApp : IDisposable
     private int _atlasRulesVersion;
     private volatile AtlasRender _atlasRender = AtlasRender.Closed;
     private readonly List<AtlasMark> _atlasMarkFrame = new();   // render-thread scratch: marks with per-frame-fresh relPos
+    private readonly Dictionary<nint, NumVec2?> _atlasPosCache = new();
+    private long _atlasNextScan;
+    private int _atlasLastRulesVersion;
 
     // ── Runeforge ("Runeshape Combinations") priced-reward labels: same lock-free published-record idiom.
     //    Built on the world thread (panel read + price lookup), read by the render thread. ──
@@ -95,6 +102,23 @@ public sealed class RadarApp : IDisposable
         public static readonly ExchangeRender Closed = new(false, Array.Empty<ExchangeRow>(), Array.Empty<ExchangeRow>(), "", 0, "", 0f, 0f, false);
     }
     private volatile ExchangeRender _exchangeRender = ExchangeRender.Closed;
+    private sealed record BattlefieldRender(uint AreaHash, BattlefieldAdvisor.Plan Plan);
+    private volatile BattlefieldRender? _battlefieldRender;
+    private long _nextBattlefieldRead;
+    private uint _battlefieldArea;
+
+    // ── Classic Expedition explosive path planner: lock-free snapshot + async genetic search runner. ──
+    private readonly object _expLock = new();
+    private volatile Poe2Expedition.Snapshot _expSnap = Poe2Expedition.Snapshot.None;
+    private volatile ExpeditionPlanner.PlanResult? _expPlan;
+    private CancellationTokenSource? _expCts;
+    private volatile bool _expSearching;
+    private volatile ExpeditionOverlayData? _expOverlay;
+    private volatile uint _expAreaHash;
+    private nint _expArea;
+    private long _nextExpeditionRead;
+    private Poe2Live.TerrainData? _expTerrain;
+    private ExpeditionSettings? _expSettings;
 
     // ── Ritual tribute-shop priced-reward labels: same lock-free published-record idiom. Built on the world
     //    thread (read the 5 reward tiles' item entities + price each), drawn by the render thread on each tile.
@@ -108,7 +132,7 @@ public sealed class RadarApp : IDisposable
     //    priced item by name, and publishes a spec per match (the tag's UiElement address + value). The
     //    RENDER thread re-reads each element's LIVE screen rect (game-computed → smooth) and draws on it.
     //    Same lock-free published-record idiom as the runeforge/HP-bar pipelines. ──
-    private readonly record struct LootTagSpec(nint El, string TagText, string Value, bool Highlight);
+    private readonly record struct LootTagSpec(nint El, string TagText, string Value, bool Highlight, uint Color = 0);
     private sealed record LootTagRender(IReadOnlyList<LootTagSpec> Specs)
     {
         public static readonly LootTagRender Empty = new(Array.Empty<LootTagSpec>());
@@ -123,7 +147,7 @@ public sealed class RadarApp : IDisposable
     //    render thread draws as a value chip anchored to the item icon. Stacks get two lines: the stack
     //    TOTAL (Text) and the per-unit breakdown (Sub); Sub is empty for singles. ──
     private readonly record struct HoverPriceSpec(float BoxX, float BoxY, float BoxW, float BoxH,
-        string Text, string Sub, bool Highlight);
+        string Text, string Sub, bool Highlight, uint Color = 0);
     private sealed record HoverPriceRender(HoverPriceSpec Spec);  // reference wrapper (nullable struct can't be volatile)
     private volatile HoverPriceRender? _hoverPrice;               // null = nothing priced under the cursor
     private DateTime _nextHoverScanUtc = DateTime.MinValue;
@@ -147,6 +171,7 @@ public sealed class RadarApp : IDisposable
     private readonly HashSet<int> _radarAdjustmentKeysDown = new();
     private UpstreamReleaseInfo? _upstreamRelease;
     private volatile bool _upstreamReleaseCheckComplete;
+    private int _expHotkeyDown;
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
     // (and routes between them through the connection graph), 3rd resets. Stored by GRID coord so they
     // survive pan/zoom and the tiles going off-screen. Written by F10 (render thread), read by UpdateAtlas
@@ -179,7 +204,7 @@ public sealed class RadarApp : IDisposable
     // live world position is re-read every RENDER frame into _itemFrame so the label tracks smoothly
     // (dropped items bob, so a 30 Hz-sampled position aliases/jitters when projected at render rate —
     // same reason HP bars re-read per frame).
-    private readonly record struct ItemLabelSpec(nint Render, string Name, string Value, bool Highlight, bool ShowName);
+    private readonly record struct ItemLabelSpec(nint Render, string Name, string Value, bool Highlight, bool ShowName, uint Color = 0);
     private readonly List<ItemLabel> _itemFrame = new();   // render-thread scratch (rebuilt per frame)
     private IReadOnlyList<Poe2Live.Landmark> _landmarks = Array.Empty<Poe2Live.Landmark>(); // world only
     private Poe2Live.TerrainData? _terrain;                 // world only
@@ -197,7 +222,8 @@ public sealed class RadarApp : IDisposable
         IReadOnlyList<ItemLabelSpec> ItemLabels,
         IReadOnlyList<SelectedPath> SelectedPaths,
         IReadOnlyList<LegendEntry> Legend,
-        IReadOnlyList<string> SelectedSnapshot)
+        IReadOnlyList<string> SelectedSnapshot,
+        CampaignMapMarkers? CampaignMarkers = null)
     {
         public static readonly WorldSnapshot Empty = new(
             false, 0, 0, "", 0, Array.Empty<Poe2Live.EntityDot>(), Array.Empty<Poe2Live.Landmark>(), null,
@@ -216,7 +242,7 @@ public sealed class RadarApp : IDisposable
     private nint _gameHwnd;
     private volatile bool _shutdown;
 
-    // ── Auto-flask (opt-in input). Foreground + in-game gated; F8 master kill-switch.
+    // ── Auto-flask. Foreground + in-game gated; F8 master kill-switch.
     //    Flask keys are configurable in RadarSettings (LifeKey/ManaKey). ──
     private bool _autoFlask;                               // restored from settings in ctor; toggle with F8
     private readonly bool _inputEnabled;
@@ -252,6 +278,7 @@ public sealed class RadarApp : IDisposable
     // selected id. The tick thread does only CHEAP per-tick maintenance (cursor advance) and rebuilds
     // _selectedPaths from the trackers; the worker owns all A*. See BackgroundReplanner / RouteTracker.
     private readonly BackgroundReplanner _replanner = new();
+    private long _routeRequestSequence;
     private readonly Dictionary<string, RouteTracker> _trackers = new(); // one per selected id; OWNED by the world thread
     // Built wholesale by the world tick; read by reference from the render thread (F6 add-nearest) and the
     // API thread (TargetLabel). volatile so those readers always see a fully-built list, never a torn one.
@@ -269,7 +296,8 @@ public sealed class RadarApp : IDisposable
     // instead of clearing it. AreaHash is the stable per-instance id (same instance → same hash;
     // a re-rolled map → new hash → fresh auto-nav). In-session only and capped (LRU) so a long
     // session can't grow it unbounded. _selectionAreaHash is the hash _selectedIds belong to now.
-    private readonly Dictionary<uint, (List<string> Ids, HashSet<string> TrackedSupplies)> _zoneSelections = new();
+    private readonly Dictionary<uint, (List<string> Ids, HashSet<string> TrackedSupplies, CampaignNavigationState Campaign)> _zoneSelections = new();
+    private CampaignNavigationState _campaignNav = new();
     private readonly HashSet<string> _trackedSupplies = new();
     private readonly HashSet<NumVec2> _retiredSupplyEstimates = new();
     private readonly Dictionary<NumVec2, NumVec2> _supplyApproaches = new();
@@ -302,6 +330,8 @@ public sealed class RadarApp : IDisposable
         _atlas = new Poe2Atlas(reader);
         _runeforge = new Poe2Runeforge(reader);   // world-thread reader stack
         _exchange = new Poe2CurrencyExchange(reader); // world-thread reader stack (same as _runeforge)
+        _expedition = new Poe2Expedition(reader);     // world-thread reader stack (classic Expedition / Logbooks)
+        _itemPanels = new ItemPanelScanner(process, gameStateSlot);
         _window = OverlayWindow.Create();
         _renderer = new OverlayRenderer(_window);
         // Clicking a legend row toggles that landmark in the path selection. Purely local UI — the
@@ -325,13 +355,6 @@ public sealed class RadarApp : IDisposable
             _displayRules.Replace(DisplayRules.BuildDefault(
                 _settings.Styles, _settings.ShowMonsters, _watched.All));
             Console.WriteLine($"Display rules: seeded {_displayRules.Count} from legacy config (first run).");
-        }
-        // Suspend pre-1.0 reward predictions once. The dashboard can opt back in independently.
-        if (!_settings.ExpeditionPricingResetV1)
-        {
-            _settings.Monoliths.Enabled = false;
-            _settings.ExpeditionPricingResetV1 = true;
-            _settings.Save();
         }
         if (!_settings.SupplyEstimateRuleSeeded)
         {
@@ -461,6 +484,28 @@ public sealed class RadarApp : IDisposable
             }
             _settings.BuiltInTileRulesSeeded = true; _settings.Save();
         }
+        // Add disabled rarity styles and remove the legacy forced route on the untouched stock waygate.
+        if (!_settings.CampaignRulesV1)
+        {
+            var rules = _displayRules.All.ToList();
+            var changed = false;
+            var index = rules.FindLastIndex(r => r.Categories?.Contains("Chest", StringComparer.OrdinalIgnoreCase) == true);
+            if (index < 0) index = rules.Count - 1;
+            foreach (var rarity in DisplayRules.ChestRarityRules(_settings.Styles))
+            {
+                if (rules.Any(r => string.Equals(r.Name, rarity.Name, StringComparison.OrdinalIgnoreCase) ||
+                    (r.Categories?.Count == 1 && r.Categories.Contains("Chest", StringComparer.OrdinalIgnoreCase) && r.Rarity == rarity.Rarity))) continue;
+                rules.Insert(++index, rarity);
+                changed = true;
+            }
+            var waygate = rules.FirstOrDefault(r => r.Name == "WaygateDevice" && r.Navigable && r.Categories?.SequenceEqual(["Tile"]) == true &&
+                r.Match?.SequenceEqual(["WaygateDevice"]) == true && r.Shape == "Eye" && string.Equals(r.Color, "#F2E55A", StringComparison.OrdinalIgnoreCase) &&
+                r.Label == "WaygateDevice" && r.Size == 5f && r.Opacity == 1f);
+            if (waygate != null) { waygate.Navigable = false; changed = true; }
+            if (changed) _displayRules.Replace(rules);
+            _settings.CampaignRulesV1 = true;
+            _settings.Save();
+        }
         // One-time (v2): apply the curated icon glyphs to the STOCK display rules. Names are matched
         // SEPARATOR-INSENSITIVELY (normalized to lowercase alphanumerics) because the stock names contain a
         // "·" whose code point didn't match a literal key in the v1 pass — silently skipping Monster·Unique
@@ -569,6 +614,14 @@ public sealed class RadarApp : IDisposable
             }
             _settings.GroundDefaultsV2 = true; _settings.Save();
         }
+        if (!_settings.GroundForgemarksSeeded)
+        {
+            var categories = _settings.GroundItems.Categories;
+            if (categories != null && categories.Contains("Currency", StringComparer.OrdinalIgnoreCase) &&
+                !categories.Contains("Forgemarks", StringComparer.OrdinalIgnoreCase)) categories.Add("Forgemarks");
+            _settings.GroundForgemarksSeeded = true;
+            _settings.Save();
+        }
         // One-time: bump monster Magic/Rare/Unique rule sizes — the Fang/Claw/Skull glyphs are far less
         // legible than the old flat shapes at the same radar size. Only retouches a rule still on its OLD
         // default size (within a small epsilon), so a size you've customized is preserved.
@@ -600,20 +653,20 @@ public sealed class RadarApp : IDisposable
         // lookup so the landmark scan honors user edits on top of the shipped community data.
         _landmarkStore = new LandmarkStore(Path.Combine(ConfigDir, "landmarks.json"));
         _live.CuratedLookup = _landmarkStore.Lookup;
+        _live.LandmarkOverrideLookup = _landmarkStore.LookupOverride;
         _landmarkStoreGen = _landmarkStore.Generation;
         _modCatalog = new ModCatalog(Path.Combine(ConfigDir, "known_mods.json"));
         _priceBook = new Pricing.PriceBook(Path.Combine(ConfigDir, "price_cache.json"), _settings.GroundItems.League);
         Console.WriteLine($"Hidden entities: {_hidden.Count} pattern(s); display rules: {_displayRules.Count}; known mods: {_modCatalog.Count}");
         _api = new ApiServer(() => _state, _settings, GetNavSelection, ToggleNavTarget, ClearNavSelection,
                              _hidden, _displayRules, _landmarkStore, CurrentTilePaths, () => _modCatalog.All, PricesJson, AtlasJson, SetAtlasSelection,
-                             SetAtlasHighlight, VersionJson, _settings.ApiPort);
+                             SetAtlasHighlight, VersionJson, _settings.ApiPort, ExpeditionJson, HandleExpeditionAction,
+                             () => _itemPanels.CurrentValues);
         try { _api.Start(); Console.WriteLine($"API on http://localhost:{_settings.ApiPort} (dashboard at /)"); }
         catch (Exception ex) { Console.Error.WriteLine($"API server disabled: {ex.Message}"); }
         _ = CheckUpstreamReleaseAsync();
-        Console.WriteLine("Hotkeys: F6=add nearest path target  F7=clear path targets  "
-                          + "F8=auto-flask  F9=quit  F12=open dashboard");
-        Console.WriteLine("         F10 (Atlas open) = inspect hovered tile (dumps map name + code + content"
-                          + " to console for web-UI filters) and set route START->END (3rd press resets)");
+        Console.WriteLine("Hotkeys: configurable in the dashboard; accepted changes apply immediately.");
+        Console.WriteLine("         NumPad 8/4/6/2 moves the radar; 7/9 adjusts opacity; 1/3 adjusts zoom while the game is focused.");
     }
 
     /// <summary>PriceBook status for the dashboard ground-item panel.</summary>
@@ -760,6 +813,10 @@ public sealed class RadarApp : IDisposable
         }
         if (!ReferenceEquals(_runeRender, RuneRender.Closed)) _runeRender = RuneRender.Closed;
         if (!ReferenceEquals(_exchangeRender, ExchangeRender.Closed)) _exchangeRender = ExchangeRender.Closed;
+        _battlefieldRender = null;
+        _nextBattlefieldRead = 0;
+        ResetExpedition();
+        _abyssMarkers.Reset();
         if (!ReferenceEquals(_lootTags, LootTagRender.Empty)) _lootTags = LootTagRender.Empty;
     }
 
@@ -788,10 +845,11 @@ public sealed class RadarApp : IDisposable
             var totalEx = pr.Exalted * count;
             // Show ONLY the value of the offer itself (full-stack value) — no "N×" count prefix, which
             // read confusingly next to the price (e.g. "2× greater chaos orbs" → just its value).
-            var text = _priceBook.Format(totalEx);
+            var thin = pr.LowConfidence(cfg.MinQuantity);
+            var text = _priceBook.Format(totalEx) + (thin ? " ?" : "");
             // Value tier (absolute Exalted): ≥5 ex green, <0.5 ex dim red, else amber.
-            var color = totalEx >= 5.0 ? 0xFF66E066u : totalEx < 0.5 ? 0xFFE06666u : 0xFFE6C84Du;
-            labels.Add(new RuneLabel(r.X, r.Y, r.W, r.H, text, color));
+            var color = thin ? 0xFF9A9488u : totalEx >= 5.0 ? 0xFF66E066u : totalEx < 0.5 ? 0xFFE06666u : 0xFFE6C84Du;
+            labels.Add(new RuneLabel(r.X, r.Y, r.W, r.H, text, ValueTierColor(totalEx, thin, color)));
         }
         _runeRender = new RuneRender(labels.Count > 0, labels);
     }
@@ -854,13 +912,15 @@ public sealed class RadarApp : IDisposable
             // Uniques key off art (each has its own icon; an unID unique's name is hidden); everything else
             // keys off the base-type name (currency/omen tiers share one art). Same logic as BuildItemLabels.
             var pr = r.Rarity == Poe2Live.Rarity.Unique
-                ? _priceBook.TryByArt(r.Art)
+                ? _priceBook.TryByArt(r.Art, r.Name)
                 : (r.Name is { Length: > 0 } nm ? _priceBook.TryByName(nm) : null);
             if (pr is not { } p) continue;                       // unknown reward → no label
-            var text = _priceBook.Format(p.Exalted);
+            var total = p.Exalted * Math.Max(1, r.Stack);
+            var thin = p.LowConfidence(cfg.MinQuantity);
+            var text = _priceBook.Format(total) + (thin ? " ?" : "");
             // Value tier (absolute Exalted): ≥5 ex green, <0.5 ex dim red, else amber (same palette as runeforge).
-            var color = p.Exalted >= 5.0 ? 0xFF66E066u : p.Exalted < 0.5 ? 0xFFE06666u : 0xFFE6C84Du;
-            labels.Add(new RitualLabel(r.X, r.Y, r.W, r.H, text, color, p.Exalted >= cfg.HighlightMinEx));
+            var color = thin ? 0xFF9A9488u : total >= 5.0 ? 0xFF66E066u : total < 0.5 ? 0xFFE06666u : 0xFFE6C84Du;
+            labels.Add(new RitualLabel(r.X, r.Y, r.W, r.H, text, ValueTierColor(total, thin, color), total >= cfg.HighlightMinEx && !thin));
         }
         _ritualRender = new RitualRender(labels.Count > 0, labels);
     }
@@ -899,7 +959,7 @@ public sealed class RadarApp : IDisposable
         if (now < _nextLootScanUtc) return;   // between scans: keep the last published specs (render re-reads rects live)
         _nextLootScanUtc = now.AddMilliseconds(LootScanThrottleMs);
 
-        var tags = _live.ScanLootLabels(inGameState);
+        var tags = _live.ScanLootLabelsWithBase(inGameState);
         if (tags.Count == 0)
         {
             if (!ReferenceEquals(_lootTags, LootTagRender.Empty)) _lootTags = LootTagRender.Empty;
@@ -908,12 +968,12 @@ public sealed class RadarApp : IDisposable
 
         var specs = new List<LootTagSpec>();
         var seen = new HashSet<nint>();
-        foreach (var (el, text) in tags)
+        foreach (var (el, text, baseType) in tags)
         {
             if (!seen.Add(el)) continue;
             // The tag's text is the item name; stacks may read "5x Chaos Orb" — try the raw line, then the
             // count-stripped name. Uniques are indexed by name too, so identified-unique tags resolve here.
-            var pr = _priceBook.TryByName(text) ?? _priceBook.TryByName(StripCount(text));
+            var pr = _priceBook.TryByName(text, baseType) ?? _priceBook.TryByName(StripCount(text), baseType);
             if (pr is not { } p) continue;
             var group = CategoryGroup(p.Category);
             if (!enabled.Contains(group)) continue;          // category group toggled off
@@ -921,8 +981,9 @@ public sealed class RadarApp : IDisposable
             // Low-listing confidence: a price backed by fewer than MinQuantity live listings is flagged
             // with a "?" rather than hidden (0 volume = no data, not low confidence — see LowConfidence).
             var value = _priceBook.Format(p.Exalted);
-            if (LowConfidence(p.Quantity)) value += " ?";
-            specs.Add(new LootTagSpec(el, text, value, p.Exalted >= cfg.HighlightMinEx));
+            var thin = p.LowConfidence(cfg.MinQuantity);
+            if (thin) value += " ?";
+            specs.Add(new LootTagSpec(el, text, value, p.Exalted >= cfg.HighlightMinEx && !thin, ValueTierColor(p.Exalted, thin)));
         }
         _lootTags = specs.Count > 0 ? new LootTagRender(specs) : LootTagRender.Empty;
     }
@@ -935,7 +996,10 @@ public sealed class RadarApp : IDisposable
     private void UpdateHoverPrice(nint inGameState)
     {
         var cfg = _settings.HoverPrice;
-        if (!cfg.Enabled || !_priceBook.IsLoaded)
+        var rareCfg = _settings.RareScoring;
+        if (rareCfg.Enabled) _ = Pricing.RareItemScorer.PrepareAsync();
+        var priceEnabled = cfg.Enabled && _priceBook.IsLoaded;
+        if (!priceEnabled && !cfg.ShowItemInspection && !rareCfg.Enabled)
         {
             if (_hoverPrice != null) _hoverPrice = null;
             return;
@@ -952,21 +1016,61 @@ public sealed class RadarApp : IDisposable
 
         // Uniques key off art (each has its own icon, and an unID unique's name is hidden); the rest off name.
         var isUnique = h.Rarity == Poe2Live.Rarity.Unique;
-        var pr = isUnique ? _priceBook.TryByArt(h.Art)
+        var pr = !priceEnabled ? null : isUnique ? _priceBook.TryByArt(h.Art, h.Name)
                           : (h.Name is { Length: > 0 } nm ? _priceBook.TryByName(nm) : null);
-        if (pr is not { } p) { _hoverPrice = null; return; }
+        var details = new List<string>(3);
+        var scoreRare = rareCfg.Enabled && (h.Rarity is Poe2Live.Rarity.Magic or Poe2Live.Rarity.Rare);
+        if ((cfg.ShowItemInspection || scoreRare) && h.Stack <= 1 && _live.InspectItem(h.Item, h.Identified) is { } inspection)
+        {
+            if (cfg.ShowItemInspection)
+            {
+                if (inspection.ItemLevel is { } level) details.Add($"ilvl {level}");
+                if (inspection.SocketCount is { } sockets) details.Add($"{sockets} socket{(sockets == 1 ? "" : "s")}");
+                var explicitCount = inspection.Affixes.Count(a => a.Kind == Poe2Live.AffixKind.Explicit);
+                if (explicitCount > 0) details.Add($"{explicitCount} explicit mods");
+            }
+            if (scoreRare && Pricing.RareItemScorer.Ready)
+            {
+                if (h.Identified)
+                {
+                    var mods = inspection.Affixes.Where(a => a.Kind == Poe2Live.AffixKind.Explicit)
+                        .Select(a => new ItemModRoll(a.Id, a.Values.ToArray())).ToArray();
+                    if (mods.Length > 0 && Pricing.RareItemScorer.Score(inspection.Metadata, mods, rareCfg) is { } verdict)
+                    {
+                        if (pr == null)
+                        {
+                            var subText = string.Join(" · ", verdict.Hits.Take(2));
+                            _hoverPrice = new HoverPriceRender(new HoverPriceSpec(h.BoxX, h.BoxY, h.BoxW, h.BoxH,
+                                $"Build fit {verdict.Score:F1}" + (verdict.Worth ? " · candidate" : ""), subText, verdict.Worth));
+                            return;
+                        }
+                        details.Add($"Fit {verdict.Score:F1}");
+                    }
+                }
+                else if (rareCfg.UnidTopBases && inspection.ItemLevel >= rareCfg.UnidMinItemLevel &&
+                    ItemTierTable.Shared.IsTopBase(inspection.Metadata))
+                    details.Add($"High-level base (ilvl {inspection.ItemLevel})");
+            }
+        }
+        if (pr is not { } p)
+        {
+            _hoverPrice = details.Count == 0 ? null : new HoverPriceRender(new HoverPriceSpec(
+                h.BoxX, h.BoxY, h.BoxW, h.BoxH, h.Name ?? "Item", string.Join(" · ", details), false));
+            return;
+        }
 
         // Anchored to the item icon (small slot), so keep it to two short lines: the headline stack TOTAL,
         // and a per-unit breakdown beneath it for stacks (empty for singles). Both stay narrow so they line up.
         var stack = h.Stack > 1 ? h.Stack : 1;
         var text = _priceBook.Format(p.Exalted * stack);
-        var sub = stack > 1 ? $"{stack} × {_priceBook.Format(p.Exalted)}" : "";
+        var sub = stack > 1 ? $"{stack} × {_priceBook.Format(p.Exalted)}" : string.Join(" · ", details);
         // Same low-listing "?" confidence flag as the ground overlay (shared MinQuantity threshold).
-        if (LowConfidence(p.Quantity)) text += " ?";
-        var highlight = p.Exalted * stack >= cfg.HighlightMinEx;
+        var thin = p.LowConfidence(_settings.GroundItems.MinQuantity);
+        if (thin) text += " ?";
+        var highlight = p.Exalted * stack >= cfg.HighlightMinEx && !thin;
 
         _hoverPrice = new HoverPriceRender(new HoverPriceSpec(
-            h.BoxX, h.BoxY, h.BoxW, h.BoxH, text, sub, highlight));
+            h.BoxX, h.BoxY, h.BoxW, h.BoxH, text, sub, highlight, ValueTierColor(p.Exalted * stack, thin)));
     }
 
     /// <summary>Strip a leading "&lt;count&gt;x " from a stack tag ("5x Chaos Orb" → "Chaos Orb") so the name
@@ -1008,7 +1112,7 @@ public sealed class RadarApp : IDisposable
             foreach (var o in offers)
             {
                 var ex = o.Name.Length > 0 && _priceBook.TryByName(o.Name) is { } pr ? pr.Exalted * Math.Max(1, o.Count) : 0;
-                rewards.Add(new MonolithReward(o.Name.Length > 0 ? o.Name : o.Description, o.Count, ex, o.Size, o.Runes));
+                rewards.Add(new MonolithReward(o.Name.Length > 0 ? o.Name : o.Description, o.Count, ex, o.Size, o.Runes, ValueTierColor(ex)));
                 if (ex > best) { best = ex; bestName = o.Name; }
             }
             // Whole-structure value gate: below the floor, surface nothing (no icon/panel) — and, because
@@ -1019,7 +1123,7 @@ public sealed class RadarApp : IDisposable
             var anchor = m.IsUnique ? "Unique" : m.AnchorIdx >= 0 ? _monoCatalog.RuneName(m.AnchorIdx) : "?";
             markers.Add(new MonolithMarker(
                 e.Grid, m.HoleCount, m.IsUnique, m.Collected, anchor, best, bestName,
-                MonolithColor(best, cfg.HighlightMinEx), rewards));
+                ValueTierColor(best, fallback: MonolithColor(best, cfg.HighlightMinEx)), rewards));
         }
         _monoRender = new MonolithRender(areaHash, markers);
     }
@@ -1032,6 +1136,13 @@ public sealed class RadarApp : IDisposable
         if (bestEx >= threshold) return 0xFF66E066u;          // green
         if (bestEx >= 0.6 * threshold) return 0xFFE6C84Du;    // amber
         return 0xFFFFFFFFu;                                   // neutral
+    }
+
+    private uint ValueTierColor(double ex, bool thin = false, uint fallback = 0)
+    {
+        if (!_settings.GroundItems.UseCurrencyPriceTiers) return fallback;
+        var color = Pricing.PriceTierColors.Color(ex, _priceBook.ExPerChaos, _priceBook.ExPerDivine, thin);
+        return color != 0 ? color : fallback;
     }
 
     /// <summary>One RENDER frame (render thread): fast per-frame reads on the render reader stack
@@ -1093,7 +1204,7 @@ public sealed class RadarApp : IDisposable
             foreach (var s in snap.ItemLabels)
             {
                 if (!_liveRender.TryLiveBarAt(s.Render, 0, out var w, out _, out _)) continue;
-                _itemFrame.Add(new ItemLabel(w, s.Name, s.Value, s.Highlight, s.ShowName));
+                _itemFrame.Add(new ItemLabel(w, s.Name, s.Value, s.Highlight, s.ShowName, s.Color));
             }
 
             // Loot-tag chips: re-read each matched tag's LIVE screen rect this frame on the render reader.
@@ -1103,13 +1214,13 @@ public sealed class RadarApp : IDisposable
             foreach (var s in lt.Specs)
             {
                 if (!_liveRender.TryUiElementRect(s.El, _window.Width, _window.Height, out var rx, out var ry, out var rw, out var rh, requireFirstLine: s.TagText)) continue;
-                _lootTagFrame.Add(new LootTagLabel(rx, ry, rw, rh, s.Value, s.Highlight));
+                _lootTagFrame.Add(new LootTagLabel(rx, ry, rw, rh, s.Value, s.Highlight, s.Color));
             }
 
             // Hover price bar: the world scan resolved the tooltip's content box (aligned + placed by the
             // renderer). Box positions are static while a tooltip is up, so no per-frame re-read is needed.
             _hoverFrame = _hoverPrice is { Spec: var hs }
-                ? new HoverPriceLabel(hs.BoxX, hs.BoxY, hs.BoxW, hs.BoxH, hs.Text, hs.Sub, hs.Highlight)
+                ? new HoverPriceLabel(hs.BoxX, hs.BoxY, hs.BoxW, hs.BoxH, hs.Text, hs.Sub, hs.Highlight, hs.Color)
                 : null;
 
             // Atlas marks/routes: re-read each node's live RelativePos this frame so the rings + route lines
@@ -1119,12 +1230,21 @@ public sealed class RadarApp : IDisposable
             _atlasMarkFrame.Clear();
             if (ar.Open)
             {
+                _atlasPosCache.Clear();
+                NumVec2? LivePosition(nint element)
+                {
+                    if (element == 0) return null;
+                    if (_atlasPosCache.TryGetValue(element, out var cached)) return cached;
+                    NumVec2? position = _liveRender.TryRelPos(element, out var x, out var y) ? new NumVec2(x, y) : null;
+                    _atlasPosCache[element] = position;
+                    return position;
+                }
                 foreach (var m in ar.Marks)
-                    _atlasMarkFrame.Add(m.Element != 0 && _liveRender.TryRelPos(m.Element, out var mx, out var my) ? m with { X = mx, Y = my } : m);
+                    _atlasMarkFrame.Add(LivePosition(m.Element) is { } pos ? m with { X = pos.X, Y = pos.Y } : m);
 
                 // Fresh live pos when the read validates, else the world-walk's baked pos — never a garbage
                 // coordinate (which would streak route lines off-screen). Points stay contiguous (no dropping).
-                NumVec2 Pt(AtlasPoint p) => p.El != 0 && _liveRender.TryRelPos(p.El, out var rx, out var ry) ? new NumVec2(rx, ry) : new NumVec2(p.Bx, p.By);
+                NumVec2 Pt(AtlasPoint p) => LivePosition(p.El) ?? new NumVec2(p.Bx, p.By);
                 atlasStart = ar.Start is { } sp ? Pt(sp) : (NumVec2?)null;
                 atlasEnd = ar.End is { } ep ? Pt(ep) : (NumVec2?)null;
                 atlasCurrent = ar.Current is { } cp ? Pt(cp) : (NumVec2?)null;
@@ -1156,7 +1276,11 @@ public sealed class RadarApp : IDisposable
         var entities = worldFresh ? snap.Entities : Array.Empty<Poe2Live.EntityDot>();
         var landmarks = worldFresh ? snap.Landmarks : Array.Empty<Poe2Live.Landmark>();
         var terrain = worldFresh ? snap.Terrain : null;
-        var selectedPaths = worldFresh ? snap.SelectedPaths : Array.Empty<SelectedPath>();
+        var expOverlay = worldFresh && _expAreaHash == _areaHash && _settings.Expedition.Enabled ? _expOverlay : null;
+        var suppressNavPaths = worldFresh && _settings.Expedition.Enabled && _settings.Expedition.HideNavPathsInExpedition
+            && (snap.AreaCode.StartsWith("ExpeditionLogBook_", StringComparison.OrdinalIgnoreCase)
+                || expOverlay is { PlannedSteps.Count: > 0 });
+        var selectedPaths = worldFresh && !suppressNavPaths ? snap.SelectedPaths : Array.Empty<SelectedPath>();
         var legend = worldFresh ? snap.Legend : (IReadOnlyList<LegendEntry>)Array.Empty<LegendEntry>();
         var hpTargets = worldFresh ? (IReadOnlyList<HpBarTarget>)_hpFrame : Array.Empty<HpBarTarget>();
         var itemLabels = worldFresh ? (IReadOnlyList<ItemLabel>)_itemFrame : Array.Empty<ItemLabel>();
@@ -1266,7 +1390,15 @@ public sealed class RadarApp : IDisposable
             ExchangeFillNote: ex.Open ? ex.FillNote : null,
             ExchangePanelX: ex.Open ? ex.PanelX : 0f,
             ExchangePanelY: ex.Open ? ex.PanelY : 0f,
-            ExchangeCollapsed: ex.Open && ex.Collapsed);
+            ExchangeCollapsed: ex.Open && ex.Collapsed,
+            BattlefieldPlan: worldFresh && _battlefieldRender is { } battlefield && battlefield.AreaHash == _areaHash
+                && _settings.BattlefieldAdvisorEnabled ? battlefield.Plan : null,
+            Expedition: expOverlay,
+            ItemHighlights: worldFresh && !ar.Open ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight) : null,
+            StashValue: _itemPanels.VisibleValues(_liveRender, worldFresh && !ar.Open ? areaInstance : 0,
+                _window.Width, _window.Height, _settings.StashValue), StashValueConfig: _settings.StashValue,
+            AutoRadar: _settings.AutoRadar,
+            CampaignMarkers: worldFresh ? snap.CampaignMarkers : null);
         // The overlay is only visible while PoE2 is foreground (Render draws nothing otherwise). Skip
         // the whole draw + UpdateLayeredWindow blit when unfocused — but render once on the focus-loss
         // transition so the last visible frame is cleared rather than left frozen on screen.
@@ -1314,6 +1446,18 @@ public sealed class RadarApp : IDisposable
         _charLevel = _live.PlayerLevel(localPlayer);   // changes ~never; 30 Hz is plenty
         _terrain ??= _live.Terrain(areaInstance);
         _entities = _live.Entities(areaInstance, localPlayer);
+        _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
+            _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity);
+        // Read encounter observations before display filtering, so hidden markers remain usable by the planner.
+        // Pricing published by the previous world tick is sufficient for its optional monolith targets.
+        try { UpdateExpedition(inGameState, areaInstance, areaCode, areaHash); }
+        catch (Exception ex)
+        {
+            ResetExpedition();
+            Console.Error.WriteLine($"Expedition read failed: {ex.Message}");
+        }
+        _live.AppendDistantEntities(_entities, areaInstance, areaHash, _terrain, _settings.ShowDistantEntities);
+        _abyssMarkers.Update(_entities, areaInstance, areaHash, _settings.RememberAbyssMarkers);
         _live.AddSupplyChestPins(_entities, inGameState, areaInstance, player);
         // A confirmed or opened chest retires its terrain estimate even if the chest is filtered out.
         foreach (var entity in _entities)
@@ -1368,7 +1512,9 @@ public sealed class RadarApp : IDisposable
         // league when no manual override is set. Cached per area in Poe2Live; SetDetectedLeague no-ops
         // unless it changed (and triggers a re-fetch only while auto-detecting).
         _priceBook.SetDetectedLeague(_live.LeagueName(areaInstance));
-        _landmarks = ActiveLandmarks(_live.Landmarks(areaInstance, _terrain), player);
+        var autoRadar = _settings.AutoRadar;
+        _landmarks = ActiveLandmarks(_live.Landmarks(areaInstance, _terrain, _settings.ShowRoomLandmarks || autoRadar.Enabled,
+            _settings.ShowCommunityLandmarks || autoRadar.Enabled), player);
 
         // Decide which mobs get an HP bar + their style ONCE here (rule resolve + colour parse) —
         // the per-render-frame path then only re-reads position/HP for this small set. Returns a fresh
@@ -1388,6 +1534,7 @@ public sealed class RadarApp : IDisposable
         // visible-gate step). Publishes its own _runeRender bundle.
         UpdateRuneforge(inGameState);
         UpdateRitualRewards(inGameState);
+        UpdateBattlefield(inGameState, areaHash);
 
         // Currency Exchange (Kalguur market) order book — cheap when the panel is closed (the reader returns
         // Book.Closed without resolving). Publishes its own _exchangeRender bundle.
@@ -1407,22 +1554,20 @@ public sealed class RadarApp : IDisposable
 
 
         // Rebuild the unified navigation-target list (tiles + entity POIs) for this tick.
-        _navTargets = BuildNavTargets(player);
+        var candidates = BuildNavTargets(player, areaCode, autoRadar);
 
         // On a zone change: drop the (now-stale) selection, then apply the persistent
         // auto-nav patterns against the new zone's targets. Keyed off the AreaInstance
         // address (a fresh object per area), same signal the per-area caches use.
-        if (areaInstance != _navTargetsArea)
+        var firstVisit = false;
+        if (areaInstance != _navTargetsArea || areaHash != _selectionAreaHash)
         {
             _navTargetsArea = areaInstance;
-            OnAreaChanged(areaHash);
+            firstVisit = OnAreaChanged(areaHash);
         }
 
-        // Auto-deselect entity targets the game has marked complete (e.g. a looted expedition):
-        // they're already gone from the map + nav-target list, but the still-present (faded)
-        // entity would otherwise keep resolving, so the route would keep pathing to it.
-        PruneCompletedTargets();
-        SelectDiscoveredSupplyChests();
+        var campaignMarkers = UpdateCampaignNavigation(candidates, player, areaCode, autoRadar, firstVisit);
+        SelectDiscoveredSupplyChests(autoRadar);
 
         // Per-tick route maintenance (draw-only, NO A* on this thread). For each selected
         // target: cheaply advance its cursor; fire a BACKGROUND replan only on a real trigger.
@@ -1436,7 +1581,7 @@ public sealed class RadarApp : IDisposable
 
         // Publish the whole immutable world snapshot atomically for the render thread.
         _world = new WorldSnapshot(true, areaHash, areaLevel, areaCode, _charLevel,
-            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot);
+            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers);
     }
 
     /// <summary>
@@ -1503,10 +1648,33 @@ public sealed class RadarApp : IDisposable
         {
             TogglePathTarget(action.Substring("target:".Length));
         }
+        else if (action.StartsWith("autoradar:", StringComparison.Ordinal))
+        {
+            var key = action["autoradar:".Length..];
+            _settings.EditAutoRadar(a => key switch
+            {
+                "enabled" => a with { Enabled = !a.Enabled },
+                "transitions" => a with { Transitions = !a.Transitions },
+                "bosses" => a with { Bosses = !a.Bosses },
+                "waypoints" => a with { Waypoints = !a.Waypoints },
+                "checkpoints" => a with { Checkpoints = !a.Checkpoints },
+                "rewards" => a with { Rewards = !a.Rewards },
+                "mechanics" => a with { Mechanics = !a.Mechanics },
+                _ => a,
+            });
+            _settings.Save();
+        }
         else if (action == "mono-collapse")
         {
             _settings.Monoliths.PanelCollapsed = !_settings.Monoliths.PanelCollapsed;
             _settings.Save();   // persist so the panel stays as the user left it across restarts
+        }
+        else if (action == "stash-collapse" || action == "inventory-value-collapse")
+        {
+            var cfg = _settings.StashValue;
+            _settings.StashValue = action == "stash-collapse" ? cfg with { PanelCollapsed = !cfg.PanelCollapsed } :
+                cfg with { InventoryPanelCollapsed = !cfg.InventoryPanelCollapsed };
+            _settings.Save();
         }
         else if (action == "exchange-collapse")
         {
@@ -1528,7 +1696,7 @@ public sealed class RadarApp : IDisposable
         var hb = _settings.HpBars;
         foreach (var e in _entities)
         {
-            if (!e.IsAlive || e.HpMax <= 0) continue;                 // needs a live HP pool
+            if (e.Address == 0 || !e.IsAlive || e.HpMax <= 0) continue; // needs a live HP pool
             var on = e.Rarity switch                                   // per-rarity master toggle (Settings)
             {
                 Poe2Live.Rarity.Normal => _settings.HpBarNormal,
@@ -1555,6 +1723,355 @@ public sealed class RadarApp : IDisposable
             specs.Add(new HpBarSpec(e.Address, render, life, bw, PackColor(fillHex), borderW, PackColor(borderHex)));
         }
         return specs;
+    }
+
+    private void UpdateBattlefield(nint inGameState, uint areaHash)
+    {
+        if (!_settings.BattlefieldAdvisorEnabled)
+        {
+            _battlefieldRender = null;
+            _nextBattlefieldRead = 0;
+            return;
+        }
+        if (_battlefieldArea != areaHash)
+        {
+            _battlefieldArea = areaHash;
+            _battlefieldRender = null;
+            _nextBattlefieldRead = 0;
+        }
+        var now = Environment.TickCount64;
+        if (now < _nextBattlefieldRead) return;
+        _nextBattlefieldRead = now + 250;
+        var snapshot = _live.ReadBattlefield(inGameState, _window.Width, _window.Height);
+        _battlefieldRender = snapshot.Open
+            ? new BattlefieldRender(areaHash, BattlefieldAdvisor.Solve(snapshot, snapshot.SiegeAvailable || _settings.BattlefieldReserveSiege))
+            : null;
+    }
+
+    private void UpdateExpedition(nint inGameState, nint areaInstance, string areaCode, uint areaHash)
+    {
+        var cfg = _settings.Expedition;
+        if (!cfg.Enabled)
+        {
+            ResetExpedition();
+            return;
+        }
+
+        if (areaInstance != _expArea || areaHash != _expAreaHash)
+        {
+            ResetExpedition();
+            _expArea = areaInstance;
+            _expAreaHash = areaHash;
+        }
+        var now = Environment.TickCount64;
+        if (now < _nextExpeditionRead && ReferenceEquals(cfg, _expSettings)) return;
+        _nextExpeditionRead = now + 250;
+
+        var mr = _monoRender;
+        IReadOnlyList<Poe2Expedition.MonolithInput>? monoInputs = mr.AreaHash == areaHash && mr.Markers.Count > 0
+            ? mr.Markers.Select(m => new Poe2Expedition.MonolithInput(m.Grid, m.BestEx, m.BestName, m.Collected)).ToArray()
+            : null;
+
+        var snap = _expedition.Read(_live, inGameState, areaInstance, areaCode, _entities, monoInputs);
+        ExpeditionPlanner.PlanResult? plan;
+        lock (_expLock)
+        {
+            if (!ReferenceEquals(cfg, _expSettings) || !snap.HasEncounter || snap.Detonated)
+                ClearExpeditionSearchLocked();
+            else if (_expSearching)
+            {
+                // Freeze a published route when the player starts following it. A newly discovered
+                // dangerous remnant requires a new search from the current encounter observations.
+                if (snap.PlacedExplosives.Count > _expSnap.PlacedExplosives.Count ||
+                    (snap.CounterVerified && _expSnap.CounterVerified && snap.RemainingExplosives < _expSnap.RemainingExplosives))
+                {
+                    _expCts?.Cancel();
+                    _expSearching = false;
+                    if (_expPlan is { } running) _expPlan = running with { Running = false };
+                }
+                else
+                {
+                    var warnKeys = new HashSet<string>(cfg.WarnKeys ?? new(), StringComparer.OrdinalIgnoreCase);
+                    var oldWarnings = ExpeditionPlanner.FindWarningRemnants(_expSnap.Remnants, warnKeys)
+                        .Select(w => (w.Id, w.Grid, w.Reason)).ToHashSet();
+                    if (ExpeditionPlanner.FindWarningRemnants(snap.Remnants, warnKeys)
+                        .Any(w => !oldWarnings.Contains((w.Id, w.Grid, w.Reason)))) ClearExpeditionSearchLocked();
+                }
+            }
+            _expSnap = snap;
+            _expTerrain = _terrain;
+            _expSettings = cfg;
+            plan = _expPlan;
+            // A newly observed danger, or changed blast geometry, invalidates older advice.
+            if (plan is { Steps.Count: > 0 })
+            {
+                var radius = cfg.RadiusOverrideGrid > 1f ? cfg.RadiusOverrideGrid : snap.AutoRadiusGrid;
+                var warnings = ExpeditionPlanner.FindWarningRemnants(snap.Remnants,
+                    new HashSet<string>(cfg.WarnKeys ?? new(), StringComparer.OrdinalIgnoreCase));
+                if (warnings.Any(w => plan.Steps.Any(s => NumVec2.Distance(s.Grid, w.Grid) <= radius + 1.5f)))
+                {
+                    ClearExpeditionSearchLocked();
+                    plan = null;
+                }
+            }
+            RebuildExpeditionOverlay(snap, plan);
+        }
+    }
+
+    // World-thread only: discard the old area's read cache and cancel its asynchronous suggestions.
+    private void ResetExpedition()
+    {
+        if (_expArea == 0 && _expSnap == Poe2Expedition.Snapshot.None) return;
+        lock (_expLock)
+        {
+            ClearExpeditionSearchLocked();
+            _expSnap = Poe2Expedition.Snapshot.None;
+            _expTerrain = null;
+            _expSettings = null;
+        }
+        _expedition.Reset();
+        _expArea = 0;
+        _expAreaHash = 0;
+        _nextExpeditionRead = 0;
+    }
+
+    private void RebuildExpeditionOverlay(Poe2Expedition.Snapshot snap, ExpeditionPlanner.PlanResult? plan)
+    {
+        var cfg = _settings.Expedition;
+        if (!cfg.Enabled || !snap.HasEncounter || snap.Detonated) { _expOverlay = null; return; }
+
+        var radiusGrid = cfg.RadiusOverrideGrid > 1f ? cfg.RadiusOverrideGrid : snap.AutoRadiusGrid;
+        var radiusWorld = radiusGrid * Poe2.WorldToGridRatio;
+        var warnSet = new HashSet<string>(cfg.WarnKeys ?? new(), StringComparer.OrdinalIgnoreCase);
+        var warnings = ExpeditionPlanner.FindWarningRemnants(snap.Remnants, warnSet)
+            .Select(w => new ExpeditionWarningMark(w.Grid, w.World, w.Reason))
+            .ToArray();
+
+        var steps = plan is { Steps.Count: > 0 }
+            ? plan.Steps.Select(s =>
+            {
+                bool matched = snap.PlacedExplosives.Any(pe =>
+                {
+                    float dx = pe.X / Poe2.WorldToGridRatio - s.Grid.X;
+                    float dy = pe.Y / Poe2.WorldToGridRatio - s.Grid.Y;
+                    return dx * dx + dy * dy <= 25f;
+                });
+                return new ExpeditionStepMark(s.Index, s.Grid, s.World, matched);
+            }).ToArray()
+            : Array.Empty<ExpeditionStepMark>();
+
+        if (steps.Length == 0 && snap.PlacedExplosives.Count == 0 && (!cfg.ShowWarningRemnants || warnings.Length == 0))
+        {
+            _expOverlay = null;
+            return;
+        }
+
+        _expOverlay = new ExpeditionOverlayData(
+            snap.DetonatorGrid,
+            snap.DetonatorWorld,
+            radiusGrid,
+            radiusWorld,
+            steps,
+            snap.PlacedExplosives,
+            warnings,
+            cfg.ShowPlannedCircles,
+            cfg.ShowPlacedCircles,
+            cfg.MergeOverlappingCircles,
+            cfg.ShowPathInWorld,
+            cfg.ShowPathOnMap,
+            cfg.ShowWarningRemnants,
+            cfg.PlannedCircleColor,
+            cfg.PlacedCircleColor,
+            cfg.WorldPathColor,
+            cfg.MapPathColor);
+    }
+
+    private object HandleExpeditionAction(string action)
+    {
+        switch (action.Trim().ToLowerInvariant())
+        {
+            case "start": return StartExpeditionSearch();
+            case "stop":  StopExpeditionSearch();  return new { ok = true, state = "stopped" };
+            case "clear": ClearExpeditionSearch(); return new { ok = true, state = "empty" };
+            default: return new { ok = false, error = "unknown action" };
+        }
+    }
+
+    // Caller holds _expLock. A new route begins at the detonator before explosive placement.
+    private string? ExpeditionStartBlock()
+    {
+        var cfg = _settings.Expedition;
+        if (_shutdown || !cfg.Enabled) return "Enable the Expedition planner first.";
+        if (!ReferenceEquals(cfg, _expSettings) || !_expSnap.HasEncounter || _expSnap.Detonated)
+            return "Waiting for an active Expedition encounter.";
+        if (_expTerrain == null) return "Waiting for terrain data.";
+        if (_expSnap.PlacedExplosives.Count > 0 || (_expSnap.CounterVerified && _expSnap.RemainingExplosives < _expSnap.TotalExplosives))
+            return "Start the search before placing explosives.";
+        if (!_expSnap.CounterVerified && cfg.ExplosivesOverride <= 0)
+            return "Waiting for the explosive counter, or enter an explosives override.";
+        if (_expSnap.CounterVerified && _expSnap.RemainingExplosives <= 0) return "No explosives remaining.";
+        if (_expCts != null) return _expSearching ? "A search is running." : "Waiting for the previous search to stop.";
+        return null;
+    }
+
+    private object StartExpeditionSearch()
+    {
+        Poe2Expedition.Snapshot snap;
+        ExpeditionSettings cfg;
+        Poe2Live.TerrainData? terrain;
+        ExpeditionPlanner.Config plannerCfg;
+        CancellationTokenSource cts;
+        lock (_expLock)
+        {
+            if (ExpeditionStartBlock() is { } error) return new { ok = false, error };
+            snap = _expSnap;
+            cfg = _settings.Expedition;
+            terrain = _expTerrain;
+            plannerCfg = cfg.ToPlannerConfig();
+            cts = new CancellationTokenSource();
+            _expCts = cts;
+            _expPlan = null;
+            _expOverlay = null;
+            _expSearching = true;
+        }
+        // Capture a single immutable read snapshot. Workers never access any live-memory reader or UI.
+        var token = cts.Token;
+        var explosives = cfg.ExplosivesOverride > 0 && snap.CounterVerified
+            ? Math.Min(cfg.ExplosivesOverride, snap.RemainingExplosives) : cfg.ExplosivesOverride;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var final = await ExpeditionPlanner.SolveAsync(
+                    snap, terrain, plannerCfg,
+                    explosivesOverride: explosives,
+                    radiusOverride: cfg.RadiusOverrideGrid,
+                    rangeOverride: cfg.RangeOverrideGrid,
+                    onBest: plan =>
+                    {
+                        lock (_expLock)
+                            if (!token.IsCancellationRequested && ReferenceEquals(_expCts, cts) &&
+                                ReferenceEquals(_settings.Expedition, cfg) &&
+                                (_expPlan == null || plan.TotalScore >= _expPlan.TotalScore)) _expPlan = plan;
+                    },
+                    ct: token).ConfigureAwait(false);
+                lock (_expLock)
+                    if (!token.IsCancellationRequested && ReferenceEquals(_expCts, cts) &&
+                        ReferenceEquals(_settings.Expedition, cfg)) _expPlan = final;
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { Console.Error.WriteLine($"Expedition search failed: {ex.Message}"); }
+            finally
+            {
+                lock (_expLock)
+                {
+                    if (ReferenceEquals(_expCts, cts)) { _expSearching = false; _expCts = null; }
+                    cts.Dispose();
+                }
+            }
+        });
+        return new { ok = true, state = "searching" };
+    }
+
+    private void StopExpeditionSearch()
+    {
+        lock (_expLock)
+        {
+            _expCts?.Cancel();
+            _expSearching = false;
+            if (_expPlan is { } p) _expPlan = p with { Running = false };
+        }
+    }
+
+    private void ClearExpeditionSearch()
+    {
+        lock (_expLock) ClearExpeditionSearchLocked();
+    }
+
+    private void ClearExpeditionSearchLocked()
+    {
+        _expCts?.Cancel();
+        _expSearching = false;
+        _expPlan = null;
+        _expOverlay = null;
+    }
+
+    private object ExpeditionJson()
+    {
+        var snap = _expSnap;
+        var plan = _expPlan;
+        var cfg = _settings.Expedition;
+        string? startBlockedReason;
+        lock (_expLock) startBlockedReason = ExpeditionStartBlock();
+        var warnSet = new HashSet<string>(cfg.WarnKeys ?? new(), StringComparer.OrdinalIgnoreCase);
+
+        var presentDangerKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var r in snap.Remnants)
+            foreach (var d in ExpeditionPlanner.DangerCatalog)
+                if (r.Mods.Any(m => d.ModSubstrings.Any(sub => m.Contains(sub, StringComparison.OrdinalIgnoreCase))))
+                    presentDangerKeys.Add(d.Key);
+
+        return new
+        {
+            hasEncounter = snap.HasEncounter,
+            startBlockedReason,
+            counterVerified = snap.CounterVerified,
+            detonated = snap.Detonated,
+            isLogbook = snap.IsLogbook,
+            searchState = _expSearching ? "searching" : (plan is { Steps.Count: > 0 } ? "stopped" : "empty"),
+            detonator = new { x = (int)MathF.Round(snap.DetonatorGrid.X), y = (int)MathF.Round(snap.DetonatorGrid.Y) },
+            totalExplosives = cfg.ExplosivesOverride > 0 ? cfg.ExplosivesOverride : snap.TotalExplosives,
+            autoExplosives = snap.TotalExplosives,
+            remainingExplosives = snap.RemainingExplosives,
+            placedExplosives = snap.PlacedExplosives.Count,
+            radiusBonusPct = snap.RadiusBonusPct,
+            rangeBonusPct = snap.RangeBonusPct,
+            radiusGrid = cfg.RadiusOverrideGrid > 1f ? cfg.RadiusOverrideGrid : snap.AutoRadiusGrid,
+            rangeGrid = cfg.RangeOverrideGrid > 1f ? cfg.RangeOverrideGrid : snap.AutoRangeGrid,
+            remnantCount = snap.Remnants.Count,
+            runicCount = snap.Targets.Count(t => t.Kind == Poe2Expedition.TargetKind.RunicMonster),
+            chestCount = snap.Targets.Count(t => t.Kind is >= Poe2Expedition.TargetKind.ChestCurrency and <= Poe2Expedition.TargetKind.ChestOther),
+            caveCount = snap.Targets.Count(t => t.Kind == Poe2Expedition.TargetKind.Cave),
+            bossCount = snap.Targets.Count(t => t.Kind == Poe2Expedition.TargetKind.Boss),
+            monolithCount = snap.Targets.Count(t => t.Kind == Poe2Expedition.TargetKind.Monolith),
+            monolithTotalEx = Math.Round(snap.Targets.Where(t => t.Kind == Poe2Expedition.TargetKind.Monolith).Sum(t => t.ValueEx), 1),
+            warningCount = ExpeditionPlanner.FindWarningRemnants(snap.Remnants, warnSet).Count,
+            presentDangerKeys = presentDangerKeys.ToArray(),
+            remnants = snap.Remnants.Select(r => new
+            {
+                id = r.Id,
+                x = (int)MathF.Round(r.Grid.X),
+                y = (int)MathF.Round(r.Grid.Y),
+                warning = ExpeditionPlanner.MatchWarningReason(r.Mods, warnSet),
+                mods = r.Mods.Select(m => m.Replace("ExpeditionRelicUpside", "+").Replace("ExpeditionRelicDownside", "-")).ToArray(),
+            }),
+            plan = plan == null ? null : new
+            {
+                totalScore = Math.Round(plan.TotalScore, 2),
+                totalMonolithEx = Math.Round(plan.TotalMonolithEx, 1),
+                warningsHit = plan.TotalWarningsHit,
+                iterations = plan.Iterations,
+                elapsedMs = Math.Round(plan.ElapsedMs, 0),
+                running = _expSearching,
+                steps = plan.Steps.Select(s => new
+                {
+                    index = s.Index,
+                    x = (int)MathF.Round(s.Grid.X),
+                    y = (int)MathF.Round(s.Grid.Y),
+                    scoreDiff = Math.Round(s.ScoreDiff, 2),
+                    runningScore = Math.Round(s.RunningScore, 2),
+                    newRemnants = s.NewRemnants,
+                    newLoot = s.NewLoot,
+                    warnings = s.WarningHits,
+                    monolithEx = Math.Round(s.MonolithEx, 1),
+                    note = s.Note,
+                }),
+            },
+            dangerCatalog = ExpeditionPlanner.DangerCatalog.Select(d => new { key = d.Key, label = d.Label }),
+            upsideCatalog = ExpeditionPlanner.UpsideCatalog.Select(u => new { key = u.Key, label = u.Label, defMult = u.DefaultMult, defInc = u.DefaultInc }),
+            settings = cfg,
+        };
     }
 
     /// <summary>
@@ -1589,7 +2106,7 @@ public sealed class RadarApp : IDisposable
             // UpdateLootTags instead, so skip it here to avoid a double label.
             if (cfg.AnchorValuesToTags && !(isUnique && !e.ItemIdentified)) continue;
             var lookup = isUnique
-                ? _priceBook.TryByArt(e.ItemArt)
+                ? _priceBook.TryByArt(e.ItemArt, e.ItemName)
                 : (e.ItemName is { Length: > 0 } nm ? _priceBook.TryByName(nm) : null);
             if (lookup is not { } pr) continue;
             var group = CategoryGroup(pr.Category);
@@ -1602,8 +2119,10 @@ public sealed class RadarApp : IDisposable
             // Low-listing confidence: flag a price backed by a positive-but-sub-threshold listing count
             // with a "?" rather than hiding it (see LowConfidence — 0 volume = no data, still trusted).
             var value = _priceBook.Format(pr.Exalted);
-            if (LowConfidence(pr.Quantity)) value += " ?";
-            labels.Add(new ItemLabelSpec(render, pr.Name, value, pr.Exalted >= cfg.HighlightMinEx, ShowName: showName));
+            var thin = pr.LowConfidence(cfg.MinQuantity);
+            if (thin) value += " ?";
+            labels.Add(new ItemLabelSpec(render, pr.Name, value, pr.Exalted >= cfg.HighlightMinEx && !thin, ShowName: showName,
+                Color: ValueTierColor(pr.Exalted, thin)));
         }
         return labels;
     }
@@ -1619,6 +2138,7 @@ public sealed class RadarApp : IDisposable
         {
             "PrecursorTablets" => "Tablets",
             "Currency"   => "Currency",
+            "Forgemarks" => "Forgemarks",
             "Runes"      => "Runes",
             "SoulCores"  => "SoulCores",
             "Essences"   => "Essences",
@@ -1643,17 +2163,6 @@ public sealed class RadarApp : IDisposable
         "Currency" => _settings.GroundItems.CurrencyMinEx,
         _          => _settings.GroundItems.OtherMinEx,
     };
-
-    /// <summary>True when a PriceBook listing is backed by a positive-but-sub-threshold live-listing count
-    /// (<see cref="GroundItemSettings.MinQuantity"/>) — the low-confidence signal the overlay flags with a
-    /// "?" suffix on the value. poe.ninja reports volume=0 for many legitimately-priced fungibles (most
-    /// runes), so 0 means "no volume data", NOT low confidence — it's trusted. Only qty in [1,Min) flags.
-    /// The threshold lives on GroundItems as the shared pricing-confidence setting (ground + hover).</summary>
-    private bool LowConfidence(int quantity)
-    {
-        var min = _settings.GroundItems.MinQuantity;
-        return min > 0 && quantity > 0 && quantity < min;
-    }
 
     /// <summary>Parse a "#RRGGBB" hex colour to packed 0xFFRRGGBB once (opacity = 1, matching the old
     /// per-frame ParseColor(hex, 1f) for HP bars). Falls back to opaque white on a malformed string.</summary>
@@ -1685,7 +2194,7 @@ public sealed class RadarApp : IDisposable
         }
         _hpPct = v.HpPct; _manaPct = v.ManaPct; _esPct = v.EsPct;
 
-        if (!_autoFlask) { _flaskNote = _inputEnabled ? "OFF (F8)" : "OFF (research mode)"; return; }
+        if (!_autoFlask) { _flaskNote = _inputEnabled ? "OFF" : "OFF (research mode)"; return; }
         if (v.HpCur <= 0) { _flaskNote = "paused (character dead)"; return; }
         if (GetForegroundWindow() != _gameHwnd) { _flaskNote = "paused (PoE2 not focused)"; return; }
         _flaskNote = "armed";
@@ -1715,8 +2224,8 @@ public sealed class RadarApp : IDisposable
         }
     }
 
-    /// <summary>Poll overlay hotkeys: F8 auto-flask toggle, F9 quit, F12 dashboard, F6/F7 path targets.
-    /// Map calibration is web-config-only (no in-game keys, to avoid accidental presses).</summary>
+    /// <summary>Poll configurable overlay hotkeys and fixed NumPad radar adjustments.
+    /// Fixed radar adjustments only act while the game window is foreground.</summary>
     private void HandleHotkeys()
     {
         HandleRadarAdjustmentHotkeys();
@@ -1749,6 +2258,13 @@ public sealed class RadarApp : IDisposable
             _nextBrowserAt = DateTime.UtcNow.AddMilliseconds(800);
             OpenDashboard();
         }
+
+        var expKey = ExpeditionSettings.CalculateHotkeyVk(_settings.Expedition.CalculateHotkey);
+        var pressed = expKey != 0 && Down(expKey);
+        if (pressed && _expHotkeyDown != expKey && _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd &&
+            _settings.Expedition.Enabled && _expSnap.HasEncounter && !_expSnap.Detonated)
+            _ = StartExpeditionSearch();
+        _expHotkeyDown = pressed ? expKey : 0;
 
         // F6 adds the nearest not-yet-selected landmark to the path selection; F7 clears it.
         // Both debounced.
@@ -1931,7 +2447,7 @@ public sealed class RadarApp : IDisposable
         return filtered ?? landmarks;
     }
 
-    private List<NavTarget> BuildNavTargets(NumVec2 player)
+    private List<NavTarget> BuildNavTargets(NumVec2 player, string areaCode, AutoRadarSettings autoRadar)
     {
         var targets = new List<NavTarget>(_landmarks.Count + 16);
         var seen = new HashSet<string>();
@@ -1941,36 +2457,108 @@ public sealed class RadarApp : IDisposable
         {
             var id = "t:" + lm.Key;
             if (!seen.Add(id)) continue;
-            var autoPath = _displayRules.ResolveTile(lm.Path, requireMatch: false)?.Navigable ?? false;
-            targets.Add(new NavTarget(id, LandmarkLabel(lm), lm.Center, lm.Path, IsEntity: false, AutoPath: autoPath));
+            var tileRule = _displayRules.ResolveTile(lm.Path, requireMatch: false);
+            if (tileRule?.Hide == true) continue;
+            var autoPath = (tileRule?.Navigable ?? false) ||
+                (lm.Community && _settings.AutoRouteCommunityLandmarks);
+            targets.Add(new NavTarget(id, LandmarkLabel(lm), lm.Center, lm.Path, IsEntity: false, AutoPath: autoPath,
+                IsCommunity: lm.Community, UserDefined: lm.UserDefined, CanonicalName: lm.CuratedName ?? lm.Name));
         }
 
         // (b) Entity POIs — id "e:<entityId>", nearest-first. Selectable if POI/unique/Auto-path rule;
         // AutoPath true only when the matched rule's Auto-path flag is set.
-        var pois = _entities
-            .Where(e => e.IsAlive && !e.IconComplete)
-            .Select(e => (e, rule: _displayRules.Resolve(e)))
-            .Where(x => !Poe2Live.IsSupplyChest(x.e.Metadata) || (!x.e.Opened && x.rule is { Hide: false }))
-            .Select(x => (x.e, nav: (x.rule?.Navigable ?? false) && MonolithNavAllowed(x.e)))
-            .Where(x => x.e.Poi
-                        || (x.e.Category == Poe2Live.EntityCategory.Monster && x.e.Rarity == Poe2Live.Rarity.Unique)
-                        || x.nav)
-            .OrderBy(x => NumVec2.DistanceSquared(x.e.Grid, player));
-        foreach (var (e, nav) in pois)
+        var includeCommunity = _settings.ShowCommunityLandmarks || autoRadar.Enabled;
+        var entityTargets = new List<NavTarget>();
+        var communityByMeta = includeCommunity ? new Dictionary<string, string?>(StringComparer.Ordinal) : null;
+        foreach (var e in _entities)
         {
-            var id = "e:" + e.Id;
-            if (!seen.Add(id)) continue;
-            targets.Add(new NavTarget(id, EntityLabel(e.Metadata), e.Grid, e.Metadata, IsEntity: true, AutoPath: nav));
+            if (AutoRadarMatcher.IsCompleted(e)) continue;
+            var rule = _displayRules.Resolve(e);
+            if (rule?.Hide == true || (Poe2Live.IsSupplyChest(e.Metadata) && rule is not { Hide: false })) continue;
+            string? community = null;
+            if (communityByMeta != null && !communityByMeta.TryGetValue(e.Metadata, out community))
+                communityByMeta[e.Metadata] = community = RadarTargetCatalog.Shared.TryMatchEntity(areaCode, e.Metadata);
+            var eligible = MonolithNavAllowed(e);
+            var nav = eligible && ((rule?.Navigable ?? false) || (community != null && _settings.AutoRouteCommunityLandmarks));
+            var boss = e.Category == Poe2Live.EntityCategory.Monster && e.Rarity == Poe2Live.Rarity.Unique;
+            var transition = e.Category == Poe2Live.EntityCategory.Transition;
+            if (!e.Poi && !boss && !transition && !nav && community == null) continue;
+            var target = EntityNavTarget(e, community, nav, eligible);
+            if (seen.Add(target.Id)) entityTargets.Add(target);
         }
+        targets.AddRange(entityTargets.OrderBy(t => NumVec2.DistanceSquared(t.Grid, player)));
 
         return targets;
+    }
+
+    private static NavTarget EntityNavTarget(Poe2Live.EntityDot e, string? community, bool autoPath = false, bool eligible = true)
+    {
+        var name = community ?? EntityLabel(e.Metadata);
+        return new NavTarget("e:" + e.Id, name, e.Grid, e.Metadata, IsEntity: true, AutoPath: autoPath,
+            IsUniqueBoss: e.Category == Poe2Live.EntityCategory.Monster && e.Rarity == Poe2Live.Rarity.Unique,
+            IsTransitionEntity: e.Category == Poe2Live.EntityCategory.Transition,
+            IsChest: e.Category == Poe2Live.EntityCategory.Chest, IsCommunity: community != null,
+            CanonicalName: name, AutoEligible: eligible);
+    }
+
+    private CampaignMapMarkers? UpdateCampaignNavigation(List<NavTarget> candidates, NumVec2 player, string areaCode,
+        AutoRadarSettings settings, bool firstVisit)
+    {
+        var completedIds = new HashSet<uint>();
+        var completed = new List<NavTarget>();
+        var clean = _settings.CleanObjectiveMarkers;
+        foreach (var e in _entities)
+        {
+            if (!AutoRadarMatcher.IsCompleted(e)) continue;
+            completedIds.Add(e.Id);
+            if (!clean) continue;
+            // Ordinary dead monsters never represent a static campaign objective.
+            if (e.Category == Poe2Live.EntityCategory.Monster && e.Rarity != Poe2Live.Rarity.Unique) continue;
+            if (!e.Poi && e.Category is not (Poe2Live.EntityCategory.Chest or Poe2Live.EntityCategory.Monster)) continue;
+            var community = RadarTargetCatalog.Shared.TryMatchEntity(areaCode, e.Metadata);
+            completed.Add(EntityNavTarget(e, community, eligible: false));
+        }
+        lock (_navLock)
+        {
+            _navTargets = _campaignNav.CleanTargets(candidates, completed, clean,
+                deduplicateBosses: ZoneGuide.Shared.Area(areaCode) is { Act: > 0 } || areaCode is ['G', >= '1' and <= '6', '_', ..]);
+            _campaignNav.Reconcile(_selectedIds, _navTargets, completedIds, clean);
+            if (firstVisit && !settings.Enabled)
+            {
+                foreach (var target in _navTargets)
+                {
+                    if (_selectedIds.Count >= MaxSelectedTargets) break;
+                    if (target.AutoPath && target.AutoEligible && !IsSupplyTarget(target) && !_selectedIds.Contains(target.Id))
+                    {
+                        _selectedIds.Add(target.Id);
+                        _campaignNav.MarkAutomatic(target.Id, category: false);
+                    }
+                }
+            }
+            _campaignNav.Sync(_selectedIds, _navTargets, settings, player, MaxSelectedTargets, IsSupplyTarget);
+        }
+        if (clean)
+        {
+            var visible = _navTargets.Where(t => !t.IsEntity).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+            if (visible.Count != _landmarks.Count) _landmarks = _landmarks.Where(m => visible.Contains("t:" + m.Key)).ToArray();
+        }
+
+        var promoted = _campaignNav.Aliases.Where(a => a.Key.StartsWith("t:", StringComparison.Ordinal)).Select(a => a.Value).ToHashSet();
+        var labels = new Dictionary<uint, string>();
+        foreach (var target in _navTargets)
+            if (target.IsEntity && (target.IsCommunity || promoted.Contains(target.Id) || AutoRadarMatcher.ShouldAutoSelect(target, settings)) &&
+                uint.TryParse(target.Id.AsSpan(2), out var id)) labels[id] = target.Name;
+        var suppressed = new HashSet<uint>();
+        foreach (var alias in _campaignNav.Aliases.Keys)
+            if (alias.StartsWith("e:", StringComparison.Ordinal) && uint.TryParse(alias.AsSpan(2), out var id)) suppressed.Add(id);
+        return labels.Count > 0 || suppressed.Count > 0 ? new CampaignMapMarkers(labels, suppressed) : null;
     }
 
     /// <summary>Zone change: remember the leaving zone's selection (by its instance hash), then either
     /// RESTORE the selection we previously had for the zone we're entering (so a town round-trip keeps
     /// your pathing) or — on a first visit — seed it from the persistent auto-nav patterns. Trackers are
     /// NOT touched here — the per-tick reconciliation (ReconcileTrackers) syncs them to _selectedIds.</summary>
-    private void OnAreaChanged(uint areaHash)
+    private bool OnAreaChanged(uint areaHash)
     {
         int count; bool restored;
         lock (_navLock)
@@ -1980,6 +2568,7 @@ public sealed class RadarApp : IDisposable
 
             _selectedIds.Clear();
             _trackedSupplies.Clear();
+            _campaignNav = new CampaignNavigationState();
             _selectionCapWarned = false;
             _selectionAreaHash = areaHash;
 
@@ -1988,6 +2577,7 @@ public sealed class RadarApp : IDisposable
             if (areaHash != 0 && _zoneSelections.TryGetValue(areaHash, out var remembered))
             {
                 restored = true;
+                _campaignNav = remembered.Campaign;
                 _trackedSupplies.UnionWith(remembered.TrackedSupplies);
                 foreach (var id in remembered.Ids)
                 {
@@ -1998,21 +2588,16 @@ public sealed class RadarApp : IDisposable
             else
             {
                 restored = false;
-                // First visit to this instance: auto-select every target whose display rule opted into
-                // auto-pathing (the per-rule "Auto-path" flag), capped so colors/planning stay bounded.
-                foreach (var t in _navTargets)
-                {
-                    if (_selectedIds.Count >= MaxSelectedTargets) break;
-                    if (t.AutoPath && !IsSupplyTarget(t) && !_selectedIds.Contains(t.Id))
-                        _selectedIds.Add(t.Id);
-                }
             }
             count = _selectedIds.Count;
         }
         _selectedPaths = new List<SelectedPath>();
+        _trackers.Clear();
+        _replanner.DiscardPending();
 
         if (count > 0)
-            Console.WriteLine($"\nNav: {(restored ? "restored" : "auto-selected")} {count} target(s) on zone change.");
+            Console.WriteLine($"\nNav: restored {count} target(s) on zone change.");
+        return !restored;
     }
 
     private static bool IsSupplyTarget(NavTarget target) =>
@@ -2020,7 +2605,7 @@ public sealed class RadarApp : IDisposable
 
     // Supplies can be revealed after zone entry. Remember which chests have already been selected
     // so toggling a route off, clearing routes, or revisiting the instance keeps that choice.
-    private void SelectDiscoveredSupplyChests()
+    private void SelectDiscoveredSupplyChests(AutoRadarSettings settings)
     {
         lock (_navLock)
         {
@@ -2029,40 +2614,20 @@ public sealed class RadarApp : IDisposable
                 && !_navTargets.Any(target => target.Id == id));
             foreach (var target in _navTargets)
             {
-                if (!target.AutoPath || !IsSupplyTarget(target)) continue;
+                if (!IsSupplyTarget(target) || !(settings.Enabled ? AutoRadarMatcher.ShouldAutoSelect(target, settings) : target.AutoPath)) continue;
                 if (_selectedIds.Contains(target.Id))
                 {
                     _trackedSupplies.Add(target.Id);
                     continue;
                 }
-                if (_selectedIds.Count < MaxSelectedTargets && _trackedSupplies.Add(target.Id))
+                if (_selectedIds.Count < MaxSelectedTargets &&
+                    (settings.Enabled ? _campaignNav.CanAutoSelect(target.Id) : _trackedSupplies.Add(target.Id)))
+                {
                     _selectedIds.Add(target.Id);
+                    _trackedSupplies.Add(target.Id);
+                    _campaignNav.MarkAutomatic(target.Id, settings.Enabled);
+                }
             }
-        }
-    }
-
-    /// <summary>
-    /// Drop selected ENTITY targets the game has marked complete (IconComplete — e.g. a claimed
-    /// expedition / used incursion device). Such an entity is hidden from the map and excluded from
-    /// the nav-target list, but it lingers (faded) in the live entity set, so <see cref="TryResolveTargetGrid"/>
-    /// would still resolve it and the route would keep pathing there. Pruning the id stops the route
-    /// (its tracker is removed by the next ReconcileTrackers) and "sticks" via the per-zone memory.
-    /// <para>Only prunes targets whose entity is PRESENT-and-complete — an entity merely out of network
-    /// range (temporarily absent) is left selected so it resumes when you return to it.</para>
-    /// </summary>
-    private void PruneCompletedTargets()
-    {
-        lock (_navLock)
-        {
-            if (_selectedIds.Count == 0) return;
-            _selectedIds.RemoveAll(id =>
-            {
-                if (!id.StartsWith("e:", StringComparison.Ordinal) || !uint.TryParse(id.AsSpan(2), out var eid))
-                    return false;
-                foreach (var e in _entities)
-                    if (e.Id == eid) return e.IconComplete || (e.Opened && Poe2Live.IsSupplyChest(e.Metadata));
-                return false; // absent (out of range) → keep; it may return
-            });
         }
     }
 
@@ -2079,7 +2644,7 @@ public sealed class RadarApp : IDisposable
             }
             _zoneOrder.Add(hash);
         }
-        _zoneSelections[hash] = (new(_selectedIds), new(_trackedSupplies));
+        _zoneSelections[hash] = (new(_selectedIds), new(_trackedSupplies), _campaignNav);
     }
 
     /// <summary>Surfacing matcher fed to Poe2Live: a terrain tile surfaces as a landmark when a user
@@ -2129,6 +2694,7 @@ public sealed class RadarApp : IDisposable
         {
             wasEmpty = _selectedIds.Count == 0;
             _selectedIds.Clear();
+            _campaignNav.ClearAutomatic();
             _selectionCapWarned = false;
         }
         if (!wasEmpty) Console.WriteLine("\nPath targets: cleared");
@@ -2154,8 +2720,10 @@ public sealed class RadarApp : IDisposable
         string labels;
         lock (_navLock)
         {
+            id = _campaignNav.ActiveId(id);
             if (_selectedIds.Remove(id))
             {
+                _campaignNav.Dismiss(id);
                 _selectionCapWarned = false;
                 changed = true;
             }
@@ -2171,6 +2739,7 @@ public sealed class RadarApp : IDisposable
             else
             {
                 _selectedIds.Add(id);
+                _campaignNav.MarkManual(id);
                 changed = true;
             }
 
@@ -2248,7 +2817,7 @@ public sealed class RadarApp : IDisposable
         {
             if (!uint.TryParse(id[2..], out var entityId)) return false;
             foreach (var e in _entities)
-                if (e.Id == entityId) { grid = e.Grid; return true; }
+                if (e.Id == entityId && !AutoRadarMatcher.IsCompleted(e)) { grid = e.Grid; return true; }
             return false;
         }
 
@@ -2277,7 +2846,7 @@ public sealed class RadarApp : IDisposable
         {
             foreach (var r in results)
             {
-                if (!_trackers.TryGetValue(r.TargetId, out var tracker)) continue; // deselected → ignore
+                if (!_trackers.TryGetValue(r.TargetId, out var tracker) || tracker.RequestToken != r.Token) continue;
                 tracker.ApplyResult(r.Waypoints, new NumVec2(r.Goal.x, r.Goal.y));
             }
         }
@@ -2303,9 +2872,10 @@ public sealed class RadarApp : IDisposable
     {
         if (_terrain is not { } terrain) return; // can't plan without terrain yet
         var player = _worldPlayer;   // the world tick's current player (this all runs on the world thread)
-        tracker.MarkReplanRequested(player);
+        var token = ++_routeRequestSequence;
+        tracker.MarkReplanRequested(player, token);
         _replanner.Enqueue(new BackgroundReplanner.Request(
-            id, terrain, ((int)player.X, (int)player.Y), ((int)goal.X, (int)goal.Y)));
+            id, terrain, ((int)player.X, (int)player.Y), ((int)goal.X, (int)goal.Y), _settings.AllowPartialRoutes, token));
     }
 
     /// <summary>Rebuild <see cref="_selectedPaths"/> from the trackers' CurrentPoints, each colored by
@@ -2317,6 +2887,7 @@ public sealed class RadarApp : IDisposable
         for (var i = 0; i < selected.Count; i++)
         {
             if (!_trackers.TryGetValue(selected[i], out var tracker)) continue;
+            if (!TryResolveTargetGrid(selected[i], out _)) continue;
             var pts = tracker.CurrentPoints;
             if (pts.Count > 0) paths.Add(new SelectedPath(Math.Min(i, MaxSelectedTargets - 1), pts));
         }
@@ -2344,6 +2915,7 @@ public sealed class RadarApp : IDisposable
     private static string EntityLabel(string metadata)
     {
         if (string.IsNullOrEmpty(metadata)) return "(entity)";
+        if (AbyssMarkerMemory.Kind(metadata) is { } abyss) return abyss;
         if (Poe2Live.IsSupplyChest(metadata)) return Poe2Live.SupplyChestName;
 
         // Prefer a curated friendly name from the entity-name table when one exists
@@ -2451,7 +3023,7 @@ public sealed class RadarApp : IDisposable
                 .OrderBy(g => g.Key).Select(g => new { tag = g.Key, count = g.Count() }),
             // Map-archetype KINDS present (Citadel / Boss / Tower / Unique / Merchant) — first-class track
             // targets (improvement 3): tracking "Tower" rings/routes EVERY tower without listing each name.
-            allKinds = nodes.Select(n => n.Kind).Concat(new[] { "Castle", "Citadel" })
+            allKinds = nodes.Select(n => n.Kind).Concat(new[] { "Castle", "Citadel", Poe2Atlas.UsableOutpostKind, Poe2Atlas.PlayerHideoutKind })
                 .Where(k => !string.IsNullOrEmpty(k) && k != "Normal").Distinct()
                 .Select(k => new { tag = k, count = nodes.Count(n => n.Kind == k) }).OrderByDescending(k => k.count),
             // maps.json classification tokens (#7): the map TYPE (e.g. "unique") + cross-cutting TAGS
@@ -2547,6 +3119,23 @@ public sealed class RadarApp : IDisposable
             changed = true;
         }
 
+        if (!_settings.AtlasOutpostsSeeded)
+        {
+            var tags = _settings.AtlasHighlightTags ??= new();
+            if (!tags.Contains(Poe2Atlas.UsableOutpostKind, StringComparer.OrdinalIgnoreCase)) tags.Add(Poe2Atlas.UsableOutpostKind);
+            _settings.AtlasHighlightColors.TryAdd(Poe2Atlas.UsableOutpostKind, "#3dd68c");
+            _settings.AtlasOutpostsSeeded = true;
+            changed = true;
+        }
+        if (!_settings.AtlasPlayerHideoutsSeeded)
+        {
+            foreach (var tags in new[] { _settings.AtlasHighlightTags ??= new(), _settings.AtlasNavTags ??= new(), _settings.AtlasArrowTags ??= new() })
+                if (!tags.Contains(Poe2Atlas.PlayerHideoutKind, StringComparer.OrdinalIgnoreCase)) tags.Add(Poe2Atlas.PlayerHideoutKind);
+            _settings.AtlasHighlightColors.TryAdd(Poe2Atlas.PlayerHideoutKind, "#ffd24d");
+            _settings.AtlasPlayerHideoutsSeeded = true;
+            changed = true;
+        }
+
         if (!_settings.AtlasTargetsSeeded)
         {
             // Resolve each built-in MapId to its live display name so the rules are dashboard-editable.
@@ -2593,6 +3182,13 @@ public sealed class RadarApp : IDisposable
     /// empty reads so the route doesn't flicker; freezes the marks when the view is static (no arrow jitter).</summary>
     private void UpdateAtlas(nint inGameState)
     {
+        var now = Environment.TickCount64;
+        var rulesVersion = System.Threading.Volatile.Read(ref _atlasRulesVersion);
+        // The render thread still tracks live node positions on every frame. Bound expensive full sweeps,
+        // including the initial tag-resolution passes, and refresh rules immediately when they change.
+        if (_atlasRender.Open && rulesVersion == _atlasLastRulesVersion && now < _atlasNextScan) return;
+        _atlasLastRulesVersion = rulesVersion;
+        _atlasNextScan = now + (_atlas.AllTagsResolved ? 200 : 100);
         var nodes = _atlas.ReadNodes(inGameState);
         if (nodes.Count == 0)
         {
@@ -2637,10 +3233,13 @@ public sealed class RadarApp : IDisposable
         // resolution finishes so all default highlights get seeded first.)
         float pscale = (_window.Height > 0 ? _window.Height / 1600f : 0.675f) * (_atlasZoom > 0.01f ? _atlasZoom : 0.85f);
         double cxSum = 0, cySum = 0; int onCount = 0; float vw = _window.Width, vh = _window.Height; const float vm = 80f;
+        var stateHash = new HashCode();
         foreach (var n in nodes)
         {
             float sx = n.X * pscale, sy = n.Y * pscale;
             if (sx > vm && sx < vw - vm && sy > vm && sy < vh - vm) { cxSum += n.X; cySum += n.Y; onCount++; }
+            stateHash.Add(n.Grid);
+            stateHash.Add(n.State);
         }
         long viewSig = onCount == 0 ? 0
             : (long)Math.Round(cxSum / onCount) * 73856093L
@@ -2652,7 +3251,7 @@ public sealed class RadarApp : IDisposable
             ^ ((long)(_settings.AtlasArrowTags?.Count ?? 0) << 28)
             ^ ((long)sel.Count << 36)
             ^ (_settings.AtlasDrawAll ? 1L << 44 : 0L);
-        long sig = viewSig * 2654435761L ^ inputSig;
+        long sig = viewSig * 2654435761L ^ inputSig ^ stateHash.ToHashCode();
         sig = sig * 1000003L ^ (curGrid?.GetHashCode() ?? 0);                       // re-solve routes as the player moves
         sig = sig * 1000003L ^ (_settings.AtlasAutoRoute ? 1L : 0L) ^ ((long)_settings.AtlasAutoRouteMaxHops << 1);
         sig = sig * 1000003L ^ (long)(_settings.AtlasNavTags?.Count ?? 0);          // re-solve when the nav set changes
@@ -2933,7 +3532,9 @@ public sealed class RadarApp : IDisposable
     public void Dispose()
     {
         _shutdown = true;
+        ClearExpeditionSearch();
         _worldThread?.Join(1000);   // let the background world loop observe _shutdown and exit
+        _itemPanels.Dispose();
         _modCatalog.Flush(); // persist any mods seen since the last debounced write
         _replanner.Dispose();
         _api.Dispose();

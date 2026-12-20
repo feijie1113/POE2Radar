@@ -14,11 +14,22 @@ public sealed class Poe2Atlas
     /// (the WorldAreas row index), and the address of its parsed runtime object.</summary>
     public readonly record struct MapType(int Id, string Code, string Name, string Kind, long ParsedObj, long IdStr);
 
+    public const string RecruitmentOutpostCode = "Conquerors_Endgame_Recruit";
+    public const string UsableOutpostKind = "Usable Outpost";
+    public const string PlayerHideoutCode = "PlayerAtlasHideout";
+    public const string PlayerHideoutKind = "Player Hideout";
+
+    public static bool IsUsableRecruitmentOutpost(string code, bool accessible, bool completed) =>
+        string.Equals(code, RecruitmentOutpostCode, StringComparison.Ordinal) && accessible && !completed;
+
     /// <summary>Archetype class derived from the code — drives "valuable map" filtering. (Per-node rolled
     /// content like a boss modifier isn't reachable; this is the map TYPE's inherent class.)</summary>
     public static string Classify(string code)
     {
+        if (code == PlayerHideoutCode) return PlayerHideoutKind;
         if (code.StartsWith("Conquerors_Castle_", StringComparison.Ordinal)) return "Castle";
+        // Jade Isles uses a Citadel-shaped internal ID but is an anomaly boss map (PR #21).
+        if (code == "MapUberBoss_JadeCitadel") return "Boss";
         if (code.Contains("Citadel", StringComparison.Ordinal)) return "Citadel";
         if (code.Contains("UberBoss", StringComparison.Ordinal)) return "Boss";
         if (code.Contains("HildaCampsite", StringComparison.Ordinal) || code.Contains("Wildwood", StringComparison.Ordinal)) return "Unique";
@@ -68,7 +79,7 @@ public sealed class Poe2Atlas
             if (id == 0) continue;
             var code = _reader.ReadStringUtf16(id, 96);
             if (!code.StartsWith("Map", StringComparison.Ordinal) &&
-                !code.StartsWith("Conquerors_", StringComparison.Ordinal) && !liveCodes.Contains(code)) continue;
+                !code.StartsWith("Conquerors_", StringComparison.Ordinal) && code != PlayerHideoutCode && !liveCodes.Contains(code)) continue;
             var label = Ptr(row + Poe2.AreaInfo.Name);
             var name = label == 0 ? "" : _reader.ReadStringUtf16(label, 96).Trim();
             if (name.Length == 0) continue;
@@ -131,6 +142,8 @@ public sealed class Poe2Atlas
     }
 
     private readonly object _nodeLock = new(); // ReadNodes is called from both the tick + API threads
+    private readonly byte[] _nodeBuf = new byte[0x360]; // single-read scratch covering UiElement + AtlasNode fields (0x000..0x35F)
+    private byte[] _childPtrBuf = Array.Empty<byte>();  // reusable bulk-read buffer for canvas children vector
     private nint _nodeVtable;    // cached atlas-node element class vtable
     private nint _nodeCanvas;    // cached parent container holding the node elements
     private int _nodeRetry;      // throttle re-detection when not located
@@ -143,19 +156,26 @@ public sealed class Poe2Atlas
     private readonly Dictionary<(int, int), List<(int, int)>> _graph = new();
     private nint _graphBegin;
     private nint _graphEnd;
+    private int _graphOffset;
     private (int X, int Y)? _currentNodeGrid;
 
     /// <summary>Whether the Endgame canvas is visible, as opposed to another World tab.</summary>
     public bool IsAtlasOpen(nint inGameState)
     {
-        var canvas = EndgameCanvas(Ptr(inGameState + Poe2.InGameState.UiRoot));
-        return canvas != 0 && HierarchicallyVisible(canvas);
+        lock (_nodeLock)
+        {
+            var canvas = EndgameCanvas(Ptr(inGameState + Poe2.InGameState.UiRoot));
+            return canvas != 0 && HierarchicallyVisible(canvas);
+        }
     }
 
     public bool IsWorldOpen(nint inGameState)
     {
-        var panel = ChildAt(Ptr(inGameState + Poe2.InGameState.UiRoot), Poe2.AtlasPanel.UiRootChildIndex);
-        return panel != 0 && HierarchicallyVisible(panel);
+        lock (_nodeLock)
+        {
+            var panel = WorldPanel(Ptr(inGameState + Poe2.InGameState.UiRoot));
+            return panel != 0 && HierarchicallyVisible(panel);
+        }
     }
 
     /// <summary>Read the live atlas node list. Atlas nodes are all children of one canvas container; we
@@ -212,32 +232,43 @@ public sealed class Poe2Atlas
         var first = Ptr(canvas + Poe2.UiElement.Children);
         if (first == 0 || !_reader.TryReadStruct<nint>(canvas + Poe2.UiElement.ChildrenEnd, out var last)) { Invalidate(); return false; }
         var count = ((long)last - (long)first) / 8;
-        if (count is <= 0 or > 20000) { Invalidate(); return false; }
+        if (count is <= 0 or > 20000 || ((long)last - (long)first) % 8 != 0) { Invalidate(); return false; }
+
+        // Bulk-read the child pointer vector in 1 ReadProcessMemory call (instead of `count` syscalls).
+        var ptrBytes = (int)(count * 8);
+        if (_childPtrBuf.Length < ptrBytes) _childPtrBuf = new byte[ptrBytes];
+        if (_reader.TryReadBytes(first, _childPtrBuf.AsSpan(0, ptrBytes)) < ptrBytes) { Invalidate(); return false; }
 
         var matched = 0;
         _currentNodeGrid = null;
         var resolveBudget = 80;  // cap new content resolves per call → spread the first-read cost
         var allCached = true;    // false if any node was left unresolved this pass (budget spent)
-        for (long i = 0; i < count; i++)
+        var buf = _nodeBuf;
+        for (int i = 0; i < (int)count; i++)
         {
-            var el = Ptr(first + (nint)(i * 8));
-            if (el == 0 || Ptr(el) != _nodeVtable) continue;     // vtable == node class
+            var el = (nint)BitConverter.ToInt64(_childPtrBuf, i * 8);
+            if (!IsCanon(el)) continue;
+            // Single ReadProcessMemory call per node (0x360 bytes) instead of 14 separate syscalls.
+            if (_reader.TryReadBytes(el, buf) < buf.Length) continue;
+            var vtable = (nint)BitConverter.ToInt64(buf, 0);
+            if (vtable != _nodeVtable || (nint)BitConverter.ToInt64(buf, Poe2.UiElement.Self) != el) continue;
             matched++;
-            _reader.TryReadStruct<uint>(el + Poe2.AtlasNode.MapNodeId, out var id);
-            var content = Ptr(el + Poe2.AtlasNode.Content) != 0 ? 1u : 0u;
-            _reader.TryReadStruct<byte>(el + Poe2.AtlasNode.State, out var flags);
+            var id = BitConverter.ToUInt32(buf, Poe2.AtlasNode.MapNodeId);
+            var contentPtr = (nint)BitConverter.ToInt64(buf, Poe2.AtlasNode.Content);
+            var content = IsCanon(contentPtr) ? 1u : 0u;
+            var flags = buf[Poe2.AtlasNode.State];
             var state = (byte)(flags & 0x0F);
-            _reader.TryReadStruct<byte>(el + Poe2.AtlasNode.Biome, out var biome);
-            _reader.TryReadStruct<float>(el + Poe2.UiElement.RelativePos, out var x);
-            _reader.TryReadStruct<float>(el + Poe2.UiElement.RelativePos + 4, out var y);
-            _reader.TryReadStruct<float>(el + Poe2.UiElement.SizeW, out var w);
-            _reader.TryReadStruct<float>(el + Poe2.UiElement.SizeH, out var h);
-            _reader.TryReadStruct<float>(el + Poe2.UiElement.LocalScaleMul, out var scale);
-            if (!_reader.TryReadStruct<int>(el + Poe2.AtlasNode.GridPos, out var gridX) ||
-                !_reader.TryReadStruct<int>(el + Poe2.AtlasNode.GridPos + 4, out var gridY)) continue;
-            if (_reader.TryReadStruct<byte>(el + Poe2.AtlasNode.Current, out var current) && current == 1)
+            var biome = buf[Poe2.AtlasNode.Biome];
+            var x = BitConverter.ToSingle(buf, Poe2.UiElement.RelativePos);
+            var y = BitConverter.ToSingle(buf, Poe2.UiElement.RelativePos + 4);
+            var w = BitConverter.ToSingle(buf, Poe2.UiElement.SizeW);
+            var h = BitConverter.ToSingle(buf, Poe2.UiElement.SizeH);
+            var scale = BitConverter.ToSingle(buf, Poe2.UiElement.LocalScaleMul);
+            var gridX = BitConverter.ToInt32(buf, Poe2.AtlasNode.GridPos);
+            var gridY = BitConverter.ToInt32(buf, Poe2.AtlasNode.GridPos + 4);
+            if (buf[Poe2.AtlasNode.Current] == 1)
                 _currentNodeGrid = (gridX, gridY);
-            _reader.TryReadStruct<uint>(el + Poe2.UiElement.Flags, out var uiFlags);
+            var uiFlags = BitConverter.ToUInt32(buf, Poe2.UiElement.Flags);
             var visible = ((uiFlags >> Poe2.UiElement.FlagVisibleBit) & 1) != 0;
             var accessible = state is 1 or 2;
             var completed = state == 3;
@@ -248,12 +279,13 @@ public sealed class Poe2Atlas
                 if (resolveBudget > 0) { resolved = ResolveTags(el); _tagCache[el] = resolved; resolveBudget--; }
                 else { resolved = ("", "", NoTags, default); allCached = false; } // budget spent — retried next call (not cached)
             }
-            var kind = Classify(resolved.code);   // map-archetype class (Citadel/Boss/Tower/Unique/Merchant/Normal) — first-class track target
+            var kind = IsUsableRecruitmentOutpost(resolved.code, accessible, completed)
+                ? UsableOutpostKind : Classify(resolved.code);
             var meta = resolved.meta;             // offline maps.json classification (type/group/tags); default when unmapped
             outNodes.Add(new AtlasNodeLive(el, id, content, state, biome, flags, 0, x, y, w, h, scale, visible, 0, gridX, gridY, resolved.map, resolved.code, resolved.content, accessible, completed, kind,
                 meta.Type ?? "", meta.Group ?? "", meta.Tags ?? NoTags));
         }
-        if (matched < 8) { Invalidate(); return false; }          // canvas no longer the node container
+        if (matched < 8) { outNodes.Clear(); Invalidate(); return false; } // canvas no longer the node container
         AllTagsResolved = allCached;   // true once every node's tags are cached (seed defaults only then)
         EnsureGraph(outNodes);                 // (re)read the connection-edge vector once per canvas (cached)
         return true;
@@ -269,6 +301,7 @@ public sealed class Poe2Atlas
         _nodeCanvas = 0;
         _nodeVtable = 0;
         _hiddenTicks = 0;
+        AllTagsResolved = false;
         _tagCache.Clear();
         ClearGraph();
         _currentNodeGrid = null;
@@ -282,6 +315,7 @@ public sealed class Poe2Atlas
         _graphGridCount = 0;
         _graphBegin = 0;
         _graphEnd = 0;
+        _graphOffset = 0;
     }
 
     /// <summary>Grid coordinate of the Atlas node with the player marker on the last read.</summary>
@@ -297,21 +331,26 @@ public sealed class Poe2Atlas
     /// holds <see cref="_nodeLock"/>.</summary>
     private void EnsureGraph(List<AtlasNodeLive> nodes)
     {
-        var begin = Ptr(_nodeCanvas + Poe2.AtlasGraph.ConnectionsVec);
-        if (begin == 0 || !_reader.TryReadStruct<nint>(_nodeCanvas + Poe2.AtlasGraph.ConnectionsVec + 8, out var end))
-        {
-            ClearGraph();
-            return;
-        }
-        if (begin == _graphBegin && end == _graphEnd && nodes.Count == _graphGridCount) return;
+        if (_graphOffset != 0 && TryReadGraph(_graphOffset, nodes)) return;
+        if (TryReadGraph(Poe2.AtlasGraph.ConnectionsVec, nodes) ||
+            TryReadGraph(Poe2.AtlasGraph.StandaloneConnectionsVec, nodes) ||
+            TryReadGraph(Poe2.AtlasGraph.EarlierConnectionsVec, nodes) ||
+            TryReadGraph(Poe2.AtlasGraph.ConnectionsVec, nodes, requireStrongMatch: false)) return;
         ClearGraph();
+    }
+
+    private bool TryReadGraph(int offset, List<AtlasNodeLive> nodes, bool requireStrongMatch = true)
+    {
+        var begin = Ptr(_nodeCanvas + offset);
+        if (begin == 0 || !_reader.TryReadStruct<nint>(_nodeCanvas + offset + 8, out var end)) return false;
+        if (offset == _graphOffset && begin == _graphBegin && end == _graphEnd && nodes.Count == _graphGridCount) return true;
         var bytes = (long)end - (long)begin;
-        if (bytes <= 0 || bytes % Poe2.AtlasGraph.EdgeStride != 0) return;
+        if (bytes <= 0 || bytes % Poe2.AtlasGraph.EdgeStride != 0 || bytes / Poe2.AtlasGraph.EdgeStride > 200000) return false;
         var count = (int)(bytes / Poe2.AtlasGraph.EdgeStride);
-        if (count is <= 0 or > 200000) return;
         var buf = new byte[count * Poe2.AtlasGraph.EdgeStride];
-        if (_reader.TryReadBytes(begin, buf) < buf.Length) return;
+        if (_reader.TryReadBytes(begin, buf) < buf.Length) return false;
         var grids = nodes.Select(n => n.Grid).ToHashSet();
+        var edges = new List<((int, int) Source, (int, int) Target)>(count);
         for (var i = 0; i < count; i++)
         {
             var o = i * Poe2.AtlasGraph.EdgeStride;
@@ -321,13 +360,23 @@ public sealed class Poe2Atlas
             var dy = BitConverter.ToInt32(buf, o + Poe2.AtlasGraph.EdgeTargetOff + 4);
             if (!grids.Contains((sx, sy)) || !grids.Contains((dx, dy))) continue;
             if (sx == dx && sy == dy) continue;
-            AddEdge((sx, sy), (dx, dy));
-            AddEdge((dx, dy), (sx, sy));
+            edges.Add(((sx, sy), (dx, dy)));
         }
-        if (_graph.Count == 0) return;
+        // The headers overlap, so prefer a layout with strong endpoint agreement. A sparse
+        // primary-layout graph is still usable when the canvas is only partially populated.
+        if (edges.Count == 0 || (requireStrongMatch &&
+            (edges.Count < Math.Min(3, count) || edges.Count * 4L < count * 3L))) return false;
+        ClearGraph();
+        foreach (var (source, target) in edges)
+        {
+            AddEdge(source, target);
+            AddEdge(target, source);
+        }
+        _graphOffset = offset;
         _graphBegin = begin;
         _graphEnd = end;
-        _graphGridCount = grids.Count;
+        _graphGridCount = nodes.Count;
+        return true;
     }
 
     private void AddEdge((int, int) a, (int, int) b)
@@ -641,9 +690,52 @@ public sealed class Poe2Atlas
 
     private nint EndgameCanvas(nint uiRoot)
     {
-        var world = ChildAt(uiRoot, Poe2.AtlasPanel.UiRootChildIndex);
+        var world = WorldPanel(uiRoot);
         var mapView = ChildAt(world, Poe2.AtlasPanel.MapViewChildIndex);
         return ChildAt(mapView, Poe2.AtlasPanel.EndgameCanvasChildIndex);
+    }
+
+    private int _worldPanelIndex = Poe2.AtlasPanel.UiRootChildIndex;
+    private long _worldPanelRetryAt;
+    private nint _worldPanelRoot;
+
+    private nint WorldPanel(nint uiRoot)
+    {
+        if (uiRoot == 0) return 0;
+        if (uiRoot != _worldPanelRoot)
+        {
+            _worldPanelRoot = uiRoot;
+            _worldPanelIndex = Poe2.AtlasPanel.UiRootChildIndex;
+            _worldPanelRetryAt = 0;
+        }
+        var cached = ChildAt(uiRoot, _worldPanelIndex);
+        if (LooksLikeWorldPanel(cached)) return cached;
+        var primary = ChildAt(uiRoot, Poe2.AtlasPanel.UiRootChildIndex);
+        var now = Environment.TickCount64;
+        if (now < _worldPanelRetryAt) return primary;
+        _worldPanelRetryAt = now + 1000;
+        var count = Math.Min(ChildCount(uiRoot), 512);
+        for (var i = 0; i < count; i++)
+        {
+            var candidate = ChildAt(uiRoot, i);
+            if (!LooksLikeWorldPanel(candidate)) continue;
+            _worldPanelIndex = i;
+            return candidate;
+        }
+        return primary; // preserve the current path when a future patch changes the shape
+    }
+
+    private bool LooksLikeWorldPanel(nint panel) => panel != 0 &&
+        ChildCount(panel) == Poe2.AtlasPanel.ExpectedChildCount &&
+        ChildAt(ChildAt(panel, Poe2.AtlasPanel.MapViewChildIndex), Poe2.AtlasPanel.EndgameCanvasChildIndex) != 0;
+
+    private int ChildCount(nint element)
+    {
+        if (element == 0) return 0;
+        var first = Ptr(element + Poe2.UiElement.Children);
+        if (first == 0 || !_reader.TryReadStruct<nint>(element + Poe2.UiElement.ChildrenEnd, out var end) || end < first) return 0;
+        var bytes = (long)end - first;
+        return bytes % IntPtr.Size == 0 && bytes / IntPtr.Size <= 4096 ? (int)(bytes / IntPtr.Size) : 0;
     }
 
     private nint ChildAt(nint element, int index)

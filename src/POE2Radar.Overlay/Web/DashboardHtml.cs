@@ -228,6 +228,13 @@ internal static class DashboardHtml
   .numin.sz{width:56px}
   .mechrow{border:1px solid var(--line-soft); border-radius:3px; background:var(--panel2); padding:10px 12px; margin-bottom:8px}
   .mechrow .top{display:flex; align-items:center; gap:9px; margin-bottom:8px}
+  .modgroups{display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:6px 0}
+  .modgroup{display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; border:1px solid var(--line); border-radius:4px; padding:4px; cursor:pointer}
+  .modgroup.active{border-color:var(--gold); background:var(--panel)}
+  .modterm{display:inline-flex; gap:4px; align-items:center; padding:2px 5px; border-radius:4px; background:rgba(200,160,73,.14)}
+  .modterm button{border:0; background:none; color:var(--ink-dim); cursor:pointer; padding:0 2px}
+  .modedit{display:flex; gap:5px; align-items:center; margin-bottom:8px}
+  .modedit input{flex:1; min-width:0; margin:0}
   .mechrow .top input.mname{flex:1; font-family:inherit; font-size:12px; color:var(--ink); background:#0c0a07; border:1px solid var(--line); border-radius:2px; padding:5px 9px}
   .mechrow .matchin{width:100%; font-family:inherit; font-size:11px; color:var(--ink-dim); background:#0c0a07; border:1px solid var(--line); border-radius:2px; padding:5px 9px; margin-bottom:8px}
   .mechrow .ctl{display:flex; align-items:center; gap:9px; flex-wrap:wrap}
@@ -397,6 +404,7 @@ internal static class DashboardHtml
         <button class="tab on" data-tab="filters">Rules</button>
         <button class="tab" data-tab="landmarks">Landmarks</button>
         <button class="tab" data-tab="atlas">Atlas</button>
+        <button class="tab" data-tab="expedition">Expedition</button>
         <button class="tab" data-tab="value">Item Value</button>
         <button class="tab" data-tab="settings">Settings</button>
       </div>
@@ -466,13 +474,14 @@ internal static class DashboardHtml
               Open the Atlas in-game, then <b>Refresh</b>. Each row is a map type or rolled content read from memory.
               Per row toggle <b>&#9745; Highlight</b> (ring it in-game), <b style="color:#3ddc97">&#8674; Nav</b> (draw a route to it),
               <b style="color:#e0b341">&#10148; Arrow</b> (edge pointer when off-screen) &mdash; independent. Click any column header to sort.
-              Hover a tile in-game + press <b>F10</b> to inspect it.
+              Hover a tile in-game + press the configured Atlas Inspect shortcut to inspect it.
             </div>
 
             <!-- quick presets -->
             <div class="controls" id="atlasPresets" style="gap:6px;margin:0 0 8px;flex-wrap:wrap">
               <span class="hint-row" style="opacity:.7;margin-right:2px">Quick&nbsp;set:</span>
               <button class="chip" data-preset="castles">Castles</button>
+              <button class="chip" data-preset="outposts">Outposts</button>
               <button class="chip" data-preset="citadels">&#9733; Citadels</button>
               <button class="chip" data-preset="deadly">&#9760; Deadly Boss</button>
               <button class="chip" data-preset="bosses">Bosses</button>
@@ -522,6 +531,101 @@ internal static class DashboardHtml
         </div>
       </section>
 
+      <section class="view" data-view="expedition" hidden>
+        <div class="panel-grid">
+          <div class="card" style="grid-column:1/-1">
+            <h3 style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">Expedition Explosive Planner
+              <span class="tag" id="expStatus">no encounter</span>
+              <span style="flex:1"></span>
+              <button class="addbtn" id="expStart" style="width:auto;margin:0;padding:7px 14px">&#9654; Start Search</button>
+              <button class="chip" id="expStop" style="padding:7px 12px" hidden>&#9632; Stop</button>
+              <button class="chip" id="expClear" style="padding:7px 12px">&#10005; Clear</button>
+            </h3>
+            <div class="row"><div class="rl hint-row">All Expedition settings and scoring live here in the web app. The in-game overlay strictly renders <b>explosive blast circles, pathing lines (#1&ndash;#N), and red X markers on avoided remnants</b>.</div></div>
+            <div id="expSummary" class="controls" style="margin:6px 0 10px;gap:10px;flex-wrap:wrap"></div>
+            <div id="expStepsWrap" hidden>
+              <div style="font-size:12px;opacity:.75;margin:6px 0 4px" id="expScoreHdr"></div>
+              <div style="overflow-x:auto"><table id="expStepsTbl" style="width:100%;border-collapse:collapse;font-size:12px;font-family:monospace"></table></div>
+            </div>
+            <div id="expRemnantsWrap" hidden style="margin-top:10px">
+              <div style="font-size:12px;opacity:.75;margin-bottom:4px">Detected Remnants in Area</div>
+              <div id="expRemnantsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:6px;font-size:11px"></div>
+            </div>
+          </div>
+
+          <div class="card" style="grid-column:1/-1">
+            <h3>Bricking / Danger Remnants <span class="tag">&middot; avoided by planner &amp; marked with a red X</span></h3>
+            <div class="row"><div class="rl hint-row">Toggle mods that brick or threaten your build. Highlighted with a dot when present in your current Expedition.</div></div>
+            <div id="expDangerChips" class="controls" style="flex-wrap:wrap;gap:6px;margin-top:6px"></div>
+          </div>
+
+          <div class="card">
+            <h3>Overlay &amp; Explosives</h3>
+            <div class="row"><div class="rl">Enable Expedition overlay</div>
+              <label class="sw"><input type="checkbox" data-exp="enabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Planned explosive circles<small>purple blast rings for suggested placements</small></div>
+              <span class="trow-ctl"><input type="color" class="i-color" data-expc="plannedCircleColor"><label class="sw"><input type="checkbox" data-exp="showPlannedCircles"><span class="track"></span><span class="knob"></span></label></span></div>
+            <div class="row"><div class="rl">Placed explosive circles<small>live blast rings for charges you placed</small></div>
+              <span class="trow-ctl"><input type="color" class="i-color" data-expc="placedCircleColor"><label class="sw"><input type="checkbox" data-exp="showPlacedCircles"><span class="track"></span><span class="knob"></span></label></span></div>
+            <div class="row"><div class="rl">Merge overlapping circles<small>draw outer perimeter only</small></div>
+              <label class="sw"><input type="checkbox" data-exp="mergeOverlappingCircles"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Pathing in 3D world<small>connect Detonator &rarr; #1 &rarr; #N</small></div>
+              <span class="trow-ctl"><input type="color" class="i-color" data-expc="worldPathColor"><label class="sw"><input type="checkbox" data-exp="showPathInWorld"><span class="track"></span><span class="knob"></span></label></span></div>
+            <div class="row"><div class="rl">Pathing on large map</div>
+              <span class="trow-ctl"><input type="color" class="i-color" data-expc="mapPathColor"><label class="sw"><input type="checkbox" data-exp="showPathOnMap"><span class="track"></span><span class="knob"></span></label></span></div>
+            <div class="row"><div class="rl">Red X on bricking remnants<small>shows why the path curves away</small></div>
+              <label class="sw"><input type="checkbox" data-exp="showWarningRemnants"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Hide A* nav lines in Grand Expeditions<small>keeps monolith reward values visible without path clutter</small></div>
+              <label class="sw"><input type="checkbox" data-exp="hideNavPathsInExpedition"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Calculate path hotkey<small>starts the read-only explosive planner during an active Expedition</small></div>
+              <select class="numin" style="width:100px" data-exps="calculateHotkey">
+                <option value="None">None</option><option value="F1">F1</option><option value="F2">F2</option>
+                <option value="F3">F3</option><option value="F4">F4</option>
+                <option value="Insert">Insert</option><option value="Home">Home</option><option value="End">End</option>
+                <option value="PageUp">PageUp</option><option value="PageDown">PageDown</option><option value="Pause">Pause</option>
+                <option value="Numpad0">NumPad 0</option><option value="Numpad5">NumPad 5</option>
+              </select></div>
+            <div class="row"><div class="rl hint-row">A shortcut already assigned to another action is rejected. NumPad 1/2/3/4/6/7/8/9 are reserved for radar adjustments.</div></div>
+            <div class="row"><div class="rl hint-row" id="expHotkeyStatus" role="status" hidden></div></div>
+            <div class="row"><div class="rl">Explosives override<small>0 = auto-read from HUD</small></div>
+              <input class="numin" type="number" step="1" min="0" max="40" data-expn="explosivesOverride"></div>
+            <div class="row"><div class="rl">Radius override (grid)<small>0 = auto (30 + area %)</small></div>
+              <input class="numin" type="number" step="1" min="0" max="200" data-expn="radiusOverrideGrid"></div>
+            <div class="row"><div class="rl">Range override (grid)<small>0 = auto (87 + area %)</small></div>
+              <input class="numin" type="number" step="1" min="0" max="300" data-expn="rangeOverrideGrid"></div>
+            <div class="row"><div class="rl">Search time (seconds)</div>
+              <input class="numin" type="number" step="0.5" min="0.5" max="30" data-expn="maxSearchSeconds"></div>
+            <div class="row"><div class="rl">Search threads</div>
+              <input class="numin" type="number" step="1" min="1" max="4" data-expn="searchThreads"></div>
+          </div>
+
+          <div class="card">
+            <h3>Target Weights</h3>
+            <div class="row"><div class="rl">Monolith value weight (per 1 ex)<small>high-value monoliths (e.g. 222 ex) pull the explosive path</small></div><input class="numin" type="number" step="0.1" min="0" max="10" data-expn="monolithExWeight"></div>
+            <div class="row"><div class="rl">Runic Monster (map)</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="runicMonsterWeight"></div>
+            <div class="row"><div class="rl">Runic Monster (logbook)</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="runicMonsterLogbookWeight"></div>
+            <div class="row"><div class="rl">Normal Monster</div><input class="numin" type="number" step="0.1" min="0" max="10" data-expn="normalMonsterWeight"></div>
+            <div class="row"><div class="rl">Currency Chest</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="chestCurrencyWeight"></div>
+            <div class="row"><div class="rl">League / Artifact Chest</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="chestLeagueWeight"></div>
+            <div class="row"><div class="rl">Waystone / Map Chest</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="chestMapsWeight"></div>
+            <div class="row"><div class="rl">Unique Chest</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="chestUniquesWeight"></div>
+            <div class="row"><div class="rl">Other Chests</div><input class="numin" type="number" step="0.1" min="0" max="20" data-expn="chestOtherWeight"></div>
+            <div class="row"><div class="rl">Logbook Cave (Runic &times; / Artifact &times;)</div>
+              <span class="trow-ctl"><input class="numin" type="number" step="1" min="0" max="20" data-expn="logbookCaveRunicMul" style="width:54px"><input class="numin" type="number" step="1" min="0" max="20" data-expn="logbookCaveArtifactMul" style="width:54px"></span></div>
+            <div class="row"><div class="rl">Logbook Boss (Runic &times;)</div><input class="numin" type="number" step="1" min="0" max="30" data-expn="logbookBossRunicMul"></div>
+            <div class="controls" style="margin-top:10px">
+              <button class="chip" id="expReset">Reset Defaults</button>
+              <span class="saved" id="savedMsgExp">&#10003; saved</span>
+            </div>
+          </div>
+
+          <div class="card" style="grid-column:1/-1">
+            <h3>Remnant Upside Modifiers <span class="tag">&middot; Multiplier &times; (1 + Increase) applied to same &amp; later explosives</span></h3>
+            <div id="expUpsideTable" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:8px;margin-top:6px"></div>
+          </div>
+        </div>
+      </section>
+
       <section class="view" data-view="settings" hidden>
         <div class="panel-grid">
           <div class="card" id="upstreamReleaseCard" style="grid-column:1/-1" hidden>
@@ -533,6 +637,22 @@ internal static class DashboardHtml
             <h3>Radar Display</h3>
             <div class="row"><div class="rl">Show terrain<small>walkable-terrain bitmap</small></div>
               <label class="sw"><input type="checkbox" data-set="showTerrain"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Distant entities<small>Read the sleeping entity map for far monsters, chests and Abyss markers (experimental)</small></div>
+              <label class="sw"><input type="checkbox" data-set="showDistantEntities"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Remember Abyss markers<small>retain observed pits, cracks and depths entrances until leaving the area; display rules still apply</small></div>
+              <label class="sw"><input type="checkbox" data-set="rememberAbyssMarkers"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Room landmarks<small>Discover campaign objectives from AreaGraph rooms (experimental)</small></div>
+              <label class="sw"><input type="checkbox" data-set="showRoomLandmarks"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Community landmarks<small>additional area-scoped tile and live entity targets</small></div>
+              <label class="sw"><input type="checkbox" data-set="showCommunityLandmarks"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Auto-select community targets<small>on first area entry when category Auto-Radar is off</small></div>
+              <label class="sw"><input type="checkbox" data-set="autoRouteCommunityLandmarks"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Clean objective markers<small>prefer precise live targets, suppress duplicates and retire completed objectives</small></div>
+              <label class="sw"><input type="checkbox" data-set="cleanObjectiveMarkers"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Battlefield advisor<small>Suggest troop placement from enemy traits, tags and resistances (experimental)</small></div>
+              <label class="sw"><input type="checkbox" data-set="battlefieldAdvisorEnabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Reserve siege slot<small>Reserve B3 for siege in the placement plan</small></div>
+              <label class="sw"><input type="checkbox" data-set="battlefieldReserveSiege"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Show player blip<small>blue dot marking your own position</small></div>
               <label class="sw"><input type="checkbox" data-set="showPlayerBlip"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Always show overlay<small>draw even when PoE2 isn&rsquo;t focused (e.g. while tweaking this dashboard); auto-flask stays focus-gated</small></div>
@@ -541,10 +661,23 @@ internal static class DashboardHtml
               <label class="sw"><input type="checkbox" data-set="hideJunk"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Navigation paths<small>draw A&#42; routes to selected landmarks</small></div>
               <label class="sw"><input type="checkbox" data-set="showPath"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Partial navigation routes<small>stop at the closest reachable point if a full path is unavailable</small></div>
+              <label class="sw"><input type="checkbox" data-set="allowPartialRoutes"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Curated landmark names<small>community labels (boss / reward / exits)</small></div>
               <label class="sw"><input type="checkbox" data-set="useCuratedLandmarks"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Overlay FPS cap<small>lower = less load on the game; 60 is smooth for a radar (15&ndash;360)</small></div>
               <input class="numin" type="number" step="1" min="15" max="360" data-set="fpsCap"></div>
+          </div>
+          <div class="card">
+            <h3>Campaign Auto-Radar</h3>
+            <div class="row"><div class="rl">Automatic routes<small>includes room and community objectives; updates as targets are discovered</small></div><label class="sw"><input type="checkbox" data-ar="enabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Exits &amp; entrances</div><label class="sw"><input type="checkbox" data-ar="transitions"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Bosses</div><label class="sw"><input type="checkbox" data-ar="bosses"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Waypoints</div><label class="sw"><input type="checkbox" data-ar="waypoints"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Checkpoints</div><label class="sw"><input type="checkbox" data-ar="checkpoints"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Campaign rewards<small>passives, permanent bonuses and quest rewards</small></div><label class="sw"><input type="checkbox" data-ar="rewards"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Mechanics</div><label class="sw"><input type="checkbox" data-ar="mechanics"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl hint-row">Manual route choices remain available. The configured Clear routes shortcut clears the current selections; toggle Auto-Radar to pause or resume automatic discovery.</div></div>
           </div>
           <div class="card">
             <h3>Monster HP Bars <span class="tag">&middot; by rarity</span></h3>
@@ -614,7 +747,8 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Quit overlay</div><input class="numin hotkeyin" maxlength="3" data-set="quitKey"></div>
             <div class="row"><div class="rl">Inspect Atlas tile</div><input class="numin hotkeyin" maxlength="3" data-set="atlasInspectKey"></div>
             <div class="row"><div class="rl">Open dashboard</div><input class="numin hotkeyin" maxlength="3" data-set="dashboardKey"></div>
-            <div class="row"><div class="rl hint-row">Enter a key such as F5, F12, A, or 1. Keep each action on a different key.</div></div>
+            <div class="row"><div class="rl hint-row">Enter F1–F12, A–Z, or 0–9. Duplicate keys and the fixed radar NumPad keys are rejected; accepted changes take effect immediately.</div></div>
+            <div class="row"><div class="rl hint-row" id="hotkeyStatus" role="status" hidden></div></div>
           </div>
           <div class="card">
             <h3>Auto-Flask</h3>
@@ -638,7 +772,7 @@ internal static class DashboardHtml
               <input class="numin" type="number" step="100" min="0" data-set="lifeCooldownMs"></div>
             <div class="row"><div class="rl">Mana cooldown<small>min ms between mana taps</small></div>
               <input class="numin" type="number" step="100" min="0" data-set="manaCooldownMs"></div>
-            <div class="row"><div class="rl hint-row">F8 toggles auto-flask in-game. Status: <span id="flaskState">&mdash;</span></div></div>
+            <div class="row"><div class="rl hint-row">The configured auto-flask shortcut toggles this feature in-game. Status: <span id="flaskState">&mdash;</span></div></div>
           </div>
         </div>
         <div style="margin-top:18px; height:14px"><span class="saved" id="savedMsg">&#10003; saved to config</span></div>
@@ -666,6 +800,7 @@ internal static class DashboardHtml
             <div class="chips" id="giCats">
               <span class="chip" data-gicat="Uniques">Uniques</span>
               <span class="chip" data-gicat="Currency">Currency</span>
+              <span class="chip" data-gicat="Forgemarks">Forgemarks</span>
               <span class="chip" data-gicat="Runes">Runes</span>
               <span class="chip" data-gicat="SoulCores">Soul Cores</span>
               <span class="chip" data-gicat="UncutGems">Uncut Gems</span>
@@ -688,23 +823,57 @@ internal static class DashboardHtml
               <input class="numin" type="number" step="0.1" min="0" data-gi="otherMinEx"></div>
             <div class="row"><div class="rl">Highlight threshold<small>border/emphasis at or above this value (Ex)</small></div>
               <input class="numin" type="number" step="1" min="0" data-gi="highlightMinEx"></div>
+            <div class="row"><div class="rl">Currency-relative price colours<small>gray, green, yellow, cyan and magenta using Chaos and Divine exchange rates</small></div>
+              <label class="sw"><input type="checkbox" data-gi="useCurrencyPriceTiers"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl hint-row">Unidentified uniques reveal their NAME + value; everything else (identified uniques, currency, runes, essences, …) shows the value only.</div></div>
           </div>
 
           <!-- Hover price chip (any item UI). -->
           <div class="card">
+            <h3>Vendor &amp; stash highlights</h3>
+            <div class="row"><div class="rl">Enable item highlights<small>show matching item borders in vendor and stash grids</small></div>
+              <label class="sw"><input type="checkbox" data-ih="enabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Vendor</div><label class="sw"><input type="checkbox" data-ih="highlightNpc"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Stash</div><label class="sw"><input type="checkbox" data-ih="highlightStash"><span class="track"></span><span class="knob"></span></label></div>
+            <div id="ihRules"></div>
+            <button type="button" class="chip" id="ihAdd">+ Add highlight rule</button>
+          </div>
+          <div class="card">
+            <h3>Rare gear build fit</h3>
+            <div class="row"><div class="rl">Show build fit on hover<small>estimate how well rolled affixes suit bundled community build profiles</small></div>
+              <label class="sw"><input type="checkbox" data-rare="enabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Candidate score</div><input class="numin" type="number" min="1" max="30" step="0.5" data-rare="minScore"></div>
+            <div class="row"><div class="rl">Flag high-level unidentified bases</div><label class="sw"><input type="checkbox" data-rare="unidTopBases"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Minimum item level</div><input class="numin" type="number" min="1" max="100" step="1" data-rare="unidMinItemLevel"></div>
+          </div>
+          <div class="card">
             <h3>On Hover</h3>
             <div class="row"><div class="rl">Show item value on hover<small>a price chip beside the game tooltip in inventory / stash / vendor / reward UIs</small></div>
               <label class="sw"><input type="checkbox" data-hv="enabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Gear inspection<small>Show item level, sockets and rolled explicit mods on hover (experimental)</small></div>
+              <label class="sw"><input type="checkbox" data-hv="showItemInspection"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Highlight threshold<small>emphasize the chip at or above this (stack) value (Ex)</small></div>
               <input class="numin" type="number" step="1" min="0" data-hv="highlightMinEx"></div>
             <div class="row"><div class="rl hint-row">Hovering is explicit intent, so this ignores the ground category toggles &amp; value floors &mdash; any priced item shows. Stacks show the per-unit price and the stack total.</div></div>
           </div>
 
+          <div class="card">
+            <h3>Stash &amp; Inventory Value</h3>
+            <div class="row"><div class="rl">Enabled<small>estimate the value of visible stash items and backpack contents</small></div>
+              <label class="sw"><input type="checkbox" data-sv="enabled"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Value on each item</div><label class="sw"><input type="checkbox" data-sv="showSlotLabels"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Totals and top items</div><label class="sw"><input type="checkbox" data-sv="showPanel"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Include inventory</div><label class="sw"><input type="checkbox" data-sv="includeInventory"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Minimum label value (Ex)</div><input class="numin" type="number" step="0.1" min="0" data-sv="minLabelEx"></div>
+            <div class="row"><div class="rl">Highlight threshold (Ex)</div><input class="numin" type="number" step="1" min="0" data-sv="highlightMinEx"></div>
+            <div class="row"><div class="rl">Top items</div><input class="numin" type="number" step="1" min="1" max="15" data-sv="topCount"></div>
+            <div class="row"><div class="rl hint-row">Totals cover the visible items of the open tab. A partial read is marked in the panel. Click its title to collapse it.</div></div>
+          </div>
+
           <!-- Monolith (expedition) reward overlay — a value/pricing feature, grouped here. -->
           <div class="card">
             <h3>Monolith Rewards <span class="tag">&middot; expedition</span></h3>
-            <div class="row"><div class="rl">Enabled<small>Experimental on 1.0. Reward predictions and prices may be wrong. Map markers still work when off.</small></div>
+            <div class="row"><div class="rl">Enabled<small>Read and price runeshape rewards using the recovered 1.0 rune layout. Unknown anchors produce no predictions.</small></div>
               <label class="sw"><input type="checkbox" data-mono="enabled"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Min value to show / auto-path<small>hide the monolith entirely (icon, panel, auto-nav) below this (Ex). 0 = show every monolith</small></div>
               <input class="numin" type="number" step="1" min="0" data-mono="minValueEx"></div>
@@ -752,6 +921,7 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   if(activeTab==='filters') loadFilters();
   if(activeTab==='landmarks') loadLandmarks();
   if(activeTab==='atlas'){ if(!atlasData) loadAtlas(); else renderAtlas(); }
+  if(activeTab==='expedition') pollExpedition(true);
 });
 
 /* ── polling (left rail vitals/zone/census) ── */
@@ -765,6 +935,8 @@ async function tick(){
     try{ zone = await getJSON('/api/zone'); }catch(e){ zone=null; }
     renderState();
     if(activeTab==='value') pollPrices();   // keep the league/status live (prices load a few s after launch)
+    if(activeTab==='expedition') pollExpedition(false);
+    if(activeTab==='settings') pollAutoRadar();
   }catch(e){ setConn(false); }
 }
 
@@ -800,19 +972,42 @@ async function loadSettings(){
     $$('[data-set]').forEach(el=>{
       const k=el.dataset.set;
       if(el.type==='checkbox') el.checked=!!s[k];
-      else if(el.classList.contains('hotkeyin')) el.value=vkToHotkey(s[k]);
+      else if(el.classList.contains('hotkeyin')) { el.value=vkToHotkey(s[k]); el.dataset.savedValue=s[k]; }
       else if(el.classList.contains('opacityin')) { el.value=Math.round((s[k]??1)*100); $('#radarOpacityValue').textContent=el.value+'%'; }
-      else if(el.classList.contains('keyin')) el.value=vkToChar(s[k]);
+      else if(el.classList.contains('keyin')) { el.value=vkToChar(s[k]); el.dataset.savedValue=s[k]; }
       else if(s[k]!==undefined) el.value=s[k];
     });
     hpBars = s.hpBars || null;
     terrain = s.terrain || null;
     gi = s.groundItems || {};
     hover = s.hoverPrice || {};
+    sv = s.stashValue || {};
     mono = s.monoliths || {};
     ce = s.currencyExchange || {};
-    renderHpBars(); renderTerrain(); renderGround(); renderHover(); renderMono(); renderExchange();
+    ih = s.itemHighlight || null;
+    rare = s.rareScoring || null;
+    renderAutoRadar(s.autoRadar);
+    renderHpBars(); renderTerrain(); renderGround(); renderHover(); renderStashValue(); renderMono(); renderExchange(); renderItemHighlights(); renderRareScoring();
   }catch(e){}
+}
+
+let autoRadarSave=Promise.resolve(), autoRadarPending=0, autoRadarPollAt=0;
+function pollAutoRadar(){
+  if(autoRadarPending||Date.now()<autoRadarPollAt) return;
+  autoRadarPollAt=Date.now()+2000;
+  getJSON('/api/settings').then(s=>renderAutoRadar(s.autoRadar)).catch(()=>{});
+}
+function renderAutoRadar(settings){
+  if(!settings||autoRadarPending) return;
+  $$('[data-ar]').forEach(el=>{
+    const key=el.dataset.ar;
+    el.checked=!!settings[key];
+    el.onchange=()=>{
+      const value=el.checked;
+      autoRadarPending++;
+      autoRadarSave=autoRadarSave.then(()=>saveSetting('autoRadar',{[key]:value})).finally(()=>autoRadarPending--);
+    };
+  });
 }
 
 /* ── ground-item pricing (nested object: POST the whole {groundItems}) ── */
@@ -843,6 +1038,48 @@ function wireGround(){
   });
 }
 /* ── hover price chip (nested object: POST the whole {hoverPrice}) ── */
+let ih=null;
+let rare=null;
+function renderRareScoring(){
+  if(!rare) return;
+  $$('[data-rare]').forEach(el=>{
+    const k=el.dataset.rare;
+    if(el.type==='checkbox') el.checked=!!rare[k]; else el.value=rare[k];
+    el.onchange=()=>{rare[k]=el.type==='checkbox'?el.checked:parseFloat(el.value)||1;saveSetting('rareScoring',rare);};
+  });
+}
+function saveItemHighlights(){ if(ih) saveSetting('itemHighlight',ih); }
+function renderItemHighlights(){
+  if(!ih) return;
+  $$('[data-ih]').forEach(el=>{el.checked=!!ih[el.dataset.ih];el.onchange=()=>{ih[el.dataset.ih]=el.checked;saveItemHighlights();};});
+  const list=$('#ihRules'); if(!list) return;
+  list.innerHTML=(ih.rules||[]).map((r,i)=>`<div class="mechrow" data-i="${i}">
+    <div class="top"><label class="sw"><input type="checkbox" data-ihr="enabled"${r.enabled?' checked':''}><span class="track"></span><span class="knob"></span></label>
+      <input class="mname" data-ihr="name" value="${esc(r.name)}" aria-label="Rule name"><input type="color" data-ihr="color" value="${esc(r.color)}"><button type="button" class="chip ih-delete">×</button></div>
+    <div class="row"><div class="rl">Panel / badge</div><select data-ihr="scope">${['Both','Npc','Stash'].map(s=>`<option${r.scope===s?' selected':''}>${s}</option>`).join('')}</select><input class="mname" data-ihr="badge" value="${esc(r.badge)}" aria-label="Badge"></div>
+    <input class="matchin" data-ihr="itemTypes" value="${esc((r.itemTypes||[]).join(', '))}" placeholder="Item types, comma-separated (any if blank)">
+    <input class="matchin" data-ihr="rarities" value="${esc((r.rarities||[]).join(', '))}" placeholder="Rarities (Normal, Magic, Rare, Unique)">
+    <input class="matchin" data-ihr="modClauses" value="${esc((r.modClauses||[]).join(', '))}" placeholder="Mods: Life>=25+Resistance>=10, Spirit>=10">
+    <div class="row"><div class="rl">Minimum sockets</div><input class="numin" type="number" min="0" max="6" data-ihr="minSockets" value="${r.minSockets||0}"></div>
+    </div>`).join('');
+  $$('#ihRules .mechrow').forEach(row=>{
+    const r=ih.rules[+row.dataset.i];
+    row.querySelectorAll('[data-ihr]').forEach(el=>el.onchange=()=>{
+      const k=el.dataset.ihr;
+      if(el.type==='checkbox') r[k]=el.checked;
+      else if(el.type==='number') r[k]=Math.max(0,Math.min(6,parseInt(el.value,10)||0));
+      else if(['itemTypes','rarities','modClauses'].includes(k)) r[k]=el.value.split(',').map(s=>s.trim()).filter(Boolean);
+      else r[k]=el.value;
+      saveItemHighlights();
+    });
+    row.querySelector('.ih-delete').onclick=()=>{ih.rules.splice(+row.dataset.i,1);renderItemHighlights();saveItemHighlights();};
+  });
+  $('#ihAdd').onclick=()=>{
+    ih.rules=ih.rules||[]; if(ih.rules.length>=32) return;
+    ih.rules.push({id:'rule-'+Date.now(),name:'New rule',badge:'Item',scope:'Both',enabled:true,color:'#ffd926',itemTypes:[],rarities:[],modClauses:[],minSockets:0});
+    renderItemHighlights();saveItemHighlights();
+  };
+}
 let hover = null;
 function renderHover(){
   if(!hover) return;
@@ -859,6 +1096,24 @@ function wireHover(){
     if(el.type==='checkbox') el.onchange=()=>{ hover=hover||{}; hover[k]=el.checked; saveHover(); };
     else el.onchange=()=>{ const v=parseFloat(el.value); if(!isNaN(v)){ hover=hover||{}; hover[k]=v; saveHover(); } };
   });
+}
+let sv = null;
+function renderStashValue(){
+  if(!sv) return;
+  $$('[data-sv]').forEach(el=>{
+    const key=el.dataset.sv;
+    if(el.type==='checkbox') el.checked=!!sv[key];
+    else if(sv[key]!==undefined) el.value=sv[key];
+  });
+}
+function wireStashValue(){
+  $$('[data-sv]').forEach(el=>el.addEventListener('change',()=>{
+    if(!sv)return;
+    const value=el.type==='checkbox'?el.checked:Number(el.value);
+    if(el.type!=='checkbox'&&!Number.isFinite(value))return;
+    sv[el.dataset.sv]=value;
+    saveSetting('stashValue',sv);
+  }));
 }
 /* ── live pricing status: shows the resolved league + load state, and uses the detected league as the
       placeholder in the (blank = auto-detect) league field so the user can see what auto-detect picked. ── */
@@ -913,18 +1168,46 @@ function wireExchange(){
 }
 async function saveSetting(key,val){
   try{
-    await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[key]:val})});
+    const r=await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[key]:val})});
+    if(!r.ok) throw new Error('save failed');
+    const result=await r.json();
+    if(HOTKEY_SETTING_KEYS.has(key) && !result.applied?.includes(key)){
+      showHotkeyStatus('That key is already assigned to another action. The previous key is kept.');
+      return result;
+    }
+    if(HOTKEY_SETTING_KEYS.has(key)) showHotkeyStatus('');
     // Flash every on-page "saved" indicator (one per tab) — only the visible tab's is seen.
     $$('.saved').forEach(m=>{ m.classList.add('show'); clearTimeout(m._t); m._t=setTimeout(()=>m.classList.remove('show'),1100); });
-  }catch(e){}
+    return result;
+  }catch(e){
+    if(HOTKEY_SETTING_KEYS.has(key)) showHotkeyStatus('Could not save this key. The previous assignment is kept.');
+    return null;
+  }
+}
+const HOTKEY_SETTING_KEYS=new Set(['radarToggleKey','addNearestKey','clearPathsKey','autoFlaskToggleKey','quitKey','atlasInspectKey','dashboardKey','lifeKey','manaKey']);
+function showHotkeyStatus(message){
+  const el=$('#hotkeyStatus'); if(!el) return;
+  el.textContent=message; el.hidden=!message;
 }
 function wireSettings(){
   $$('[data-set]').forEach(el=>{
     const k=el.dataset.set;
     if(el.type==='checkbox') el.onchange=()=>saveSetting(k,el.checked);
-    else if(el.classList.contains('hotkeyin')) el.onchange=()=>{ const vk=hotkeyToVk(el.value); if(vk) saveSetting(k,vk); el.value=vkToHotkey(vk); };
+    else if(el.classList.contains('hotkeyin')) el.onchange=async()=>{
+      const vk=hotkeyToVk(el.value), previous=Number(el.dataset.savedValue)||0;
+      if(!vk){ el.value=vkToHotkey(previous); showHotkeyStatus('Enter F1–F12, A–Z, or 0–9.'); return; }
+      const result=await saveSetting(k,vk), saved=result?.settings?.[k];
+      if(Number.isInteger(saved)){ el.dataset.savedValue=saved; el.value=vkToHotkey(saved); }
+      else el.value=vkToHotkey(previous);
+    };
     else if(el.classList.contains('opacityin')) { el.oninput=()=>$('#radarOpacityValue').textContent=el.value+'%'; el.onchange=()=>saveSetting(k,Number(el.value)/100); }
-    else if(el.classList.contains('keyin')) el.onchange=()=>{ const vk=charToVk(el.value); if(vk) saveSetting(k,vk); el.value=vkToChar(vk); };
+    else if(el.classList.contains('keyin')) el.onchange=async()=>{
+      const vk=charToVk(el.value), previous=Number(el.dataset.savedValue)||0;
+      if(!vk){ el.value=vkToChar(previous); showHotkeyStatus('Enter a single letter or number for the flask key.'); return; }
+      const result=await saveSetting(k,vk), saved=result?.settings?.[k];
+      if(Number.isInteger(saved)){ el.dataset.savedValue=saved; el.value=vkToChar(saved); }
+      else el.value=vkToChar(previous);
+    };
     else if(el.tagName==='SELECT') el.onchange=()=>saveSetting(k,el.value); // string value (e.g. flask mode)
     else el.onchange=()=>{ const v=parseFloat(el.value); if(!isNaN(v)) saveSetting(k,v); };
   });
@@ -941,7 +1224,7 @@ const ICON_KEYS=[
   ['monsterNormal','Monster · Normal'],['monsterMagic','Monster · Magic'],
   ['monsterRare','Monster · Rare'],['monsterUnique','Monster · Unique'],
   ['player','Player'],['npc','NPC'],['chestRare','Chest · Rare'],
-  ['chestUnique','Chest · Unique'],['transition','Transition'],
+  ['chestUnique','Chest · Unique'],['chestMagic','Chest · Magic'],['chestNormal','Chest · Normal'],['transition','Transition'],
   ['poi','Point of Interest'],['landmark','Landmark']];
 const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const pct=o=>Math.round((o==null?1:o)*100);
@@ -1110,11 +1393,63 @@ async function loadFilters(){
 }
 /* The persistent monster-mod catalog feeds the <datalist> the Mods matcher autocompletes against, so
    you can pick a known aura/buff id instead of recalling it. Refreshed each time the Rules tab loads. */
+let modLabelMap=new Map();
 async function loadModVocab(){
-  let mods=[]; try{ const r=await getJSON('/api/mods'); mods=(r&&r.mods)||[]; }catch(_){ mods=[]; }
+  let entries=[];
+  try{
+    const r=await getJSON('/api/mods');
+    entries=r.entries||((r.mods||[]).map(id=>({id,label:id})));
+  }catch(_){}
   let dl=document.getElementById('modVocab');
   if(!dl){ dl=document.createElement('datalist'); dl.id='modVocab'; document.body.appendChild(dl); }
-  dl.innerHTML=mods.map(m=>`<option value="${esc(m)}">`).join('');
+  dl.replaceChildren(...entries.map(m=>new Option(m.label,m.id)));
+  modLabelMap=new Map(entries.map(m=>[m.id.toLowerCase(),m.label]));
+}
+function modLabel(term){ return modLabelMap.get(term.toLowerCase())||term; }
+// Return null for a malformed saved expression. Its raw editor remains available and other edits
+// leave the expression intact, preserving the matcher's fail-closed semantics.
+function parseModGroups(mods){
+  const clauses=(mods||[]).filter(s=>s!=='');
+  if(clauses.some(s=>typeof s!=='string')) return null;
+  const groups=clauses.map(s=>s.split('+').map(t=>t.trim()));
+  return groups.some(g=>g.some(t=>!t))?null:groups;
+}
+function modRuleSummary(mods){
+  const groups=parseModGroups(mods);
+  return groups?groups.map(g=>g.map(modLabel).join(' AND ')).join(' OR '):(mods||[]).join(', ');
+}
+function modBuilderHtml(r){
+  const groups=parseModGroups(r.mods);
+  if(!groups) return '<div class="hint-row">Correct the raw mod expression to edit its groups.</div>';
+  const active=Math.max(0,Math.min(r._modGroup??groups.length-1,groups.length-1));
+  const chips=groups.map((g,gi)=>(gi?' <b>OR</b> ':'')+`<div class="modgroup${gi===active?' active':''}" data-group="${gi}" title="Select this alternative">${g.map((t,ti)=>`<span class="modterm" title="${esc(t)}">${esc(modLabel(t))}<button type="button" class="mod-remove" data-group="${gi}" data-term="${ti}" title="Remove ${esc(t)}">×</button></span>`).join(' <b>AND</b> ')}</div>`).join('');
+  return `<div class="modgroups">${chips||'<span class="hint-row">Any monster mods</span>'}</div>
+    <div class="modedit"><input class="matchin mod-pick" list="modVocab" placeholder="Search mod name, ID or enter a glob" autocomplete="off">
+      <button type="button" class="chip mod-and">Add AND</button><button type="button" class="chip mod-or">Add OR</button></div>`;
+}
+function wireModBuilder(row,r,save){
+  const picker=row.querySelector('.mod-pick');
+  if(!picker) return;
+  const commit=groups=>{ r.mods=groups.filter(g=>g.length).map(g=>g.join(' + ')); renderDrules(); save(); };
+  const add=alternative=>{
+    const term=picker.value.trim();
+    if(!term||/[+,]/.test(term)) return;
+    const groups=parseModGroups(r.mods)||[];
+    const gi=alternative||!groups.length?groups.length:Math.max(0,Math.min(r._modGroup??groups.length-1,groups.length-1));
+    if(gi===groups.length) groups.push([]);
+    if(!groups[gi].some(t=>t.toLowerCase()===term.toLowerCase())) groups[gi].push(term);
+    r._modGroup=gi; commit(groups);
+  };
+  row.querySelector('.mod-and').onclick=()=>add(false);
+  row.querySelector('.mod-or').onclick=()=>add(true);
+  picker.onkeydown=e=>{ if(e.key==='Enter'){e.preventDefault();add(false);} };
+  row.querySelectorAll('.modgroup').forEach(g=>g.onclick=()=>{r._modGroup=+g.dataset.group;renderDrules();});
+  row.querySelectorAll('.mod-remove').forEach(b=>b.onclick=e=>{
+    e.stopPropagation(); const groups=parseModGroups(r.mods); if(!groups) return;
+    const gi=+b.dataset.group; groups[gi].splice(+b.dataset.term,1);
+    if(!groups[gi].length) groups.splice(gi,1);
+    r._modGroup=Math.max(0,Math.min(gi,groups.length-1)); commit(groups);
+  });
 }
 
 /* ── Display Rules: the unified ordered ruleset. The page holds the array, edits it, and re-POSTs
@@ -1122,7 +1457,12 @@ async function loadModVocab(){
 const DR_CATS=['Monster','Chest','Npc','Object','Other','Transition','Player','Tile'];
 const DR_SELECTS=[['rarity','Rarity',['Normal','Magic','Rare','Unique']],['reaction','Reaction',['Hostile','Friendly']],
   ['life','Life',['Alive','Dead']],['chest','Chest',['Opened','Unopened']],['poi','POI',['Yes','No']],['encounter','Encounter',['Active','Complete']]];
-async function saveDrules(){ try{ await fetch('/api/display-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({rules:drules})}); flashF(); }catch(e){} }
+let drSave=Promise.resolve();
+async function saveDrules(){
+  const body=JSON.stringify({rules:drules});
+  drSave=drSave.catch(()=>{}).then(()=>fetch('/api/display-rules',{method:'POST',headers:{'Content-Type':'application/json'},body}));
+  try{await drSave;flashF();}catch(e){}
+}
 async function loadDrules(){ try{ const r=await getJSON('/api/display-rules'); drules=r.rules||[]; }catch(e){ drules=[]; } renderDrules(); }
 function drSel(f,l,o,cur){ return `<label class="drsel">${l}<select class="dr-cond" data-f="${f}"><option value=""${!cur?' selected':''}>any</option>`
   +o.map(x=>`<option${cur===x?' selected':''}>${x}</option>`).join('')+`</select></label>`; }
@@ -1131,7 +1471,7 @@ function drSummary(r){
   const p=[];
   p.push((r.categories&&r.categories.length)?r.categories.join('/'):'any type');
   if(r.match&&r.match.length) p.push('“'+r.match.join(', ')+'”');
-  if(r.mods&&r.mods.length) p.push('mods: '+r.mods.join(', '));
+  if(r.mods&&r.mods.length) p.push('mods: '+modRuleSummary(r.mods));
   ['rarity','reaction','life','chest','poi','encounter'].forEach(f=>{ if(r[f]) p.push(r[f]); });
   return esc(p.join(' · '));
 }
@@ -1142,7 +1482,8 @@ function drRow(r,i){
   const body=open?`<div class="drbody">
       <div class="top"><input class="mname dr-name" value="${esc(r.name)}" placeholder="rule name"></div>
       <input class="matchin dr-match" placeholder="match: metadata terms, comma-separated (blank = any)" value="${esc((r.match||[]).join(', '))}">
-      <input class="matchin dr-mods" list="modVocab" placeholder="monster mods: aura/buff terms, comma-separated (e.g. Aura, ManaSiphon) — blank = any" value="${esc((r.mods||[]).join(', '))}">
+      ${modBuilderHtml(r)}
+      <input class="matchin dr-mods" aria-label="Raw monster mod expression" placeholder="Raw mods: Fire+Projectiles (AND), ManaSiphon (OR)" value="${esc((r.mods||[]).join(', '))}">
       <div class="mcats"><span class="mcats-lbl">Type</span>${DR_CATS.map(c=>
         `<label class="catchip${cats.includes(c)?' on':''}"><input type="checkbox" class="dr-cat" data-cat="${c}"${cats.includes(c)?' checked':''}>${c}</label>`).join('')}</div>
       <div class="drconds">${DR_SELECTS.map(([f,l,o])=>drSel(f,l,o,r[f])).join('')}</div>
@@ -1186,7 +1527,8 @@ function renderDrules(){
     const pk=row.querySelector('.iconpick');
     row.querySelector('.dr-name').onchange=e=>{ r.name=e.target.value; save(); };
     row.querySelector('.dr-match').onchange=e=>{ r.match=e.target.value.split(',').map(s=>s.trim()).filter(Boolean); save(); };
-    row.querySelector('.dr-mods').onchange=e=>{ r.mods=e.target.value.split(',').map(s=>s.trim()).filter(Boolean); save(); };
+    row.querySelector('.dr-mods').onchange=e=>{ r.mods=e.target.value.split(',').map(s=>s.trim()).filter(Boolean); delete r._modGroup; renderDrules(); save(); };
+    wireModBuilder(row,r,save);
     row.querySelectorAll('.dr-cat').forEach(cb=>cb.onchange=()=>{ r.categories=[...row.querySelectorAll('.dr-cat:checked')].map(c=>c.dataset.cat); cb.closest('.catchip').classList.toggle('on',cb.checked); save(); });
     row.querySelectorAll('.dr-cond').forEach(sel=>sel.onchange=()=>{ r[sel.dataset.f]=sel.value||null; save(); });
     row.querySelector('.dr-hide').onchange=e=>{ r.hide=e.target.checked; row.classList.toggle('hideon',r.hide); save(); };
@@ -1417,7 +1759,7 @@ const biomeName=i=>(i>=0&&i<BIOMES.length)?BIOMES[i]:('biome '+i);
 function catContent(t){ const s=t.toLowerCase(); if(/not shown|\[dnt\]/.test(s))return'Hidden'; if(/boss/.test(s))return'Boss'; if(/influence/.test(s))return'Influence'; return'Mechanic'; }
 function catMap(t){ const s=t.toLowerCase(); if(/citadel/.test(s))return'Citadel'; if(/tower/.test(s))return'Tower'; if(/temple/.test(s))return'Temple'; if(/vaal/.test(s))return'Vaal'; return'Map'; }
 // Per-category colour (badge tint).
-const CATCOL={Boss:'#e0533a',Mechanic:'#3ca0ff',Influence:'#a06cff',Hidden:'#ff5db1',Citadel:'#e0b341',Castle:'#ef8752',Tower:'#2fb6a8',Temple:'#d98a2b',Vaal:'#c0395a',Unique:'#c678dd',Merchant:'#5aa9e6',Map:'#8a93a0',Type:'#d98a2b'};
+const CATCOL={Boss:'#e0533a',Mechanic:'#3ca0ff',Influence:'#a06cff',Hidden:'#ff5db1',Citadel:'#e0b341',Castle:'#ef8752','Usable Outpost':'#3dd68c','Player Hideout':'#ffd24d',Tower:'#2fb6a8',Temple:'#d98a2b',Vaal:'#c0395a',Unique:'#c678dd',Merchant:'#5aa9e6',Map:'#8a93a0',Type:'#d98a2b'};
 function catBadge(cat){ const c=CATCOL[cat]||'#8a93a0'; return '<span style="display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;background:'+c+'26;color:'+c+';border:1px solid '+c+'66">'+esc(cat)+'</span>'; }
 // Build the unified filter list (content + map) with {title,count,cat,group}.
 function atlasFilterRows(d){
@@ -1522,6 +1864,7 @@ $$('[data-group]').forEach(b=>b.addEventListener('click',()=>{ atlasGroup=b.data
 // Quick presets: select matching rows and flip the relevant toggles in one click.
 const ATLAS_PRESETS={
   castles: {m:r=>r.group==='Kind'&&r.title==='Castle', trk:1,nav:1,arw:1},
+  outposts:{m:r=>r.group==='Kind'&&r.title==='Usable Outpost', trk:1,nav:0,arw:0},
   citadels:{m:r=>r.cat==='Citadel'||/citadel/i.test(r.title), trk:1,nav:1,arw:1},
   deadly:  {m:r=>/deadly/i.test(r.title),                     trk:1,nav:1,arw:0},
   bosses:  {m:r=>/boss/i.test(r.title),                       trk:1,nav:0,arw:0},
@@ -1620,7 +1963,176 @@ function renderState(){
   } else { zn.hidden=true; }
 }
 
-wireSettings(); wireHpBars(); wireTerrain(); wireGround(); wireHover(); wireMono(); wireExchange();
+/* ── expedition planner tab ── */
+let expData=null, expSettings=null, expWired=false;
+async function pollExpedition(forceControls){
+  try{
+    expData = await getJSON('/api/expedition');
+    if(!expSettings || forceControls){
+      expSettings = JSON.parse(JSON.stringify(expData.settings || {}));
+      renderExpeditionControls();
+    }
+    renderExpeditionLive();
+  }catch(e){}
+}
+async function saveExpedition(payload){
+  try{
+    const r = await fetch('/api/expedition/settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload||expSettings)});
+    const j = await r.json();
+    if(j && j.settings){
+      expSettings = j.settings;
+      const keyInput=$('[data-exps="calculateHotkey"]');
+      if(keyInput) keyInput.value=expSettings.calculateHotkey||'None';
+    }
+    const hotkeyStatus=$('#expHotkeyStatus');
+    if(hotkeyStatus){
+      hotkeyStatus.textContent=j?.hotkeyConflict?'That key is already assigned to another action. The previous key is kept.':'';
+      hotkeyStatus.hidden=!j?.hotkeyConflict;
+    }
+    const el=$('#savedMsgExp'); if(el && !j?.hotkeyConflict){ el.classList.add('show'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('show'),1400); }
+    pollExpedition(false);
+  }catch(e){}
+}
+async function expAction(act){
+  try{
+    const r=await fetch('/api/expedition/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:act})});
+    const j=await r.json();
+    await pollExpedition(false);
+    if(!j.ok && j.error) $('#expStatus').textContent=j.error;
+  }catch(e){}
+}
+function renderExpeditionControls(){
+  if(!expSettings || !expData) return;
+  $$('[data-exp]').forEach(el=>{ el.checked = !!expSettings[el.dataset.exp]; });
+  $$('[data-expc]').forEach(el=>{ if(expSettings[el.dataset.expc]) el.value = expSettings[el.dataset.expc]; });
+  $$('[data-expn]').forEach(el=>{ const v=expSettings[el.dataset.expn]; if(v!==undefined) el.value = v; });
+  $$('[data-exps]').forEach(el=>{ const v=expSettings[el.dataset.exps]; if(v!==undefined) el.value = v; });
+
+  const present = new Set(expData.presentDangerKeys || []);
+  const warns = new Set(expSettings.warnKeys || []);
+  const dc = $('#expDangerChips');
+  if(dc && expData.dangerCatalog){
+    dc.innerHTML = expData.dangerCatalog.map(d=>{
+      const on = warns.has(d.key);
+      const here = present.has(d.key);
+      const style = on ? 'border-color:#e05252;background:rgba(224,82,82,.22);color:#ffaaaa' : '';
+      const dot = here ? '<span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:#ff5555;margin-right:5px" title="Present in current area"></span>' : '';
+      return '<button class="chip'+(on?' on':'')+'" data-warn="'+esc(d.key)+'" style="'+style+'">'+dot+esc(d.label)+'</button>';
+    }).join('');
+    $$('#expDangerChips [data-warn]').forEach(b=>b.onclick=()=>{
+      const k=b.dataset.warn;
+      const set=new Set(expSettings.warnKeys||[]);
+      if(set.has(k)) set.delete(k); else set.add(k);
+      expSettings.warnKeys=[...set];
+      renderExpeditionControls();
+      saveExpedition();
+    });
+  }
+
+  const ut = $('#expUpsideTable');
+  if(ut && expData.upsideCatalog){
+    const rw = expSettings.remnantWeights || {};
+    ut.innerHTML = expData.upsideCatalog.map(u=>{
+      const cur = rw[u.key] || {multiplier:u.defMult, increase:u.defInc};
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px">'
+        +'<span>'+esc(u.label)+'</span>'
+        +'<span style="display:flex;gap:4px;align-items:center">'
+        +'<span style="opacity:.6">×</span><input class="numin" type="number" step="0.05" min="0" max="10" style="width:52px" data-rwk="'+esc(u.key)+'" data-rwf="multiplier" value="'+cur.multiplier+'">'
+        +'<span style="opacity:.6">+</span><input class="numin" type="number" step="0.05" min="0" max="10" style="width:52px" data-rwk="'+esc(u.key)+'" data-rwf="increase" value="'+cur.increase+'">'
+        +'</span></div>';
+    }).join('');
+    $$('#expUpsideTable [data-rwk]').forEach(inp=>inp.onchange=()=>{
+      const k=inp.dataset.rwk, f=inp.dataset.rwf;
+      expSettings.remnantWeights = expSettings.remnantWeights || {};
+      expSettings.remnantWeights[k] = expSettings.remnantWeights[k] || {multiplier:1, increase:0};
+      expSettings.remnantWeights[k][f] = parseFloat(inp.value)||0;
+      saveExpedition();
+    });
+  }
+}
+function renderExpeditionLive(){
+  const d = expData; if(!d) return;
+  const st = $('#expStatus');
+  if(!d.settings?.enabled) st.textContent = 'Planner disabled';
+  else if(!d.hasEncounter) st.textContent = 'No expedition in area';
+  else if(d.detonated) st.textContent = 'detonated';
+  else st.textContent = (d.isLogbook ? 'Logbook · ' : 'Map · ') + d.searchState;
+
+  const btnStart = $('#expStart'), btnStop = $('#expStop');
+  if(btnStart){ btnStart.disabled = !!d.startBlockedReason; btnStart.title=d.startBlockedReason||''; }
+  if(btnStop) btnStop.hidden = d.searchState !== 'searching';
+
+  const present = new Set(d.presentDangerKeys || []);
+  $$('#expDangerChips [data-warn]').forEach(b=>{
+    const has = present.has(b.dataset.warn);
+    b.style.boxShadow = has ? '0 0 0 1px rgba(255,100,100,.7)' : '';
+  });
+
+  const sum = $('#expSummary');
+  if(sum){
+    if(!d.hasEncounter){
+      sum.innerHTML = '<span style="opacity:.65;font-size:12px">Enter a map or Logbook with an Expedition encounter to scan remnants and plan explosive placement.</span>';
+    } else {
+      const chip = (k,v,col)=>'<span class="chip" style="cursor:default'+(col?';color:'+col:'')+'">'+k+': <b>'+v+'</b></span>';
+      sum.innerHTML =
+        chip('Explosives', d.counterVerified ? d.remainingExplosives+'/'+d.totalExplosives : 'HUD count unavailable', '#ffd24d') +
+        chip('Radius', Math.round(d.radiusGrid)+'g'+(d.radiusBonusPct?' (+'+d.radiusBonusPct+'%)':'')) +
+        chip('Range', Math.round(d.rangeGrid)+'g'+(d.rangeBonusPct?' (+'+d.rangeBonusPct+'%)':'')) +
+        chip('Remnants', d.remnantCount) +
+        chip('Runic', d.runicCount, '#73a6ff') +
+        chip('Chests', d.chestCount, '#e6c84d') +
+        (d.monolithCount ? chip('Monoliths', d.monolithCount+' ('+Math.round(d.monolithTotalEx)+' ex)', '#66e066') : '') +
+        (d.caveCount ? chip('Caves', d.caveCount, '#66e066') : '') +
+        (d.bossCount ? chip('Boss', d.bossCount, '#ff7300') : '') +
+        (d.warningCount ? chip('Avoid (Red X)', d.warningCount, '#ff6666') : '');
+    }
+  }
+
+  const sw = $('#expStepsWrap'), tbl = $('#expStepsTbl'), hdr = $('#expScoreHdr');
+  if(d.plan && d.plan.steps && d.plan.steps.length){
+    sw.hidden = false;
+    hdr.innerHTML = 'Best Score: <b style="color:#66e066">'+d.plan.totalScore.toFixed(2)+'</b>'
+      + (d.plan.totalMonolithEx>0 ? ' · Captured Monoliths: <b style="color:#ffd24d">'+Math.round(d.plan.totalMonolithEx)+' ex</b>' : '')
+      + ' · '+d.plan.iterations+' iters · '+(d.plan.elapsedMs/1000).toFixed(1)+'s'
+      + (d.plan.warningsHit>0 ? ' · <b style="color:#ff6666">WARNING: '+d.plan.warningsHit+' avoided remnant(s) hit</b>' : ' · <span style="color:#66e066">0 warnings hit</span>');
+    tbl.innerHTML = '<tr style="border-bottom:1px solid var(--border);opacity:.7;text-align:left"><th>#</th><th>Grid</th><th>+Score</th><th>Running</th><th>+Rem</th><th>+Loot</th><th>Warn</th><th>High-Value Capture</th></tr>'
+      + d.plan.steps.map(s=>'<tr style="border-bottom:1px solid rgba(255,255,255,.05)">'
+        +'<td style="padding:3px 6px;color:#ffd24d">#'+s.index+'</td>'
+        +'<td style="padding:3px 6px">('+s.x+','+s.y+')</td>'
+        +'<td style="padding:3px 6px;color:#66e066">+'+s.scoreDiff.toFixed(2)+'</td>'
+        +'<td style="padding:3px 6px">'+s.runningScore.toFixed(2)+'</td>'
+        +'<td style="padding:3px 6px">'+(s.newRemnants||'-')+'</td>'
+        +'<td style="padding:3px 6px">'+(s.newLoot||'-')+'</td>'
+        +'<td style="padding:3px 6px;color:'+(s.warnings?'#ff5555':'inherit')+'">'+(s.warnings||'-')+'</td>'
+        +'<td style="padding:3px 6px;color:#ffd24d">'+esc(s.note||'')+'</td></tr>').join('');
+  } else { sw.hidden = true; }
+
+  const rw = $('#expRemnantsWrap'), rl = $('#expRemnantsList');
+  if(d.remnants && d.remnants.length){
+    rw.hidden = false;
+    rl.innerHTML = d.remnants.map(r=>{
+      const bad = !!r.warning;
+      const bdr = bad ? 'border-color:#e05252;background:rgba(224,82,82,.10)' : '';
+      return '<div style="padding:6px 8px;border:1px solid var(--border);border-radius:6px;'+bdr+'">'
+        +'<div style="display:flex;justify-content:space-between;margin-bottom:2px"><span style="opacity:.7">('+r.x+','+r.y+')</span>'
+        +(bad ? '<b style="color:#ff6666">X '+esc(r.warning)+'</b>' : '<span style="color:#66e066">Safe</span>')+'</div>'
+        +'<div style="opacity:.85;line-height:1.35">'+r.mods.map(m=>'<span style="color:'+(m.startsWith('-')?'#f28b82':'#81c995')+'">'+esc(m)+'</span>').join(' · ')+'</div></div>';
+    }).join('');
+  } else { rw.hidden = true; }
+}
+function wireExpedition(){
+  if(expWired) return; expWired=true;
+  $('#expStart')?.addEventListener('click',()=>expAction('start'));
+  $('#expStop')?.addEventListener('click',()=>expAction('stop'));
+  $('#expClear')?.addEventListener('click',()=>expAction('clear'));
+  $('#expReset')?.addEventListener('click',()=>saveExpedition({resetDefaults:true}).then(()=>pollExpedition(true)));
+  $$('[data-exp]').forEach(el=>el.addEventListener('change',()=>{ if(!expSettings)return; expSettings[el.dataset.exp]=el.checked; saveExpedition(); }));
+  $$('[data-expc]').forEach(el=>el.addEventListener('change',()=>{ if(!expSettings)return; expSettings[el.dataset.expc]=el.value; saveExpedition(); }));
+  $$('[data-expn]').forEach(el=>el.addEventListener('change',()=>{ if(!expSettings)return; expSettings[el.dataset.expn]=parseFloat(el.value)||0; saveExpedition(); }));
+  $$('[data-exps]').forEach(el=>el.addEventListener('change',()=>{ if(!expSettings)return; expSettings[el.dataset.exps]=el.value; saveExpedition(); }));
+}
+
+wireSettings(); wireHpBars(); wireTerrain(); wireGround(); wireHover(); wireStashValue(); wireMono(); wireExchange(); wireExpedition();
 loadIcons().then(()=>{ loadSettings(); loadFilters(); }); // Rules is the default tab
 tick(); setInterval(tick, 1000);
 </script>

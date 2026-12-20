@@ -11,7 +11,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <!-- Keep the custom build version aligned with its GitHub release tag. -->
-    <Version>0.19.3.4</Version>
+    <Version>0.20.2.1</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Web\default_watched.json" />
+    <EmbeddedResource Include="Pricing\build_profiles.json" />
     <!-- Atlas content icons (#5): in-game content art drawn above fogged/tracked map nodes. -->
     <EmbeddedResource Include="Assets\AtlasIcons\*.png" />
   </ItemGroup>

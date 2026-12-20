@@ -21,9 +21,11 @@ public sealed partial class Poe2Live
     // Per-entity frozen data, keyed by entity object address (stable within an area).
     private readonly Dictionary<nint, nint> _renderAddr = new();   // entity → Render component
     private readonly Dictionary<nint, nint> _lifeAddr = new();     // entity → Life component (0 = none)
+    private readonly Dictionary<nint, long> _lifeRetryAt = new(); // transient component misses
     private readonly Dictionary<nint, nint> _posAddr = new();      // entity → Positioned component (0 = none)
     private readonly Dictionary<nint, nint> _ompAddr = new();      // entity → ObjectMagicProperties (0 = none)
     private readonly Dictionary<nint, nint> _chestAddr = new();    // entity → Chest component (0 = none)
+    private readonly Dictionary<nint, nint> _shrineAddr = new();   // entity → Shrine component (0 = none)
     private readonly Dictionary<nint, EntityCategory> _category = new();
     private readonly Dictionary<nint, string> _meta = new();
     private readonly Dictionary<nint, nint> _iconAddr = new();     // entity → MinimapIcon component (0 = none); game POI
@@ -92,13 +94,15 @@ public sealed partial class Poe2Live
     /// <summary>A static tile-based landmark: a notable terrain feature and its grid centroid.
     /// <paramref name="CuratedName"/> is an optional curated friendly label (null when none matches);
     /// <paramref name="Name"/> is the derived-from-path fallback.</summary>
-    public readonly record struct Landmark(string Name, string Path, System.Numerics.Vector2 Center, int TileCount, string? CuratedName = null)
+    public readonly record struct Landmark(string Name, string Path, System.Numerics.Vector2 Center, int TileCount,
+        string? CuratedName = null, bool Community = false, int CatalogEntryIndex = -1, bool CatalogAlternative = false,
+        bool UserDefined = false, System.Numerics.Vector2? StableCenter = null)
     {
         /// <summary>Stable per-CLUSTER identity for nav selection. A tile path can now yield several
         /// landmarks (one per spatial cluster — e.g. each stair-up section of a multi-level dungeon),
         /// so the path alone is ambiguous; qualify it with the integer centroid, which is stable per
         /// area (tiles are static terrain).</summary>
-        public string Key => $"{Path}@{(int)Center.X},{(int)Center.Y}";
+        public string Key => $"{Path}@{(int)(StableCenter ?? Center).X},{(int)(StableCenter ?? Center).Y}";
     }
 
     public sealed record TerrainData(byte[] Walkable, int Width, int Height);
@@ -274,8 +278,10 @@ public sealed partial class Poe2Live
     // from each real pool) stay out of reach — we heal a slide, we don't hunt blindly.
     private int ResolveVitalOffset(nint lifeComp, int configured, bool allowEmpty = false)
     {
+        // The known slot can temporarily have Current > Max after a maximum-life modifier.
+        // Keep strict validation for candidate offsets so an adjacent decoy cannot win the scan.
         if (_reader.TryReadStruct<VitalStruct>(lifeComp + configured, out var v)
-            && (LooksLikeRealPool(v) || (allowEmpty && v.IsEmpty)))
+            && (v.LooksValidAtKnownOffset() || (allowEmpty && v.IsEmpty)))
             return configured;
         int best = -1, bestDist = int.MaxValue;
         for (var off = Math.Max(0x80, configured - 0x18); off <= configured + 0x30; off += 4)
@@ -366,7 +372,7 @@ public sealed partial class Poe2Live
     {
         if (areaInstance != _entCacheKey)
         {
-            _renderAddr.Clear(); _lifeAddr.Clear(); _posAddr.Clear(); _ompAddr.Clear(); _chestAddr.Clear();
+            _renderAddr.Clear(); _lifeAddr.Clear(); _lifeRetryAt.Clear(); _posAddr.Clear(); _ompAddr.Clear(); _chestAddr.Clear(); _shrineAddr.Clear();
             _category.Clear(); _meta.Clear(); _iconAddr.Clear(); _rarity.Clear(); _mods.Clear(); _itemIdent.Clear(); _idAt.Clear();
             _entCacheKey = areaInstance;
         }
@@ -419,8 +425,8 @@ public sealed partial class Poe2Live
             if (cat is EntityCategory.Monster or EntityCategory.Player) (hpCur, hpMax) = ReadHp(entity);
             if (cat is EntityCategory.Monster or EntityCategory.Chest) rarity = ReadRarity(entity);
             if (cat == EntityCategory.Chest) opened = ReadChestOpened(entity);
-            var mods = cat == EntityCategory.Monster ? ReadMods(entity) : null;
             var meta = _meta.GetValueOrDefault(entity, "");
+            var mods = cat == EntityCategory.Monster ? ReadMods(entity) : null;
             // Dropped items (WorldItem containers, categorized Other) carry a price-lookup identity: art
             // basename + rarity, read once off the inner item entity. Rarity then reflects the item.
             string? itemArt = null, itemName = null;
@@ -429,6 +435,8 @@ public sealed partial class Poe2Live
                 (rarity, itemArt, itemIdentified, itemName) = ReadItemIdentity(entity);
 
             var (poi, iconComplete) = ReadIcon(entity);
+            if (!iconComplete && meta.StartsWith("Metadata/Shrines/", StringComparison.OrdinalIgnoreCase) && ReadShrineUsedState(entity) == 1)
+                iconComplete = true;
             dots.Add(new EntityDot(id, entity, g, wv, cat, meta, hpCur, hpMax,
                 poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName));
         }
@@ -439,8 +447,8 @@ public sealed partial class Poe2Live
     /// (the std::map key id no longer matches). Forces a fresh component re-resolve next read.</summary>
     private void EvictEntity(nint entity)
     {
-        _renderAddr.Remove(entity); _lifeAddr.Remove(entity); _posAddr.Remove(entity);
-        _ompAddr.Remove(entity); _chestAddr.Remove(entity); _category.Remove(entity);
+        _renderAddr.Remove(entity); _lifeAddr.Remove(entity); _lifeRetryAt.Remove(entity); _posAddr.Remove(entity);
+        _ompAddr.Remove(entity); _chestAddr.Remove(entity); _shrineAddr.Remove(entity); _category.Remove(entity);
         _meta.Remove(entity); _iconAddr.Remove(entity); _rarity.Remove(entity); _mods.Remove(entity); _itemIdent.Remove(entity);
     }
 
@@ -502,20 +510,33 @@ public sealed partial class Poe2Live
 
         if (!_reader.TryReadStruct<int>(station + Poe2.RuneStation.HoleCount, out var holes) || holes is <= 0 or > 16)
             return fail;
-        _reader.TryReadStruct<int>(station + Poe2.RuneStation.AnchorPos, out var pos);
+        if (!_reader.TryReadStruct<nint>(station + Poe2.RuneStation.AnchorRef, out var rowPtr)) return fail;
+        if (rowPtr == 0) return new MonolithState(true, holes, -1, -1, true, collected); // actual null anchor
+        if (rowPtr < 0x10000 || rowPtr >= 0x7FFFFFFFFFFF ||
+            !_reader.TryReadStruct<int>(station + Poe2.RuneStation.AnchorPos, out var pos) || pos < 0 || pos >= holes)
+            return new MonolithState(true, holes, -1, -1, false, collected);
 
-        var rowPtr = Ptr(station + Poe2.RuneStation.AnchorRef);
-        if (rowPtr == 0) return new MonolithState(true, holes, -1, -1, true, collected); // anchor-less → "unique"
-
-        // anchor rune index = (rowPtr − tableBase)/RuneStride; tableBase is per-area (deref holder+0x28).
-        var holder = Ptr(station + Poe2.RuneStation.AnchorHolder);
-        var p1 = Ptr(holder + 0x28);
-        if (p1 == 0 || !_reader.TryReadStruct<long>(p1, out var tableBase) || tableBase == 0)
-            return new MonolithState(true, holes, -1, pos, false, collected); // station ok, anchor decode failed
-        var delta = (long)rowPtr - tableBase;
-        var idx = (delta >= 0 && delta % Poe2.RuneStation.RuneStride == 0)
-            ? (int)(delta / Poe2.RuneStation.RuneStride) : -1;
-        if (idx < 0 || idx >= Poe2.RuneStation.RuneCount) idx = -1;
+        var idx = -1;
+        var namePtr = Ptr(rowPtr + Poe2.RuneStation.RowNamePtr);
+        if (namePtr != 0)
+            RuneMonolithCatalog.Instance.TryFindRuneIndex(_reader.ReadStringUtf16(namePtr, 64), out idx);
+        if (idx < 0)
+        {
+            // On localized clients the name may not match the English recipe data. Validate the table
+            // bounds and derive its row width from the known 34 rows before falling back to the row index.
+            var holder = Ptr(station + Poe2.RuneStation.AnchorHolder);
+            var vector = holder == 0 ? 0 : Ptr(holder + Poe2.RuneStation.TableVectorPtr);
+            if (vector != 0 && _reader.TryReadStruct<StdVector>(vector, out var table))
+            {
+                var span = (long)table.Last - table.First;
+                var stride = span / Poe2.RuneStation.RuneCount;
+                var delta = (long)rowPtr - table.First;
+                if (table.First >= 0x10000 && table.Last <= table.End &&
+                    span > 0 && span % Poe2.RuneStation.RuneCount == 0 && stride is >= 0x30 and <= 0x180 &&
+                    delta >= 0 && delta < span && delta % stride == 0)
+                    idx = (int)(delta / stride);
+            }
+        }
         return new MonolithState(true, holes, idx, pos, false, collected);
     }
 
@@ -650,8 +671,14 @@ public sealed partial class Poe2Live
         if (baseComp != 0)
         {
             var nameRow = Ptr(baseComp + Poe2.BaseComponent.NameRow);
-            var namePtr = nameRow == 0 ? 0 : Ptr(nameRow + Poe2.BaseComponent.RowDisplayName);
-            if (namePtr != 0) { var s = _reader.ReadStringUtf16(namePtr, 64); if (!string.IsNullOrWhiteSpace(s)) name = s.Trim(); }
+            if (nameRow != 0)
+            {
+                var address = nameRow + Poe2.BaseComponent.RowDisplayName;
+                var namePtr = Ptr(address);
+                var s = namePtr == 0 ? "" : _reader.ReadStringUtf16(namePtr, 64);
+                if (string.IsNullOrWhiteSpace(s)) s = ReadStdWString(address);
+                if (!string.IsNullOrWhiteSpace(s)) name = s.Trim();
+            }
         }
 
         return (rarity, art, identified, name);
@@ -698,10 +725,14 @@ public sealed partial class Poe2Live
 
     private (int cur, int max) ReadHp(nint entity)
     {
-        if (!_lifeAddr.TryGetValue(entity, out var life))
+        if (!_lifeAddr.TryGetValue(entity, out var life) || life == 0)
         {
+            var now = Environment.TickCount64;
+            if (_lifeRetryAt.TryGetValue(entity, out var retry) && now < retry) return (0, 0);
             life = ResolveComponent(entity, "Life");
             _lifeAddr[entity] = life;
+            if (life == 0) _lifeRetryAt[entity] = now + 1000;
+            else _lifeRetryAt.Remove(entity);
         }
         if (life == 0) return (0, 0);
         // Use the (possibly auto-relocated) Health offset so monster HP bars survive the same vital-
@@ -713,6 +744,7 @@ public sealed partial class Poe2Live
     private List<Landmark>? _landmarks;
     private nint _landmarksKey = -1;
     private bool _landmarksHaveTerrain;
+    private bool _landmarksHaveCommunity;
 
     /// <summary>Optional Overlay-supplied matcher: given a tile path, returns a friendly label (possibly
     /// empty) when the user wants that tile surfaced as a landmark, or null to ignore it. Lets users add
@@ -794,19 +826,21 @@ public sealed partial class Poe2Live
     /// for "interesting" features, with the grid centroid of each group. This is the pre-explored
     /// "X is over here" layer — terrain-feature granularity, not a per-monster spawn table.
     /// </summary>
-    public IReadOnlyList<Landmark> Landmarks(nint areaInstance, TerrainData? grid = null)
+    public IReadOnlyList<Landmark> Landmarks(nint areaInstance, TerrainData? grid = null, bool includeRooms = false, bool includeCommunity = false)
     {
         var terrain = areaInstance + ResolveTerrainOffset(areaInstance);
-        if (areaInstance == _landmarksKey && _landmarks is not null && (grid is null || _landmarksHaveTerrain))
-            return _landmarks;
-        if (!TryTileTable(terrain, out var tilesX, out var first, out var count)) return Array.Empty<Landmark>();
-        _landmarks = ScanLandmarks(AreaCode(areaInstance), tilesX, first, count, grid);
-        _landmarksHaveTerrain = grid is not null;
-        _landmarksKey = areaInstance;
-        return _landmarks;
+        if (areaInstance != _landmarksKey || _landmarks is null || (grid is not null && !_landmarksHaveTerrain) || includeCommunity != _landmarksHaveCommunity)
+        {
+            if (!TryTileTable(terrain, out var tilesX, out var first, out var count)) return Array.Empty<Landmark>();
+            _landmarks = ScanLandmarks(AreaCode(areaInstance), tilesX, first, count, grid, includeCommunity);
+            _landmarksHaveTerrain = grid is not null;
+            _landmarksHaveCommunity = includeCommunity;
+            _landmarksKey = areaInstance;
+        }
+        return includeRooms && grid is not null ? WithRoomLandmarks(areaInstance, grid, _landmarks) : _landmarks;
     }
 
-    private List<Landmark> ScanLandmarks(string areaCode, long tilesX, nint first, long count, TerrainData? grid)
+    private List<Landmark> ScanLandmarks(string areaCode, long tilesX, nint first, long count, TerrainData? grid, bool includeCommunity)
     {
         var result = new List<Landmark>();
 
@@ -816,8 +850,8 @@ public sealed partial class Poe2Live
         // stair-down sections connecting layers — and averaging them lands a marker in the dead space
         // between, pointing at nothing. Clustering yields one landmark per actual spot. Cache path by
         // TgtFilePtr so we read each distinct tile type's StdWString once (dozens), not per tile.
-        var pathCache = new Dictionary<nint, string?>();
-        var cellsByPath = new Dictionary<string, List<(int tx, int ty)>>();
+        var pathCache = new Dictionary<nint, (string? Path, string? Label, RadarTargetCatalog.TileRule? Rule, bool UserDefined)>();
+        var cellsByPath = new Dictionary<(string Path, string? Label, RadarTargetCatalog.TileRule? Rule, bool UserDefined), List<(int tx, int ty)>>();
         var estimateSupplies = grid != null && areaCode is ['G', >= '1' and <= '6', '_', ..] &&
             !areaCode.Contains("_town", StringComparison.OrdinalIgnoreCase) &&
             CustomLandmarkMatch?.Invoke(SupplyTerrain.Path) != null;
@@ -829,7 +863,7 @@ public sealed partial class Poe2Live
             var tile = first + (nint)(i * Poe2.TileStructureSize);
             var tgtFile = Ptr(tile + Poe2.TileStructure.TgtFilePtr);
             if (tgtFile == 0) continue;
-            if (!pathCache.TryGetValue(tgtFile, out var path))
+            if (!pathCache.TryGetValue(tgtFile, out var entry))
             {
                 var p = ReadStdWString(tgtFile + Poe2.TgtFileStruct.TgtPath);
                 if (estimateSupplies && SupplyTerrain.IsBlank(p)) blankTypes.Add(tgtFile);
@@ -837,33 +871,71 @@ public sealed partial class Poe2Live
                 // OR a user "Tile" display rule matches it (CustomLandmarkMatch). The old generic keyword
                 // sweep was removed — it surfaced decorative terrain (e.g. every "...Vault_Door..." tile)
                 // as noise; users now opt into any tile via Tile rules + the dashboard picker.
-                var keep = Curated(areaCode, p) != null
-                           || CustomLandmarkMatch?.Invoke(p) != null;
-                path = keep ? p : null;
-                pathCache[tgtFile] = path;
+                var detail = includeCommunity || LandmarkOverrideLookup != null ? Ptr(tgtFile + Poe2.TgtFileStruct.TgtDetailPtr) : 0;
+                var detailName = detail != 0 ? ReadStdWString(detail + Poe2.TgtDetailStruct.Name) : null;
+                var user = LandmarkOverrideLookup?.Invoke(areaCode, p, detailName) ?? default;
+                var curated = user.Found ? user.Label : Curated(areaCode, p);
+                var custom = CustomLandmarkMatch?.Invoke(p);
+                var label = curated ?? NonEmpty(custom);
+                var keep = curated != null || custom != null;
+                var userDefined = user.Found || custom != null;
+                RadarTargetCatalog.TileRule? rule = null;
+                // Apply catalog counts and room precedence to matching legacy labels too. Explicit
+                // user overrides and Tile rules retain their own selection and suppression semantics.
+                if (includeCommunity && !userDefined && !string.IsNullOrEmpty(p))
+                {
+                    var candidate = RadarTargetCatalog.Shared.TryMatchTileRule(areaCode, p, detailName);
+                    if (candidate != null && (curated == null || string.Equals(curated, candidate.Label, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        rule = candidate;
+                        label = candidate.Label;
+                    }
+                }
+                entry = (keep || rule != null ? p : null, label, rule, userDefined);
+                pathCache[tgtFile] = entry;
             }
             if (blankTypes.Contains(tgtFile))
                 blankTiles.Add(((int)(i % tilesX), (int)(i / tilesX)));
-            if (path is null) continue;
-            (cellsByPath.TryGetValue(path, out var cells) ? cells : cellsByPath[path] = new())
+            if (entry.Path is null) continue;
+            var key = (entry.Path, entry.Label, entry.Rule, entry.UserDefined);
+            (cellsByPath.TryGetValue(key, out var cells) ? cells : cellsByPath[key] = new())
                 .Add(((int)(i % tilesX), (int)(i / tilesX)));
         }
 
         var cell = Poe2.Terrain.TileGridCells;
-        foreach (var (path, cells) in cellsByPath)
+        var community = new List<(Landmark Mark, RadarTargetCatalog.TileRule Rule)>();
+        foreach (var ((path, label, rule, userDefined), cells) in cellsByPath)
         {
             var name = LandmarkName(path);
             // Curated label wins; else a non-empty user label; else null (derived name shows). Same
             // for every cluster of this path (they're the same feature type in different spots).
-            var curated = Curated(areaCode, path) ?? NonEmpty(CustomLandmarkMatch?.Invoke(path));
             foreach (var cluster in ClusterTiles(cells, Math.Clamp(LandmarkClusterGap, 0, 64)))
             {
                 double sx = 0, sy = 0;
                 foreach (var (tx, ty) in cluster) { sx += tx; sy += ty; }
-                var center = new System.Numerics.Vector2(
+                var originalCenter = new System.Numerics.Vector2(
                     (float)(sx / cluster.Count * cell), (float)(sy / cluster.Count * cell));
-                result.Add(new Landmark(name, path, center, cluster.Count, curated));
+                var center = LandmarkSnapper.ComputeClusterCenter(cluster, cell, grid);
+                var mark = new Landmark(name, path, center, cluster.Count, label, rule != null,
+                    rule?.EntryIndex ?? -1, rule?.IsAlternative ?? false, userDefined, originalCenter);
+                if (rule is null) result.Add(mark);
+                else community.Add((mark, rule));
             }
+        }
+        // The alternate patterns describe the same target. Prefer observed primary candidates,
+        // then one well-bounded alternative, and drop unexpectedly common decorative matches.
+        foreach (var entry in community.GroupBy(c => c.Rule.EntryIndex))
+        {
+            var primary = entry.Where(c => !c.Rule.IsAlternative).ToArray();
+            static bool WithinCount((Landmark Mark, RadarTargetCatalog.TileRule Rule)[] group) =>
+                group.Length > 0 && (group[0].Rule.IsGlobal || group[0].Rule.ExpectedCount <= 0 || group.Length <= group[0].Rule.ExpectedCount);
+            var candidates = WithinCount(primary) ? primary : entry.Where(c => c.Rule.IsAlternative).GroupBy(c => c.Rule)
+                .Select(g => g.ToArray()).FirstOrDefault(WithinCount);
+            if (candidates == null) continue;
+            foreach (var candidate in candidates)
+                if (!result.Any(m => string.Equals(m.CuratedName, candidate.Mark.CuratedName, StringComparison.OrdinalIgnoreCase) &&
+                    System.Numerics.Vector2.DistanceSquared(m.Center, candidate.Mark.Center) <= cell * cell * 4))
+                    result.Add(candidate.Mark);
         }
         if (grid != null && blankTiles.Count >= 9)
             result.AddRange(SupplyTerrain.Estimates(grid, blankTiles));
@@ -914,6 +986,12 @@ public sealed partial class Poe2Live
         var name = slash >= 0 ? path[(slash + 1)..] : path;
         return name.EndsWith(".tdt", StringComparison.OrdinalIgnoreCase) ? name[..^4] : name;
     }
+
+    /// <summary>Resolve a named component on <paramref name="entity"/> using the per-area lookup cache.</summary>
+    internal nint ResolveEntityComponent(nint entity, string componentName) => ResolveComponent(entity, componentName);
+
+    // Called only by the optional Expedition reader after the ordinary entity walk.
+    internal IReadOnlyList<string>? ReadExpeditionRemnantMods(nint entity) => ReadMods(entity);
 
     /// <summary>Read the packed walkable grid (one nibble per cell, 2 cells/byte) into a flat 0/1 array.</summary>
     public TerrainData? Terrain(nint areaInstance)
@@ -1218,9 +1296,11 @@ public sealed partial class Poe2Live
     {
         x = y = 0f;
         if (el == 0) return false;
-        // Liveness guard: a real UiElement's Self (+0x08) points back at itself; a recycled/freed slot won't.
-        if (!_reader.TryReadStruct<nint>(el + Poe2.UiElement.Self, out var self) || self != el) return false;
-        if (!_reader.TryReadStruct<System.Numerics.Vector2>(el + Poe2.UiElement.RelativePos, out var v)) return false;
+        // Read liveness and position together to reduce Atlas panning memory calls and avoid mixing reads.
+        Span<byte> bytes = stackalloc byte[Poe2.UiElement.RelativePos + 8];
+        if (_reader.TryReadBytes(el, bytes) != bytes.Length || (nint)BitConverter.ToInt64(bytes[Poe2.UiElement.Self..]) != el) return false;
+        var v = new System.Numerics.Vector2(BitConverter.ToSingle(bytes[Poe2.UiElement.RelativePos..]),
+            BitConverter.ToSingle(bytes[(Poe2.UiElement.RelativePos + 4)..]));
         if (!float.IsFinite(v.X) || !float.IsFinite(v.Y) || MathF.Abs(v.X) > 200000f || MathF.Abs(v.Y) > 200000f) return false;
         x = v.X; y = v.Y; return true;
     }
@@ -1268,14 +1348,14 @@ public sealed partial class Poe2Live
         return (ppx + rel.X, ppy + rel.Y);
     }
 
-    /// <summary>One offered reward in the post-ritual TRIBUTE SHOP: the reward item's identity (for pricing —
+    /// <summary>One offered reward in the Ritual or Conquerors reward shop: the reward item's identity (for pricing —
     /// uniques key off <see cref="Art"/>, everything else off the base-type <see cref="Name"/>) and its tile's
     /// SCREEN rect (already scaled). Value lookup + drawing happen overlay-side.</summary>
-    public readonly record struct RitualReward(Rarity Rarity, string? Art, string? Name, bool Identified, float X, float Y, float W, float H);
+    public readonly record struct RitualReward(Rarity Rarity, string? Art, string? Name, bool Identified, float X, float Y, float W, float H, int Stack = 1);
 
-    /// <summary>Read the post-ritual tribute shop's offered rewards (full item entities) so the overlay can
+    /// <summary>Read Ritual, War Spoils and War Provisions offered rewards (full item entities) so the overlay can
     /// price each. The reward tiles are item-slot UiElements carrying their item Entity at
-    /// <see cref="Poe2Offsets.Ritual.TileSlotItem"/> (+0x4F8); ALL are present with no hover. Returns empty
+    /// <see cref="Poe2.Ritual.TileSlotItem"/>; ALL are present with no hover. Returns empty
     /// when the shop is closed — gated on a shop-signature text element, so it's cheap when not shopping.
     /// World thread (resolves item components via the per-area cache). See the ritual-rewards RE notes.</summary>
     public List<RitualReward> ReadRitualRewards(nint inGameState, float winW, float winH)
@@ -1287,7 +1367,7 @@ public sealed partial class Poe2Live
 
         // 1) Confirm the shop is open + find a signature text element. BFS the VISIBLE tree (invisible
         //    subtrees pruned → cheap); the signature only renders while the tribute shop is up.
-        nint sigEl = 0;
+        var signatures = new List<(nint Element, bool War)>();
         var queue = new Queue<nint>(); queue.Enqueue(uiRoot);
         var visited = new HashSet<nint>();
         while (queue.Count > 0 && visited.Count < 20000)
@@ -1298,31 +1378,42 @@ public sealed partial class Poe2Live
             if (!visible && el != uiRoot) continue;             // prune invisible subtree
             if (ChildSpan(el, out var f, out var nn))
                 for (long k = 0; k < nn; k++) queue.Enqueue(Ptr(f + (nint)(k * 8)));
-            if (sigEl == 0)
-            {
-                var t = ReadStdWString(el + Poe2.UiElement.Text);
-                if (t.Length >= 6 && (t.Contains("Rituals Remaining", StringComparison.OrdinalIgnoreCase)
-                                      || t.Contains("tribute to the king", StringComparison.OrdinalIgnoreCase)))
-                    sigEl = el;
-            }
+            var text = ReadStdWString(el + Poe2.UiElement.Text).Trim();
+            if (signatures.Count < 8 && IsRewardWindowSignature(text)) signatures.Add((el, IsWarRewardSignature(text)));
         }
-        if (sigEl == 0) return result;   // shop closed
+        if (signatures.Count == 0) return result;   // shop closed
 
         // 2) Walk UP from the signature element; at each ancestor look among its DIRECT children for the
         //    reward grid (a container of item-slot tiles). Grid + signature share the shop-window ancestor;
         //    the flask bar — the only other multi-slot item grid — is NOT under that window, so it's excluded.
-        var cur = sigEl;
         nint grid = 0;
-        for (var up = 0; up < 8 && grid == 0; up++)
+        foreach (var (signature, _) in signatures)
         {
-            grid = FindRewardGrid(cur);
-            var parent = Ptr(cur + Poe2.UiElement.Parent);
-            if (parent == 0) break;
-            cur = parent;
+            var cur = signature;
+            for (var up = 0; up < 8 && cur != 0 && cur != uiRoot && grid == 0; up++)
+            {
+                grid = FindRewardGrid(cur, minimumItems: 2);
+                cur = Ptr(cur + Poe2.UiElement.Parent);
+            }
+            if (grid != 0) break;
         }
+        // An exact War Spoils/Provisions title also permits a single reward, but only after the
+        // multi-item search has failed. Preserve the stronger Ritual grid signature.
+        if (grid == 0)
+            foreach (var (signature, war) in signatures)
+            {
+                if (!war) continue;
+                var cur = signature;
+                for (var up = 0; up < 8 && cur != 0 && cur != uiRoot && grid == 0; up++)
+                {
+                    grid = FindRewardGrid(cur, minimumItems: 1);
+                    cur = Ptr(cur + Poe2.UiElement.Parent);
+                }
+                if (grid != 0) break;
+            }
         if (grid == 0 || !ChildSpan(grid, out var gf, out var gn)) return result;
 
-        // 3) Read each tile's item entity (+0x4F8) → identity, and its live screen rect.
+        // 3) Read each tile's validated item entity → identity, and its live screen rect.
         for (long i = 0; i < gn; i++)
         {
             var tile = Ptr(gf + (nint)(i * 8));
@@ -1330,34 +1421,62 @@ public sealed partial class Poe2Live
             if (item == 0) continue;
             var (rarity, art, identified, name) = ReadIdentityFromItem(item);
             if (!TryUiElementRect(tile, winW, winH, out var x, out var y, out var w, out var h)) continue;
-            result.Add(new RitualReward(rarity, art, name, identified, x, y, w, h));
+            var stack = 1;
+            var stackComponent = ResolveComponent(item, "Stack");
+            if (stackComponent != 0 && _reader.TryReadStruct<int>(stackComponent + Poe2.StackComponent.Count, out var count) && count is > 1 and <= 1000000)
+                stack = count;
+            result.Add(new RitualReward(rarity, art, name, identified, x, y, w, h, stack));
         }
         return result;
     }
 
+    private static bool IsRewardWindowSignature(string text) =>
+        text.Contains("Rituals Remaining", StringComparison.OrdinalIgnoreCase) ||
+        text.Contains("tribute to the king", StringComparison.OrdinalIgnoreCase) ||
+        IsWarRewardSignature(text);
+
+    private static bool IsWarRewardSignature(string text) =>
+        string.Equals(text, "War Spoils", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(text, "War Provisions", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>A reward-grid container among <paramref name="parent"/>'s DIRECT children: the child whose
-    /// own children are mostly item-slot tiles (item entity at +0x4F8). Returns the best (≥2 tiles) or 0.</summary>
-    private nint FindRewardGrid(nint parent)
+    /// own children are mostly item-slot tiles. Returns the best validated grid or 0.</summary>
+    private nint FindRewardGrid(nint parent, int minimumItems)
     {
         if (!ChildSpan(parent, out var first, out var n)) return 0;
         nint best = 0; var bestItems = 0;
-        for (long i = 0; i < n; i++)
+        void CheckCandidate(nint candidate)
         {
-            var c = Ptr(first + (nint)(i * 8));
-            if (!ChildSpan(c, out var cf, out var cn) || cn is < 1 or > 16) continue;
+            if (!ChildSpan(candidate, out var cf, out var cn) || cn is < 1 or > 128 ||
+                !_reader.TryReadStruct<uint>(candidate + Poe2.UiElement.Flags, out var flags) ||
+                (flags & (1u << Poe2.UiElement.FlagVisibleBit)) == 0) return;
             var items = 0;
             for (long k = 0; k < cn; k++) if (TileItem(Ptr(cf + (nint)(k * 8))) != 0) items++;
-            if (items >= 2 && items > bestItems && items * 2 >= cn) { best = c; bestItems = items; }
+            if (items >= minimumItems && items > bestItems && items * 2 >= cn) { best = candidate; bestItems = items; }
+        }
+        for (long i = 0; i < Math.Min(n, 256); i++)
+        {
+            var child = Ptr(first + (nint)(i * 8));
+            CheckCandidate(child);
+        }
+        if (best != 0) return best;
+        for (long i = 0; i < Math.Min(n, 256); i++)
+        {
+            var child = Ptr(first + (nint)(i * 8));
+            if (!ChildSpan(child, out var children, out var childCount)) continue;
+            for (long j = 0; j < Math.Min(childCount, 128); j++) CheckCandidate(Ptr(children + (nint)(j * 8)));
         }
         return best;
     }
 
-    /// <summary>The item Entity held by an item-slot tile (+0x4F8), or 0 when empty / not an item element
+    /// <summary>The item Entity held by an item-slot tile, or 0 when empty / not an item element
     /// (validated by requiring a RenderItem component).</summary>
     private nint TileItem(nint tile)
     {
         if (tile == 0) return 0;
         var item = Ptr(tile + Poe2.Ritual.TileSlotItem);
+        if (item != 0 && ResolveComponent(item, "RenderItem") != 0) return item;
+        item = Ptr(tile + Poe2.Ritual.AlternateTileSlotItem);
         return item != 0 && ResolveComponent(item, "RenderItem") != 0 ? item : 0;
     }
 
@@ -1379,9 +1498,12 @@ public sealed partial class Poe2Live
     /// item-entity link is needed) and reads the live rect via <see cref="TryUiElementRect"/>. Empty when not
     /// in game or no items are on the ground. Bounded by <paramref name="maxNodes"/>. Allocates a fresh
     /// list/queue/set per call → meant to run THROTTLED on the world thread, not per frame.</summary>
-    public List<(nint El, string Text)> ScanLootLabels(nint inGameState, int maxNodes = 20000)
+    public List<(nint El, string Text)> ScanLootLabels(nint inGameState, int maxNodes = 20000) =>
+        ScanLootLabelsWithBase(inGameState, maxNodes).Select(label => (label.El, label.Text)).ToList();
+
+    public List<(nint El, string Text, string? BaseType)> ScanLootLabelsWithBase(nint inGameState, int maxNodes = 20000)
     {
-        var result = new List<(nint, string)>();
+        var result = new List<(nint, string, string?)>();
         var container = ResolveGroundLabelContainer(inGameState);
         if (container == 0) return result;
         const uint visBit = 1u << Poe2.UiElement.FlagVisibleBit;
@@ -1407,7 +1529,16 @@ public sealed partial class Poe2Live
             if (text.Length < 2) continue;
             var nl = text.IndexOf('\n');
             var firstLine = (nl >= 0 ? text[..nl] : text).Trim();
-            if (firstLine.Length >= 2) result.Add((el, firstLine));
+            if (firstLine.Length < 2) continue;
+            string? baseType = null;
+            if (nl >= 0)
+            {
+                var remainder = text.AsSpan(nl + 1);
+                var next = remainder.IndexOf('\n');
+                var line = (next >= 0 ? remainder[..next] : remainder).Trim();
+                if (line.Length >= 2) baseType = line.ToString();
+            }
+            result.Add((el, firstLine, baseType));
         }
         return result;
     }
@@ -1425,10 +1556,10 @@ public sealed partial class Poe2Live
 
     /// <summary>Read the item currently under the cursor in an item UI (inventory/stash/vendor/reward): the
     /// innermost VISIBLE UiElement whose screen rect holds the cursor and that carries an item entity at
-    /// +0x4F8 (<see cref="Poe2Offsets.Ritual.TileSlotItem"/> — the universal item-slot field). Reads its
+    /// <see cref="Poe2.Ritual.TileSlotItem"/>. Reads its
     /// identity (<see cref="ReadIdentityFromItem"/>) + stack count and returns the slot's screen rect for the
     /// overlay to anchor a price chip to. Returns null when nothing item-like is hovered. One pruned visible-
-    /// tree walk (invisible subtrees skipped; per element just a +0x4F8 read, rects only for item slots) —
+    /// tree walk (invisible subtrees skipped; per element just item-slot reads, rects only for item slots) —
     /// meant to run THROTTLED on the world thread. <paramref name="curX"/>/<paramref name="curY"/> are
     /// overlay-client pixels (TryUiElementRect space).</summary>
     public HoveredItem? ReadHoveredItem(nint inGameState, float winW, float winH, float curX, float curY, int maxNodes = 40000)
@@ -1453,8 +1584,8 @@ public sealed partial class Poe2Live
 
             // Item slot? (+0x4F8 → item entity, validated by a RenderItem component.) Keep the SMALLEST
             // cursor-containing slot (the innermost — grids nest the slot inside panel elements).
-            var it = Ptr(el + Poe2.Ritual.TileSlotItem);
-            if (it != 0 && ResolveComponent(it, "RenderItem") != 0
+            var it = TileItem(el);
+            if (it != 0
                 && TryUiElementRect(el, winW, winH, out var rx, out var ry, out var rw, out var rh)
                 && curX >= rx && curX <= rx + rw && curY >= ry && curY <= ry + rh)
             {
@@ -1586,6 +1717,14 @@ public sealed partial class Poe2Live
         return _reader.TryReadStruct<byte>(c + Poe2.ChestComponent.OpenState, out var b) && b != 0;
     }
 
+    public byte? ReadShrineUsedState(nint entity)
+    {
+        if (!_shrineAddr.TryGetValue(entity, out var shrine))
+            _shrineAddr[entity] = shrine = ResolveComponent(entity, "Shrine");
+        // Only a verified consumed byte suppresses an objective; ambiguous or unreadable data stays visible.
+        return shrine != 0 && _reader.TryReadStruct<byte>(shrine + Poe2.ShrineComponent.IsUsed, out var used) ? used : null;
+    }
+
     /// <summary>WorldToScreen matrix (16 floats, row-major). Null if unavailable.</summary>
     public float[]? CameraMatrix(nint inGameState)
     {
@@ -1602,7 +1741,12 @@ public sealed partial class Poe2Live
         if (_category.TryGetValue(entity, out var c)) return c;
         var meta = ReadMetadata(entity);
         _meta[entity] = meta;
-        c = meta switch
+        c = CategoryForMetadata(meta);
+        _category[entity] = c;
+        return c;
+    }
+
+    private static EntityCategory CategoryForMetadata(string meta) => meta switch
         {
             // NPCs FIRST: friendly NPCs (Alva, vendors…) live under "Metadata/Monsters/NPC/…", so the
             // "/NPC/" check must precede "/Monsters/" or they'd be miscategorized as combat monsters
@@ -1621,9 +1765,6 @@ public sealed partial class Poe2Live
             _ when meta.Contains("/Terrain/", StringComparison.Ordinal)     => EntityCategory.Object,
             _                                                              => EntityCategory.Other,
         };
-        _category[entity] = c;
-        return c;
-    }
 
     /// <summary>True for "/Chests/" entities that are destructible scenery (urns, vases, pots…) not loot chests.</summary>
     private static bool IsBreakableProp(string meta) =>

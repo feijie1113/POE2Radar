@@ -54,12 +54,13 @@ public static class Poe2
     /// <summary>AreaInstance owns a row reference and its WorldAreas.dat file holder.</summary>
     public static class AreaInstance
     {
+        public const int AreaGraphs = 0x4D8; // ✓ Steam 27491293: validated Shoreline Hideout room graph (PR #15)
         public const int WorldAreasFile   = 0x0B0;
         public const int AreaInfoPtr      = 0x0A8;  // 1.0 Steam: row pointer consumed by the area transition logger
         public const int LocalPlayers     = 0x5D0;  // 1.0 Steam: vector of local-player entities; first inline entry at +0x5E8
         public const int ServerDataPtr    = 0x5C8;  // 1.0 Steam: server-data accessors read this field
         public const int AwakeEntities    = 0x750;  // Steam 27464856: awake entities, including the local player
-        public const int SleepingEntities = 0x760;  // 1.0 Steam candidate: second entity-tree sentinel
+        public const int SleepingEntities = 0x760;  // ✓ Steam 27491293: 2445 nodes, 256/256 sampled keys match entity IDs
         public const int TerrainMetadata  = 0x940;  // 1.0 Steam: inline terrain constructor; grid vectors retain 0xD0..0x118
         public const int CurrentAreaLevel = 0x0CC;  // 1.0 Steam: byte read by the "Generating level" log
         public const int InstanceSequence = 0x8E0;  // 1.0 Steam: incrementing client counter copied by the area constructor
@@ -200,7 +201,9 @@ public static class Poe2
         public const int HoleCount   = 0x38; // ✓ int N — the authoritative recipe hole count ("slots")
         public const int AnchorPos   = 0x3c; // ✓ int — anchor hole index (0-based)
         public const int ListenerSub = 0xA0; // ✓ listener node ptr = station + 0xA0 (2026-06-25 patch shifted +0x08, was 0x98; re-validated live: N=4 Tidal @ hole 3)
-        public const int RuneStride  = 0x68; // ✓ Expedition2Runes row stride (anchorIdx = (rowPtr-base)/stride). 2026-06-25 patch: 0x6c→0x68 (re-validated: delta 0x5B0/0x68 = 14 = Tidal)
+        public const int RuneStride  = 0x7C; // 1.0 Steam 27464856: 34 rows × 124 bytes (PR #24)
+        public const int RowNamePtr = 0x00; // Expedition2Runes row → UTF-16 rune name (PR #19)
+        public const int TableVectorPtr = 0x28; // AnchorHolder → StdVector of rune rows
         public const int RuneCount   = 34;   // ✓ Expedition2Runes rows 0..33
     }
 
@@ -259,6 +262,7 @@ public static class Poe2
     /// sub-struct is at +0x00, so rarity = +0x94). Enum 0=Normal,1=Magic,2=Rare,3=Unique.</summary>
     public static class ModsComponent
     {
+        public const int ItemLevel = 0x240; // ✓ Steam 27491293: body armour 80, Gothic Quarterstaff 25
         public const int Rarity = 0x94;     // ✓ int (0=Normal,1=Magic,2=Rare,3=Unique)
         public const int Identified = 0x90; // ✓ int — 1 = identified, 0 = unidentified. Validated live
                                             // 2026-06-12 by diffing an identified unique (Earthbound=1) vs
@@ -330,6 +334,8 @@ public static class Poe2
     public static class SocketsComponent
     {
         public const int Owner          = 0x08; // ComponentHeader.EntityPtr
+        public const int SocketTypes    = 0x18; // ✓ Steam 27491293: inline int[6]; one-socket armour and staff
+        public const int MaxSocketSlots = 6;
         public const int SocketedItems  = 0x30; // ⚠ first socketed item entity ptr (then +0x38, …)
     }
 
@@ -375,13 +381,20 @@ public static class Poe2
         public const int IsBoss = 0x27; // ⚠ INVALID — pointer high-byte, 0 even for a Unique boss; use Rarity
     }
 
-    /// <summary>Targetable component (name confirmed live: "Targetable"). ⚠ The fork's field offsets
-    /// did NOT validate: +0x18 read a constant 144 (0x90) across every monster (2026-06-03), so it is
-    /// NOT the IsTargetable bool. Offsets need rediscovery.</summary>
+    /// <summary>Shrine component (name confirmed live: "Shrine"). Diffed live on
+    /// <c>Metadata/Shrines/Shrine</c> before vs. after clicking: <c>+0x24</c> flipped <c>0→1</c>
+    /// (and <c>+0x20</c> populated with the claimant ID).</summary>
+    public static class ShrineComponent
+    {
+        public const int IsUsed = 0x24; // ✓ byte — 0 = available, 1 = consumed (live diffed 2026-12-18)
+    }
+
+    /// <summary>Targetable component (name confirmed live: "Targetable"). Diffed live on
+    /// <c>Metadata/Shrines/Shrine</c> before vs. after clicking: only <c>+0x69</c> flipped (<c>1→0</c>).</summary>
     public static class Targetable
     {
         public const int Attackable   = 0x17; // ⚠ unconfirmed (read 0); likely wrong
-        public const int IsTargetable = 0x18; // ⚠ INVALID — read constant 144, not a bool; rediscover
+        public const int IsTargetable = 0x69; // ✓ byte — 1 = targetable, 0 = untargetable (live diffed 2026-12-18)
     }
 
     /// <summary>Pathfinding component (name confirmed live: "Pathfinding"). BaseSpeed PLAUSIBLE —
@@ -446,6 +459,28 @@ public static class Poe2
     public static class TgtFileStruct
     {
         public const int TgtPath = 0x08; // ✓ StdWString — full tile .tdt path (e.g. .../Feature/arena_01.tdt)
+        public const int TgtDetailPtr = 0x28; // ✓ Steam 27491293: Shoreline_Hideout.tdt short name "Hideout"
+    }
+
+    public static class TgtDetailStruct
+    {
+        public const int Name = 0x00; // ✓ StdWString short tile detail name
+    }
+
+    // ✓ Steam 27491293: Shoreline Hideout graph and room descriptor resolve at these offsets.
+    public static class AreaGraph
+    {
+        public const int Stride = 0x98;
+        public const int Rooms = 0x58;
+    }
+
+    public static class AreaGraphRoom
+    {
+        public const int Stride = 0x38;
+        public const int Descriptor = 0x00;
+        public const int MinTile = 0x08;
+        public const int MaxTile = 0x10;
+        public const int DescriptorName = 0x08;
     }
 
     // Steam 27464856: distinct parents, confirmed by walking up from both (0,-20) elements.
@@ -567,7 +602,22 @@ public static class Poe2
     /// <c>--tooltip-capture</c>): all 5 offered rewards read as full item entities with no hover needed.</summary>
     public static class Ritual
     {
-        public const int TileSlotItem = 0x4F8; // ✓ item-slot UiElement → reward item Entity (also the flask-bar slot field)
+        public const int TileSlotItem = 0x4E0; // ✓ Steam 27491293: visible inventory slots resolve actual hovered items
+        public const int AlternateTileSlotItem = 0x4F8; // previous layout; validate RenderItem before use
+    }
+
+    /// <summary>Conquerors troop portraits and packed troop table (Steam 27464856, davidgao93 fork).</summary>
+    public static class Battlefield
+    {
+        public const int TroopRow = 0x2D8;
+        public const int TroopHolder = 0x2E0;
+        public const int TroopStride = 0x136;
+        public const int TroopId = 0x000;
+        public const int TroopName = 0x01D;
+        public const int TroopProperties = 0x02D;
+        public const int TroopDescription = 0x0B5;
+        public const int TroopTags = 0x0DD;
+        public const int TroopResistances = 0x101;
     }
 
     /// <summary>Atlas map-node UiElement (a subclass with its own vtable; ~1200+ instances live in the
@@ -622,6 +672,8 @@ public static class Poe2
     public static class AtlasGraph
     {
         public const int ConnectionsVec = 0x5F8;
+        public const int StandaloneConnectionsVec = 0x5F0;
+        public const int EarlierConnectionsVec = 0x5E8;
         public const int EdgeStride     = 20;
         public const int EdgeSourceOff  = 0x04;  // StdTuple2D<int>
         public const int EdgeTargetOff  = 0x0C;  // StdTuple2D<int>
@@ -652,5 +704,22 @@ public static class Poe2
         public const int FromUiRoot   = 0x7D8; // *(UiRoot + 0x7D8) → tracker container
         public const int WorldTracker = 0x630; // + 0x630 → world hover tracker
         public const int HoveredEntity = 0x18; // + 0x18 → hovered entity/element
+    }
+
+    /// <summary>Animated component — holds the spawned animated object entity (e.g. ExpeditionMarker's
+    /// elitemarker.ao / ChestCurrency.ao). ✓ validated live 2026-12-18 in Frigid Bluffs Logbook.</summary>
+    public static class Animated
+    {
+        public const int BaseAnimatedEntity = 0x288; // ✓ → Entity whose EntityDetails.Name is the .ao path
+    }
+
+    /// <summary>Classic Expedition (Detonator / Remnants / Markers / Logbooks) HUD and base geometry.
+    /// ✓ validated live 2026-12-18 in Frigid Bluffs Logbook (19 explosives).</summary>
+    public static class Expedition
+    {
+        public const int MapInfoUiChildIndex = 6;    // ✓ UiRoot[6] — area info & map mods list
+        public const int HudUiChildIndex     = 103;  // ✓ UiRoot[102..103] — HUD container (shifts ±1 with active league UI; scanned dynamically)
+        public const float BaseRadiusGrid    = 30f;  // base explosive blast radius in grid cells
+        public const float BaseRangeGrid     = 87f;  // base explosive placement range in grid cells
     }
 }
