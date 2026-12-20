@@ -955,14 +955,14 @@ async function installTraditionalChinese(){
     const translateText=node=>{
       if(node.nodeType!==Node.TEXT_NODE) return;
       const original=node.nodeValue||'', value=original.trim(), translated=translateValue(value);
-      if(translated) node.nodeValue=original.replace(value,translated);
+      if(translated && translated!==value) node.nodeValue=original.replace(value,translated);
     };
     const translateAttributes=el=>{
       if(el.nodeType!==Node.ELEMENT_NODE) return;
       for(const name of ['title','placeholder','aria-label']){
         const value=el.getAttribute(name);
         const translated=value ? translateValue(value) : null;
-        if(translated) el.setAttribute(name,translated);
+        if(translated && translated!==value) el.setAttribute(name,translated);
       }
     };
     const translateTree=root=>{
