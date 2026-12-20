@@ -168,7 +168,10 @@ public sealed class RadarApp : IDisposable
     private DateTime _nextInspectAt = DateTime.MinValue; // F10 hotkey debounce (render thread)
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
     private static readonly int[] RadarAdjustmentKeys = { 0x68, 0x64, 0x66, 0x62, 0x67, 0x69, 0x61, 0x63 }; // NumPad 8/4/6/2/7/9/1/3
-    private readonly HashSet<int> _radarAdjustmentKeysDown = new();
+    private const int RadarAdjustmentInitialRepeatDelayMs = 350;
+    private const int RadarAdjustmentRepeatIntervalMs = 100;
+    private readonly Dictionary<int, DateTime> _radarAdjustmentNextRepeatAt = new();
+    private DateTime _radarAdjustmentSaveAt = DateTime.MinValue;
     private UpstreamReleaseInfo? _upstreamRelease;
     private volatile bool _upstreamReleaseCheckComplete;
     private int _expHotkeyDown;
@@ -2292,7 +2295,7 @@ public sealed class RadarApp : IDisposable
     }
 
     /// <summary>NumPad calibration is accepted only while the actual game window is foreground.
-    /// Each press nudges once; holding a key does not repeat and alter settings unexpectedly.</summary>
+    /// Holding a key repeats after a short delay; a key held through Alt-Tab stays suppressed.</summary>
     private void HandleRadarAdjustmentHotkeys()
     {
         var gameFocused = _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd;
@@ -2301,9 +2304,10 @@ public sealed class RadarApp : IDisposable
             // Track keys while unfocused so a key held during Alt-Tab cannot fire when focus returns.
             foreach (var key in RadarAdjustmentKeys)
             {
-                if (Down(key)) _radarAdjustmentKeysDown.Add(key);
-                else _radarAdjustmentKeysDown.Remove(key);
+                if (Down(key)) _radarAdjustmentNextRepeatAt[key] = DateTime.MaxValue;
+                else _radarAdjustmentNextRepeatAt.Remove(key);
             }
+            SaveRadarAdjustmentChangesIfDue();
             return;
         }
 
@@ -2316,17 +2320,35 @@ public sealed class RadarApp : IDisposable
         if (RadarAdjustmentKeyPressed(0x69)) { _settings.RadarMapOpacity = Math.Min(1f, _settings.RadarMapOpacity + 0.05f); changed = true; } // NumPad 9
         if (RadarAdjustmentKeyPressed(0x61)) { _settings.ScaleMul = Math.Max(0.05f, _settings.ScaleMul - 0.05f); changed = true; } // NumPad 1: zoom out
         if (RadarAdjustmentKeyPressed(0x63)) { _settings.ScaleMul = Math.Min(5f, _settings.ScaleMul + 0.05f); changed = true; } // NumPad 3: zoom in
-        if (changed) _settings.Save();
+        if (changed) _radarAdjustmentSaveAt = DateTime.UtcNow.AddMilliseconds(300);
+        SaveRadarAdjustmentChangesIfDue();
     }
 
     private bool RadarAdjustmentKeyPressed(int key)
     {
         if (!Down(key))
         {
-            _radarAdjustmentKeysDown.Remove(key);
+            _radarAdjustmentNextRepeatAt.Remove(key);
             return false;
         }
-        return _radarAdjustmentKeysDown.Add(key);
+
+        var now = DateTime.UtcNow;
+        if (!_radarAdjustmentNextRepeatAt.TryGetValue(key, out var nextRepeatAt))
+        {
+            _radarAdjustmentNextRepeatAt[key] = now.AddMilliseconds(RadarAdjustmentInitialRepeatDelayMs);
+            return true;
+        }
+        if (nextRepeatAt == DateTime.MaxValue || now < nextRepeatAt) return false;
+
+        _radarAdjustmentNextRepeatAt[key] = now.AddMilliseconds(RadarAdjustmentRepeatIntervalMs);
+        return true;
+    }
+
+    private void SaveRadarAdjustmentChangesIfDue()
+    {
+        if (_radarAdjustmentSaveAt == DateTime.MinValue || DateTime.UtcNow < _radarAdjustmentSaveAt) return;
+        _settings.Save();
+        _radarAdjustmentSaveAt = DateTime.MinValue;
     }
 
     /// <summary>F10: pick the atlas tile under the cursor and advance the route workflow (START → END → reset).
