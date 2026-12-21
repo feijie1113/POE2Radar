@@ -213,7 +213,7 @@
   "Campaign rewards": "劇情獎勵",
   "passives, permanent bonuses and quest rewards": "被動天賦、永久加成與任務獎勵",
   "Mechanics": "聯盟機制",
-  "Manual route choices remain available. The configured Clear routes shortcut clears the current selections; toggle Auto-Radar to pause or resume automatic discovery.": "仍可手動選擇路線。已設定的「清除路線」快捷鍵會清除目前選取；關閉或開啟 Auto-Radar 可暫停或恢復自動尋找目標。",
+  "Manual route choices remain available. The Clear routes shortcut clears selections and pauses Auto-Radar for this instance. Toggle Auto-Radar to resume.": "仍可手動選擇路線。清除路線的快捷鍵會清空選取，並暫停此區域的自動導航。重新切換 Auto-Radar 即可恢復。",
   "Monster HP Bars": "怪物生命條",
   "by rarity": "依稀有度",
   "· by rarity": "· 依稀有度",

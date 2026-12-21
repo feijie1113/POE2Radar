@@ -10,7 +10,7 @@ namespace POE2Radar.Overlay.Web;
 /// </summary>
 internal static class DashboardHtml
 {
-    public const string Page = """
+    public static readonly string Page = """
 <!DOCTYPE html>
 <html lang="zh-Hant-TW">
 <head>
@@ -580,7 +580,7 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Calculate path hotkey<small>starts the read-only explosive planner during an active Expedition</small></div>
               <select class="numin" style="width:100px" data-exps="calculateHotkey">
                 <option value="None">None</option><option value="F1">F1</option><option value="F2">F2</option>
-                <option value="F3">F3</option><option value="F4">F4</option>
+                <option value="F3">F3</option><option value="F4">F4</option><option value="F5">F5</option>
                 <option value="Insert">Insert</option><option value="Home">Home</option><option value="End">End</option>
                 <option value="PageUp">PageUp</option><option value="PageDown">PageDown</option><option value="Pause">Pause</option>
                 <option value="Numpad0">NumPad 0</option><option value="Numpad5">NumPad 5</option>
@@ -677,7 +677,7 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Checkpoints</div><label class="sw"><input type="checkbox" data-ar="checkpoints"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Campaign rewards<small>passives, permanent bonuses and quest rewards</small></div><label class="sw"><input type="checkbox" data-ar="rewards"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Mechanics</div><label class="sw"><input type="checkbox" data-ar="mechanics"><span class="track"></span><span class="knob"></span></label></div>
-            <div class="row"><div class="rl hint-row">Manual route choices remain available. The configured Clear routes shortcut clears the current selections; toggle Auto-Radar to pause or resume automatic discovery.</div></div>
+            <div class="row"><div class="rl hint-row">Manual route choices remain available. The Clear routes shortcut clears selections and pauses Auto-Radar for this instance. Toggle Auto-Radar to resume.</div></div>
           </div>
           <div class="card">
             <h3>Monster HP Bars <span class="tag">&middot; by rarity</span></h3>
@@ -729,7 +729,7 @@ internal static class DashboardHtml
           <div class="card">
             <h3>Map Calibration</h3>
             <div class="row"><div class="rl">Scale multiplier<small>projection scale relative to the fixed map reference</small></div>
-              <input class="numin" type="number" step="0.01" data-set="scaleMul"></div>
+              <input class="numin" type="number" min="0.05" max="5" step="0.01" data-set="scaleMul"></div>
             <div class="row"><div class="rl hint-row">Uses a fixed 0.5 reference zoom; in-game map zoom and pan do not affect the radar.</div></div>
             <div class="row"><div class="rl">Offset X</div><input class="numin" type="number" step="1" data-set="offX"></div>
             <div class="row"><div class="rl">Offset Y</div><input class="numin" type="number" step="1" data-set="offY"></div>
@@ -928,64 +928,7 @@ $$('.tab').forEach(t=>t.onclick=()=>{
 async function getJSON(u){ const r=await fetch(u,{cache:'no-store'}); if(!r.ok) throw 0; return r.json(); }
 function setConn(live){ $('#conn').classList.toggle('live',live); $('#connTxt').textContent = live?'live':'offline'; }
 
-/* Apply exact UI-string translations from a separate resource. Dynamic area, item, monster, and
-   metadata names stay in their original game language because only known interface phrases match. */
-async function installTraditionalChinese(){
-  try{
-    const resource=await getJSON('/api/i18n/zh-TW');
-    if(!resource || typeof resource!=='object') return;
-    const dict=Object.create(null);
-    for(const [key,value] of Object.entries(resource)) dict[key.trim()]=value;
-    document.documentElement.lang='zh-Hant-TW';
-    const patterns=Object.keys(dict).filter(key=>key.includes('*'));
-    const translateValue=value=>{
-      if(Object.prototype.hasOwnProperty.call(dict,value)) return dict[value];
-      for(const key of patterns){
-        const parts=key.split('*');
-        const escaped=parts.map(part=>part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('(.*?)');
-        const match=value.match(new RegExp('^'+escaped+'$'));
-        if(!match) continue;
-        const replacement=dict[key].split('*');
-        let result=replacement[0]||'';
-        for(let i=1;i<replacement.length;i++) result+=(match[i]||'')+replacement[i];
-        return result;
-      }
-      return null;
-    };
-    const translateText=node=>{
-      if(node.nodeType!==Node.TEXT_NODE) return;
-      const original=node.nodeValue||'', value=original.trim(), translated=translateValue(value);
-      if(translated && translated!==value) node.nodeValue=original.replace(value,translated);
-    };
-    const translateAttributes=el=>{
-      if(el.nodeType!==Node.ELEMENT_NODE) return;
-      for(const name of ['title','placeholder','aria-label']){
-        const value=el.getAttribute(name);
-        const translated=value ? translateValue(value) : null;
-        if(translated && translated!==value) el.setAttribute(name,translated);
-      }
-    };
-    const translateTree=root=>{
-      if(root.nodeType===Node.TEXT_NODE) translateText(root);
-      else if(root.nodeType===Node.ELEMENT_NODE){
-        translateAttributes(root);
-        const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-        while(walker.nextNode()) translateText(walker.currentNode);
-        root.querySelectorAll?.('[title],[placeholder],[aria-label]').forEach(translateAttributes);
-      }
-    };
-    new MutationObserver(records=>{
-      for(const record of records){
-        if(record.type==='characterData') translateText(record.target);
-        else if(record.type==='attributes') translateAttributes(record.target);
-        else record.addedNodes.forEach(translateTree);
-      }
-    }).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['title','placeholder','aria-label']});
-    translateTree(document.head);
-    translateTree(document.body);
-  }catch(e){ /* Keep the dashboard usable in English if the local resource cannot be read. */ }
-}
-installTraditionalChinese();
+/*__LOCALIZATION__*/
 
 async function tick(){
   try{
@@ -1243,7 +1186,7 @@ async function saveSetting(key,val){
     return null;
   }
 }
-const HOTKEY_SETTING_KEYS=new Set(['radarToggleKey','addNearestKey','clearPathsKey','autoFlaskToggleKey','quitKey','atlasInspectKey','dashboardKey','lifeKey','manaKey']);
+const HOTKEY_SETTING_KEYS=new Set(Array.from(document.querySelectorAll('.hotkeyin,.keyin'), el=>el.dataset.set));
 function showHotkeyStatus(message){
   const el=$('#hotkeyStatus'); if(!el) return;
   el.textContent=message; el.hidden=!message;
@@ -1252,20 +1195,20 @@ function wireSettings(){
   $$('[data-set]').forEach(el=>{
     const k=el.dataset.set;
     if(el.type==='checkbox') el.onchange=()=>saveSetting(k,el.checked);
-    else if(el.classList.contains('hotkeyin')) el.onchange=async()=>{
-      const vk=hotkeyToVk(el.value), previous=Number(el.dataset.savedValue)||0;
-      if(!vk){ el.value=vkToHotkey(previous); showHotkeyStatus('Enter F1–F12, A–Z, or 0–9.'); return; }
-      const result=await saveSetting(k,vk), saved=result?.settings?.[k];
-      if(Number.isInteger(saved)){ el.dataset.savedValue=saved; el.value=vkToHotkey(saved); }
-      else el.value=vkToHotkey(previous);
-    };
     else if(el.classList.contains('opacityin')) { el.oninput=()=>$('#radarOpacityValue').textContent=el.value+'%'; el.onchange=()=>saveSetting(k,Number(el.value)/100); }
-    else if(el.classList.contains('keyin')) el.onchange=async()=>{
-      const vk=charToVk(el.value), previous=Number(el.dataset.savedValue)||0;
-      if(!vk){ el.value=vkToChar(previous); showHotkeyStatus('Enter a single letter or number for the flask key.'); return; }
+    else if(HOTKEY_SETTING_KEYS.has(k)) el.onchange=async()=>{
+      const flask=el.classList.contains('keyin'), format=flask?vkToChar:vkToHotkey;
+      const vk=flask?charToVk(el.value):hotkeyToVk(el.value);
+      if(!vk){
+        el.value=format(Number(el.dataset.savedValue));
+        showHotkeyStatus(flask?'Enter a single letter or number for the flask key.':'Enter F1–F12, A–Z, or 0–9.');
+        return;
+      }
+      el.disabled=true;
       const result=await saveSetting(k,vk), saved=result?.settings?.[k];
-      if(Number.isInteger(saved)){ el.dataset.savedValue=saved; el.value=vkToChar(saved); }
-      else el.value=vkToChar(previous);
+      if(Number.isInteger(saved)) el.dataset.savedValue=saved;
+      el.value=format(Number(el.dataset.savedValue));
+      el.disabled=false;
     };
     else if(el.tagName==='SELECT') el.onchange=()=>saveSetting(k,el.value); // string value (e.g. flask mode)
     else el.onchange=()=>{ const v=parseFloat(el.value); if(!isNaN(v)) saveSetting(k,v); };
@@ -2197,5 +2140,5 @@ tick(); setInterval(tick, 1000);
 </script>
 </body>
 </html>
-""";
+""".Replace("/*__LOCALIZATION__*/", DashboardLocalization.Script);
 }

@@ -81,17 +81,18 @@ public sealed class RadarSettings
     public bool HpBarUnique { get; set; } = true;
 
     // ── Independent radar projection calibration (dashboard and foreground-gated NumPad shortcuts). ──
-    public float ScaleMul { get; set; } = 0.5f;
+    public float ScaleMul { get; set => field = Math.Clamp(value, 0.05f, 5f); } = 0.5f;
     public float OffX { get; set; } = 0f;
     public float OffY { get; set; } = 0f;
-    public float RadarMapOpacity { get; set; } = 1f;
+    public float RadarMapOpacity { get; set => field = Math.Clamp(value, 0f, 1f); } = 1f;
 
     // Independent radar map visibility and controls. The projection remains player-centered and no
     // longer follows the game's map toggle, zoom, or pan offsets.
     public bool RadarMapVisible { get; set; } = false;
-    public int RadarToggleKey { get; set; } = 0x74; // F5
-    public int AddNearestKey { get; set; } = 0x75; // F6
-    public int ClearPathsKey { get; set; } = 0x76; // F7
+    public int HotkeyLayoutVersion { get; set; }
+    public int RadarToggleKey { get; set; } = 0x71; // F2
+    public int AddNearestKey { get; set; } = 0x72; // F3
+    public int ClearPathsKey { get; set; } = 0x73; // F4
     public int AutoFlaskToggleKey { get; set; } = 0x77; // F8
     public int QuitKey { get; set; } = 0x78; // F9
     public int AtlasInspectKey { get; set; } = 0x79; // F10
@@ -272,7 +273,7 @@ public sealed class RadarSettings
         {
             if (!File.Exists(FilePath))
             {
-                var fresh = new RadarSettings();
+                var fresh = new RadarSettings { HotkeyLayoutVersion = 1 };
                 fresh.Save();
                 return fresh;
             }
@@ -287,18 +288,9 @@ public sealed class RadarSettings
             loaded.RareScoring ??= new RareScoringSettings();
             loaded.RareScoring.MinScore = double.IsFinite(loaded.RareScoring.MinScore) ? Math.Clamp(loaded.RareScoring.MinScore, 1, 30) : 7;
             loaded.RareScoring.UnidMinItemLevel = Math.Clamp(loaded.RareScoring.UnidMinItemLevel, 1, 100);
-            if (loaded.NormalizeHotkeys())
-            {
-                loaded.Save();
-                Console.WriteLine("Settings: repaired duplicate hotkeys; conflicting actions were reassigned.");
-            }
-            // Existing configs are loaded verbatim (never re-seeded from defaults), so repair stale
-            // patterns shipped by older builds in place, then persist the upgrade.
-            if (loaded.Migrate())
-            {
-                loaded.Save();
-                Console.WriteLine("Settings: migrated stale mechanic rules (Expedition/Strongbox category gating).");
-            }
+            var keysChanged = RadarHotkeys.Normalize(loaded);
+            var rulesChanged = loaded.Migrate();
+            if (keysChanged || rulesChanged) loaded.Save();
             return loaded;
         }
         catch (Exception ex)
@@ -306,46 +298,6 @@ public sealed class RadarSettings
             Console.Error.WriteLine($"Settings load failed ({ex.Message}); using defaults.");
             return new RadarSettings();
         }
-    }
-
-    /// <summary>Keep persisted shortcuts unique across overlay, flask, Expedition and fixed NumPad controls.</summary>
-    private bool NormalizeHotkeys()
-    {
-        var changed = false;
-        var used = new HashSet<int> { 0x61, 0x62, 0x63, 0x64, 0x66, 0x67, 0x68, 0x69 };
-        var generalFallbacks = Enumerable.Range(0x70, 12)
-            .Concat(Enumerable.Range(0x41, 26))
-            .Concat(Enumerable.Range(0x30, 10));
-        var flaskFallbacks = Enumerable.Range(0x31, 9).Concat(Enumerable.Range(0x41, 26));
-
-        int Unique(int key, int fallback, IEnumerable<int> fallbacks)
-        {
-            if (key is >= 1 and <= 255 && used.Add(key)) return key;
-            changed = true;
-            if (fallback is >= 1 and <= 255 && used.Add(fallback)) return fallback;
-            foreach (var candidate in fallbacks)
-                if (used.Add(candidate)) return candidate;
-            return 0;
-        }
-
-        RadarToggleKey = Unique(RadarToggleKey, 0x74, generalFallbacks);
-        AddNearestKey = Unique(AddNearestKey, 0x75, generalFallbacks);
-        ClearPathsKey = Unique(ClearPathsKey, 0x76, generalFallbacks);
-        AutoFlaskToggleKey = Unique(AutoFlaskToggleKey, 0x77, generalFallbacks);
-        QuitKey = Unique(QuitKey, 0x78, generalFallbacks);
-        AtlasInspectKey = Unique(AtlasInspectKey, 0x79, generalFallbacks);
-        DashboardKey = Unique(DashboardKey, 0x7B, generalFallbacks);
-        LifeKey = Unique(LifeKey, 0x31, flaskFallbacks);
-        ManaKey = Unique(ManaKey, 0x32, flaskFallbacks);
-
-        var expeditionKey = ExpeditionSettings.CalculateHotkeyVk(Expedition.CalculateHotkey);
-        if (string.Equals(Expedition.CalculateHotkey, "None", StringComparison.OrdinalIgnoreCase))
-            return changed;
-        if (expeditionKey != 0 && used.Add(expeditionKey)) return changed;
-
-        changed = true;
-        Expedition.CalculateHotkey = used.Add(0x65) ? "Numpad5" : "None";
-        return changed;
     }
 
     /// <summary>
@@ -592,7 +544,7 @@ public sealed record ExpeditionSettings
     public bool HideNavPathsInExpedition { get; set; }
     public string CalculateHotkey { get; set; } = "Numpad5";
 
-    // F5–F12 are reserved for the custom radar controls; Numpad5 is the default planner key.
+    // Decode legacy names too. RadarHotkeys checks availability against the live assignments.
     public static int CalculateHotkeyVk(string? key)
     {
         var value = key?.Trim().ToUpperInvariant();

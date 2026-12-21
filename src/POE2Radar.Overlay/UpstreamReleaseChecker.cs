@@ -11,7 +11,33 @@ internal static class UpstreamReleaseChecker
     private static readonly Uri LatestReleaseEndpoint = new("https://api.github.com/repos/Sikaka/POE2Radar/releases/latest");
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(4);
 
-    public static async Task<UpstreamReleaseInfo?> CheckAsync(Version currentVersion)
+    private static readonly Version Current = typeof(RadarApp).Assembly.GetName().Version!;
+
+    internal static object Status(Task<UpstreamReleaseInfo?> check)
+    {
+        var complete = check.IsCompleted;
+        var release = complete && check.IsCompletedSuccessfully ? check.Result : null;
+        return new
+        {
+            current = Current.ToString(),
+            latest = release?.TagName,
+            updateAvailable = release?.IsNewer ?? false,
+            url = release?.ReleaseUrl ?? "",
+            checkComplete = complete
+        };
+    }
+
+    internal static UpstreamReleaseInfo? Parse(string? tag, Version current)
+    {
+        if (tag is not ['v' or 'V', ..] || !Version.TryParse(tag.AsSpan(1), out var upstream)
+            || upstream.Build < 0 || upstream.Revision >= 0) return null;
+
+        // The fourth component belongs to this fork only.
+        var baseline = new Version(current.Major, current.Minor, current.Build);
+        return new(tag, $"https://github.com/Sikaka/POE2Radar/releases/tag/{tag}", upstream > baseline);
+    }
+
+    internal static async Task<UpstreamReleaseInfo?> CheckAsync()
     {
         try
         {
@@ -26,13 +52,7 @@ internal static class UpstreamReleaseChecker
             await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using var json = await JsonDocument.ParseAsync(stream, cancellationToken: timeout.Token).ConfigureAwait(false);
             if (!json.RootElement.TryGetProperty("tag_name", out var tagValue)) return null;
-            var tagName = tagValue.GetString();
-            if (string.IsNullOrWhiteSpace(tagName) ||
-                !Version.TryParse(tagName.TrimStart('v', 'V'), out var upstreamVersion))
-                return null;
-
-            var releaseUrl = $"https://github.com/Sikaka/POE2Radar/releases/tag/{Uri.EscapeDataString(tagName)}";
-            return new UpstreamReleaseInfo(tagName, releaseUrl, upstreamVersion > currentVersion);
+            return Parse(tagValue.GetString(), Current);
         }
         catch
         {

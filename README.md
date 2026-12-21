@@ -12,7 +12,7 @@ quality-of-life feature.
 
 ## Features
 
-- **Independent radar map** — toggled with **F5** by default; draws a player-centered walkable-terrain
+- **Independent radar map** — toggled with **F2** by default; draws a player-centered walkable-terrain
   mask + entity dots whether or not the in-game map is open. Its scale and offset ignore the game's map controls.
 - **Entity radar** — alive enemies (red), NPCs, chests, area transitions, other players, and
   **POIs** (anything the game flags with a minimap icon) shown with a ring. Optional world-space
@@ -56,12 +56,12 @@ quality-of-life feature.
   multiple mod terms with `+` (all required) and commas (any alternative). The Rules tab also has
   a visual AND/OR builder with searchable English names.
 - **Navigation** — pick any landmark, POI, or entity as a destination and the overlay draws a
-  smoothed A* route to it: on the in-game map when it's open, or as waypoints on the world ground
+  smoothed A* route to it: on the independent radar when it's open, or as waypoints on the world ground
   when it's closed. Multi-select (each route its own color). Auto-nav patterns (e.g. the expedition
   encounter) re-acquire their target automatically in each new zone.
   Optional **Campaign Auto-Radar** selects routes to exits, bosses, waypoints, checkpoints,
   quest rewards and league mechanics by category. Configure it in the navigation widget or the
-  dashboard. The configured Clear routes shortcut clears current route selections; toggle Auto-Radar to pause or resume automatic route selection.
+  dashboard. F4 clears selections and pauses automatic selection in this instance. Toggle Auto-Radar to resume.
 - **Customizable icons & display rules** — per-rule icon shape/color/size/opacity, editable live in
   the dashboard; drop your own `*.svg` into the `icons/` folder next to the exe to add or override
   any icon. Normal and magic chest icons have optional individual styles.
@@ -76,8 +76,8 @@ quality-of-life feature.
 
 ## Download (no build required)
 
-Grab the latest **`POE2Radar-vX.Y.Z-win-x64.zip`** from the
-[Releases page](https://github.com/Sikaka/POE2Radar/releases), unzip, and run `POE2Radar.Overlay.exe`
+Grab the latest **`POE2Radar-vX.Y.Z.N-win-x64.zip`** from the
+[Releases page](https://github.com/feijie1113/POE2Radar/releases), unzip, and run `POE2Radar.Overlay.exe`
 **as Administrator** (reading another process's memory requires it) with PoE2 already running.
 The build is self-contained — no .NET install needed.
 
@@ -86,6 +86,13 @@ Notes:
   Run anyway".
 - Antivirus may flag it because it reads game memory and (optionally) sends keystrokes; that's
   inherent to what the tool does.
+
+## Fork releases
+
+The first three numbers track the upstream release. The fourth starts at 1 and increases
+numerically for each custom release on that base. GitHub Actions tests changes, builds the
+Windows x64 ZIP, and publishes it only for a matching release tag on main.
+Upstream changes are reviewed and merged on request.
 
 ## Build from source
 
@@ -102,14 +109,16 @@ Reading another process generally requires running the overlay **as Administrato
 To **exit**: right-click the **POE2Radar system-tray icon → Exit**, or press **F9** by default (or close the
 console window).
 
-Hotkeys default to **F5** toggle the independent radar map, **F6** add the nearest route target,
-**F7** clear routes, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
+Hotkeys default to **F2** toggle the independent radar map, **F3** add the nearest route target,
+**F4** clear routes, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
 **F12** open the dashboard. They can be edited in the dashboard's Settings tab; duplicate assignments are rejected and accepted changes apply immediately. Expedition planning uses NumPad 5 by default. The radar map
 stays centered and ignores the in-game map toggle, zoom, and pan; dashboard calibration defaults to
 0.5 scale and zero offset, using a fixed reference zoom to preserve the prior projection size.
+On first upgrade, an unchanged F5/F6/F7 trio moves to F2/F3/F4 if all three are free.
+Custom bindings stay in place. The dashboard is localized in Traditional Chinese.
 Radar-map opacity is adjustable in the dashboard (default 100%).
 With Num Lock on and the game focused, NumPad 8/4/6/2 moves the map by 20 px per press;
-NumPad 7/9 changes opacity by 5%, and NumPad 1/3 changes scale by 0.05 per press.
+NumPad 7/9 changes opacity by 5%, and NumPad 1/3 changes scale by 0.05 per press. Hold for 350 ms to repeat every 100 ms.
 At startup the custom build checks the original author's latest GitHub release once (4-second timeout).
 It only shows a notice in the F12 Settings page when the author is ahead; it never downloads or installs updates.
 

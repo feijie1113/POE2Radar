@@ -134,6 +134,15 @@ public sealed record ExpeditionOverlayData(
     string WorldPathColor,
     string MapPathColor);
 
+/// <summary>Independent radar snapshot. The in-game map remains available to the state API only.</summary>
+public readonly record struct RadarProjection(bool Visible, NumVec2 Center, float Scale, float Opacity)
+{
+    internal static RadarProjection From(Config.RadarSettings settings, int width, int height) =>
+        new(settings.RadarMapVisible,
+            new NumVec2(width * 0.5f + settings.OffX, height * 0.5f + settings.OffY),
+            (height / 677f) * 0.5f * settings.ScaleMul, settings.RadarMapOpacity);
+}
+
 /// <summary>What the PoE2 renderer needs each frame. Built fresh by <see cref="RadarApp"/>.</summary>
 public sealed record RenderContext(
     bool InGame,
@@ -145,17 +154,11 @@ public sealed record RenderContext(
     // player's feet. Null when unavailable (not in game / read failed). NOT from the entity list (the
     // local player is filtered out of that), so it's correct even when alive/dead state changes.
     Vector3? PlayerWorld,
-    Poe2Live.MapUi Map,
-    bool RadarMapVisible,
-    float RadarMapOpacity,
+    RadarProjection Radar,
     IReadOnlyList<Poe2Live.EntityDot> Entities,
     IReadOnlyList<Poe2Live.Landmark> Landmarks,
     uint AreaHash,
     Poe2Live.TerrainData? Terrain,
-    // Live projection calibration (adjustable at runtime).
-    float ScaleMul,
-    float OffsetX,
-    float OffsetY,
     // Auto-flask status.
     float HpPct,
     float ManaPct,

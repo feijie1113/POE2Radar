@@ -268,7 +268,9 @@ public sealed class ApiServer : IDisposable
                         Write(ctx, 403, JsonSerializer.Serialize(new { error = "forbidden host" }, Json));
                         break;
                     }
-                    var applied = ApplySettings(ReadBody(ctx));
+                    var body = ReadBody(ctx);
+                    string[] applied;
+                    lock (_settingsWriteGate) applied = ApplySettings(body);
                     Write(ctx, 200, JsonSerializer.Serialize(new { ok = true, applied, settings = ReadSettings() }, Json));
                 }
                 else
@@ -466,7 +468,9 @@ public sealed class ApiServer : IDisposable
                 if (ctx.Request.HttpMethod != "POST") { Write(ctx, 405, JsonSerializer.Serialize(new { error = "method not allowed" }, Json)); break; }
                 if (!IsLoopbackHost(ctx.Request)) { Write(ctx, 403, JsonSerializer.Serialize(new { error = "forbidden host" }, Json)); break; }
                 if (!IsExpeditionJsonRequest(ctx.Request)) { Write(ctx, 400, "{\"error\":\"expected a bounded JSON request\"}"); break; }
-                var ok = ApplyExpeditionSettings(ReadBody(ctx), out var hotkeyConflict);
+                var body = ReadBody(ctx);
+                bool ok, hotkeyConflict;
+                lock (_settingsWriteGate) ok = ApplyExpeditionSettings(body, out hotkeyConflict);
                 Write(ctx, 200, JsonSerializer.Serialize(new { ok, hotkeyConflict, settings = _settings.Expedition }, Json));
                 break;
             }
@@ -597,6 +601,8 @@ public sealed class ApiServer : IDisposable
         atlasGroups = _settings.AtlasGroups,
     };
 
+    private readonly object _settingsWriteGate = new();
+
     /// <summary>Apply only whitelisted radar/visual keys from a posted JSON object; persists on change.</summary>
     private string[] ApplySettings(string body)
     {
@@ -619,14 +625,11 @@ public sealed class ApiServer : IDisposable
                 case "scaleMul" when TryFloat(p.Value, out var f): _settings.ScaleMul = f; applied.Add(p.Name); break;
                 case "offX" when TryFloat(p.Value, out var f): _settings.OffX = f; applied.Add(p.Name); break;
                 case "offY" when TryFloat(p.Value, out var f): _settings.OffY = f; applied.Add(p.Name); break;
-                case "radarMapOpacity" when TryFloat(p.Value, out var f): _settings.RadarMapOpacity = Math.Clamp(f, 0f, 1f); applied.Add(p.Name); break;
-                case "radarToggleKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.RadarToggleKey = n; applied.Add(p.Name); break;
-                case "addNearestKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.AddNearestKey = n; applied.Add(p.Name); break;
-                case "clearPathsKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.ClearPathsKey = n; applied.Add(p.Name); break;
-                case "autoFlaskToggleKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.AutoFlaskToggleKey = n; applied.Add(p.Name); break;
-                case "quitKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.QuitKey = n; applied.Add(p.Name); break;
-                case "atlasInspectKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.AtlasInspectKey = n; applied.Add(p.Name); break;
-                case "dashboardKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.DashboardKey = n; applied.Add(p.Name); break;
+                case "radarMapOpacity" when TryFloat(p.Value, out var f): _settings.RadarMapOpacity = f; applied.Add(p.Name); break;
+                case var name when name.EndsWith("Key", StringComparison.Ordinal):
+                    if (TryInt(p.Value, out var key) && RadarHotkeys.TryAssign(_settings, name, key))
+                        applied.Add(name);
+                    break;
                 case "showMonsters" when TryBool(p.Value, out var b): _settings.ShowMonsters = b; applied.Add(p.Name); break;
                 case "showDistantEntities" when TryBool(p.Value, out var b): _settings.ShowDistantEntities = b; applied.Add(p.Name); break;
                 case "rememberAbyssMarkers" when TryBool(p.Value, out var b): _settings.RememberAbyssMarkers = b; applied.Add(p.Name); break;
@@ -665,8 +668,6 @@ public sealed class ApiServer : IDisposable
                 case "manaThresholdPct" when TryFloat(p.Value, out var f): _settings.ManaThresholdPct = Math.Clamp(f, 0f, 100f); applied.Add(p.Name); break;
                 case "lifeCooldownMs" when TryInt(p.Value, out var n): _settings.LifeCooldownMs = Math.Clamp(n, 0, 60000); applied.Add(p.Name); break;
                 case "manaCooldownMs" when TryInt(p.Value, out var n): _settings.ManaCooldownMs = Math.Clamp(n, 0, 60000); applied.Add(p.Name); break;
-                case "lifeKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.LifeKey = n; applied.Add(p.Name); break;
-                case "manaKey" when TryInt(p.Value, out var n) && n is >= 1 and <= 255 && IsHotkeyAvailable(n, p.Name): _settings.ManaKey = n; applied.Add(p.Name); break;
                 // Atlas declutter + content-icon + route-chevron options (#3/#4/#5).
                 case "atlasHideCompleted" when TryBool(p.Value, out var b): _settings.AtlasHideCompleted = b; applied.Add(p.Name); break;
                 case "atlasHideAccessible" when TryBool(p.Value, out var b): _settings.AtlasHideAccessible = b; applied.Add(p.Name); break;
@@ -741,27 +742,6 @@ public sealed class ApiServer : IDisposable
 
         if (applied.Count > 0) _settings.Save();
         return applied.ToArray();
-    }
-
-    private static readonly HashSet<int> FixedRadarAdjustmentHotkeys = new() { 0x61, 0x62, 0x63, 0x64, 0x66, 0x67, 0x68, 0x69 };
-
-    private bool IsHotkeyAvailable(int key, string edited)
-    {
-        if (key is < 1 or > 255 || FixedRadarAdjustmentHotkeys.Contains(key)) return false;
-        var assignments = new (string Name, int Key)[]
-        {
-            ("radarToggleKey", _settings.RadarToggleKey),
-            ("addNearestKey", _settings.AddNearestKey),
-            ("clearPathsKey", _settings.ClearPathsKey),
-            ("autoFlaskToggleKey", _settings.AutoFlaskToggleKey),
-            ("quitKey", _settings.QuitKey),
-            ("atlasInspectKey", _settings.AtlasInspectKey),
-            ("dashboardKey", _settings.DashboardKey),
-            ("lifeKey", _settings.LifeKey),
-            ("manaKey", _settings.ManaKey),
-            ("expeditionCalculateHotkey", ExpeditionSettings.CalculateHotkeyVk(_settings.Expedition.CalculateHotkey)),
-        };
-        return assignments.All(x => x.Name == edited || x.Key == 0 || x.Key != key);
     }
 
     private static readonly Regex HexColor = new("^#[0-9A-Fa-f]{6}$", RegexOptions.Compiled);
@@ -1135,7 +1115,7 @@ public sealed class ApiServer : IDisposable
 
     private static bool TryFloat(JsonElement e, out float v)
     {
-        if (e.ValueKind == JsonValueKind.Number && e.TryGetSingle(out v)) return true;
+        if (e.ValueKind == JsonValueKind.Number && e.TryGetSingle(out v) && float.IsFinite(v)) return true;
         v = 0f; return false;
     }
 
@@ -1202,7 +1182,7 @@ public sealed class ApiServer : IDisposable
             {
                 var defaults = new ExpeditionSettings();
                 var defaultKey = ExpeditionSettings.CalculateHotkeyVk(defaults.CalculateHotkey);
-                if (!IsHotkeyAvailable(defaultKey, "expeditionCalculateHotkey"))
+                if (!RadarHotkeys.AvailableForExpedition(_settings, defaultKey))
                 {
                     defaults.CalculateHotkey = "None";
                     hotkeyConflict = true;
@@ -1231,7 +1211,7 @@ public sealed class ApiServer : IDisposable
                 if (string.Equals(key, "None", StringComparison.OrdinalIgnoreCase)) e.CalculateHotkey = "None";
                 else if (ExpeditionSettings.CalculateHotkeyVk(key) is var keyCode && keyCode != 0)
                 {
-                    if (IsHotkeyAvailable(keyCode, "expeditionCalculateHotkey")) e.CalculateHotkey = key!;
+                    if (RadarHotkeys.AvailableForExpedition(_settings, keyCode)) e.CalculateHotkey = key!;
                     else hotkeyConflict = true;
                 }
             }

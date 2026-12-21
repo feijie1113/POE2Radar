@@ -10,8 +10,9 @@
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- Keep the custom build version aligned with its GitHub release tag. -->
-    <Version>0.20.2.5</Version>
+    <!-- App version — bump per release and tag the repo to match (vX.Y.Z). UpdateChecker compares this
+         to the latest GitHub release/tag so the user is told when they're out of date. -->
+    <Version>0.20.2</Version>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,7 +24,15 @@
     <!-- WIC bindings (Vortice.WIC namespace) ship inside Vortice.Direct2D1 — no separate package. -->
   </ItemGroup>
 
+  <PropertyGroup>
+    <!-- Keep the upstream base intact. Only the fork revision changes between upstream releases. -->
+    <ForkRevision>6</ForkRevision>
+    <Version>$(Version).$(ForkRevision)</Version>
+  </PropertyGroup>
+
   <ItemGroup>
+    <InternalsVisibleTo Include="MarketAndAtlas" />
+    <EmbeddedResource Include="Web\DashboardLocalization.js" />
     <EmbeddedResource Include="Web\default_watched.json" />
     <EmbeddedResource Include="Web\DashboardTranslations.zh-TW.json" LogicalName="POE2Radar.Overlay.Web.DashboardTranslations.zh-TW.json" WithCulture="false" />
     <EmbeddedResource Include="Pricing\build_profiles.json" />

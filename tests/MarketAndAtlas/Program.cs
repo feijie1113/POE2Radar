@@ -13,6 +13,8 @@ static void Check(bool pass, string message)
     if (!pass) throw new InvalidOperationException(message);
 }
 
+ForkChecks.Run();
+
 // Steam 27464856, I Want Exalted / I Have Chaos. Unpriced remainder excluded.
 var offers = ExchangeGuide.Ladder([
     new Entry(164, 1, 164), new Entry(324, 1, 2592), new Entry(163, 1, 652),
@@ -300,7 +302,7 @@ using (var cancelled = new CancellationTokenSource())
 }
 Check(!new POE2Radar.Overlay.Config.ExpeditionSettings().Enabled &&
     !new POE2Radar.Overlay.Config.ExpeditionSettings().HideNavPathsInExpedition, "Planner and navigation suppression are opt-in");
-Check(ExpeditionSettings.CalculateHotkeyVk(new ExpeditionSettings().CalculateHotkey) == 0x74 &&
+Check(ExpeditionSettings.CalculateHotkeyVk(new ExpeditionSettings().CalculateHotkey) == 0x65 &&
     ExpeditionSettings.CalculateHotkeyVk("F7") == 0 && ExpeditionSettings.CalculateHotkeyVk("F8") == 0 &&
     ExpeditionSettings.CalculateHotkeyVk("F9") == 0 && ExpeditionSettings.CalculateHotkeyVk("Numpad6") == 0x66,
     "Expedition calculate hotkey is configurable without overriding established radar hotkeys");

@@ -1,25 +1,21 @@
-using System.Reflection;
 using System.Text;
 
 namespace POE2Radar.Overlay.Web;
 
-/// <summary>Loads the dashboard's Traditional Chinese UI strings from an isolated embedded resource.</summary>
 internal static class DashboardLocalization
 {
-    private const string ResourceName = "POE2Radar.Overlay.Web.DashboardTranslations.zh-TW.json";
-    private static readonly Lazy<string> TranslationJson = new(LoadTranslationJson);
+    public static readonly string TraditionalChineseJson = Read("DashboardTranslations.zh-TW.json", "{}");
+    public static readonly string Script = Read("DashboardLocalization.js", "");
 
-    public static string TraditionalChineseJson => TranslationJson.Value;
-
-    private static string LoadTranslationJson()
+    private static string Read(string file, string fallback)
     {
-        using var stream = typeof(DashboardLocalization).Assembly.GetManifestResourceStream(ResourceName);
+        using var stream = typeof(DashboardLocalization).Assembly.GetManifestResourceStream(
+            $"POE2Radar.Overlay.Web.{file}");
         if (stream is null)
         {
-            Console.Error.WriteLine($"Dashboard translation resource not found: {ResourceName}");
-            return "{}";
+            Console.Error.WriteLine($"Dashboard resource not found: {file}");
+            return fallback;
         }
-
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return reader.ReadToEnd();
     }

@@ -167,13 +167,8 @@ public sealed class RadarApp : IDisposable
     private readonly HashSet<nint> _atlasSel = new();   // selected node element addresses (from the dashboard)
     private DateTime _nextInspectAt = DateTime.MinValue; // F10 hotkey debounce (render thread)
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
-    private static readonly int[] RadarAdjustmentKeys = { 0x68, 0x64, 0x66, 0x62, 0x67, 0x69, 0x61, 0x63 }; // NumPad 8/4/6/2/7/9/1/3
-    private const int RadarAdjustmentInitialRepeatDelayMs = 350;
-    private const int RadarAdjustmentRepeatIntervalMs = 100;
-    private readonly Dictionary<int, DateTime> _radarAdjustmentNextRepeatAt = new();
-    private DateTime _radarAdjustmentSaveAt = DateTime.MinValue;
-    private UpstreamReleaseInfo? _upstreamRelease;
-    private volatile bool _upstreamReleaseCheckComplete;
+    private readonly RadarAdjustments _adjustments = new();
+    private readonly Task<UpstreamReleaseInfo?> _upstreamRelease = UpstreamReleaseChecker.CheckAsync();
     private int _expHotkeyDown;
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
     // (and routes between them through the connection graph), 3rd resets. Stored by GRID coord so they
@@ -271,8 +266,8 @@ public sealed class RadarApp : IDisposable
     // Unified navigation targets: a single list built each world tick from BOTH terrain-tile
     // landmarks AND entity POIs (bosses, expedition, waypoints…), each addressed by a STABLE STRING
     // id ("t:<path>" / "e:<entityId>"). Multi-select: each selected target draws its OWN full A*
-    // route in its OWN color (by selection-order slot). F6 adds the nearest not-yet-selected target;
-    // F7 clears the whole selection; clicking a legend row toggles that target. Selection is capped
+    // route in its OWN color (by selection-order slot). F3 adds the nearest not-yet-selected target;
+    // F4 clears the whole selection; clicking a legend row toggles that target. Selection is capped
     // at the palette size so colors stay distinct (and per-tick planning stays bounded). On a zone
     // change the selection is cleared, then the persistent auto-nav patterns re-select matching
     // targets in the new zone.
@@ -283,7 +278,7 @@ public sealed class RadarApp : IDisposable
     private readonly BackgroundReplanner _replanner = new();
     private long _routeRequestSequence;
     private readonly Dictionary<string, RouteTracker> _trackers = new(); // one per selected id; OWNED by the world thread
-    // Built wholesale by the world tick; read by reference from the render thread (F6 add-nearest) and the
+    // Built wholesale by the world tick; read by reference from the render thread (F3 add-nearest) and the
     // API thread (TargetLabel). volatile so those readers always see a fully-built list, never a torn one.
     private volatile List<NavTarget> _navTargets = new();                // unified targets, rebuilt each world tick
     // The ONLY state shared with the HTTP/API thread. Every read/iterate/mutate of _selectedIds is
@@ -667,7 +662,6 @@ public sealed class RadarApp : IDisposable
                              () => _itemPanels.CurrentValues);
         try { _api.Start(); Console.WriteLine($"API on http://localhost:{_settings.ApiPort} (dashboard at /)"); }
         catch (Exception ex) { Console.Error.WriteLine($"API server disabled: {ex.Message}"); }
-        _ = CheckUpstreamReleaseAsync();
         Console.WriteLine("Hotkeys: configurable in the dashboard; accepted changes apply immediately.");
         Console.WriteLine("         NumPad 8/4/6/2 moves the radar; 7/9 adjusts opacity; 1/3 adjusts zoom while the game is focused.");
     }
@@ -684,37 +678,7 @@ public sealed class RadarApp : IDisposable
         status = _priceBook.Status,
     };
 
-    private object VersionJson()
-    {
-        var current = typeof(RadarApp).Assembly.GetName().Version?.ToString() ?? "?";
-        var upstream = Volatile.Read(ref _upstreamRelease);
-        return new
-        {
-            current,
-            latest = upstream?.TagName,
-            updateAvailable = upstream?.IsNewer ?? false,
-            url = upstream?.ReleaseUrl ?? "",
-            checkComplete = _upstreamReleaseCheckComplete,
-        };
-    }
-
-    private async Task CheckUpstreamReleaseAsync()
-    {
-        try
-        {
-            var current = typeof(RadarApp).Assembly.GetName().Version;
-            if (current is not null)
-                Volatile.Write(ref _upstreamRelease, await UpstreamReleaseChecker.CheckAsync(current).ConfigureAwait(false));
-        }
-        catch
-        {
-            // This passive check must never interfere with startup or radar operation.
-        }
-        finally
-        {
-            _upstreamReleaseCheckComplete = true;
-        }
-    }
+    private object VersionJson() => UpstreamReleaseChecker.Status(_upstreamRelease);
 
     public void Run()
     {
@@ -1308,16 +1272,11 @@ public sealed class RadarApp : IDisposable
             WindowHeight: _window.Height,
             PlayerGrid: player,
             PlayerWorld: playerWorld,
-            Map: map,
-            RadarMapVisible: _settings.RadarMapVisible,
-            RadarMapOpacity: _settings.RadarMapOpacity,
+            Radar: RadarProjection.From(_settings, _window.Width, _window.Height),
             Entities: entities,
             Landmarks: landmarks,
             AreaHash: _areaHash,
             Terrain: terrain,
-            ScaleMul: _settings.ScaleMul,
-            OffsetX: _settings.OffX,
-            OffsetY: _settings.OffY,
             HpPct: _hpPct,
             ManaPct: _manaPct,
             EsPct: _esPct,
@@ -2231,9 +2190,10 @@ public sealed class RadarApp : IDisposable
     /// Fixed radar adjustments only act while the game window is foreground.</summary>
     private void HandleHotkeys()
     {
-        HandleRadarAdjustmentHotkeys();
+        var focused = _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd;
+        if (_adjustments.Poll(_settings, focused, Down, Environment.TickCount64)) _settings.Save();
 
-        // Independent radar-map visibility toggle (F5 by default). This never changes the game's map.
+        // Independent radar-map visibility toggle (F2 by default). This never changes the game's map.
         if (Down(_settings.RadarToggleKey) && DateTime.UtcNow >= _nextRadarToggleAt)
         {
             _settings.RadarMapVisible = !_settings.RadarMapVisible;
@@ -2269,7 +2229,7 @@ public sealed class RadarApp : IDisposable
             _ = StartExpeditionSearch();
         _expHotkeyDown = pressed ? expKey : 0;
 
-        // F6 adds the nearest not-yet-selected landmark to the path selection; F7 clears it.
+        // F3 adds the nearest not-yet-selected landmark to the path selection; F4 clears it.
         // Both debounced.
         if (DateTime.UtcNow >= _nextPathKeyAt)
         {
@@ -2292,63 +2252,6 @@ public sealed class RadarApp : IDisposable
             _nextInspectAt = DateTime.UtcNow.AddMilliseconds(250);
             AtlasRoutePick();
         }
-    }
-
-    /// <summary>NumPad calibration is accepted only while the actual game window is foreground.
-    /// Holding a key repeats after a short delay; a key held through Alt-Tab stays suppressed.</summary>
-    private void HandleRadarAdjustmentHotkeys()
-    {
-        var gameFocused = _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd;
-        if (!gameFocused)
-        {
-            // Track keys while unfocused so a key held during Alt-Tab cannot fire when focus returns.
-            foreach (var key in RadarAdjustmentKeys)
-            {
-                if (Down(key)) _radarAdjustmentNextRepeatAt[key] = DateTime.MaxValue;
-                else _radarAdjustmentNextRepeatAt.Remove(key);
-            }
-            SaveRadarAdjustmentChangesIfDue();
-            return;
-        }
-
-        var changed = false;
-        if (RadarAdjustmentKeyPressed(0x68)) { _settings.OffY -= 20f; changed = true; } // NumPad 8: up
-        if (RadarAdjustmentKeyPressed(0x64)) { _settings.OffX -= 20f; changed = true; } // NumPad 4: left
-        if (RadarAdjustmentKeyPressed(0x66)) { _settings.OffX += 20f; changed = true; } // NumPad 6: right
-        if (RadarAdjustmentKeyPressed(0x62)) { _settings.OffY += 20f; changed = true; } // NumPad 2: down
-        if (RadarAdjustmentKeyPressed(0x67)) { _settings.RadarMapOpacity = Math.Max(0f, _settings.RadarMapOpacity - 0.05f); changed = true; } // NumPad 7
-        if (RadarAdjustmentKeyPressed(0x69)) { _settings.RadarMapOpacity = Math.Min(1f, _settings.RadarMapOpacity + 0.05f); changed = true; } // NumPad 9
-        if (RadarAdjustmentKeyPressed(0x61)) { _settings.ScaleMul = Math.Max(0.05f, _settings.ScaleMul - 0.05f); changed = true; } // NumPad 1: zoom out
-        if (RadarAdjustmentKeyPressed(0x63)) { _settings.ScaleMul = Math.Min(5f, _settings.ScaleMul + 0.05f); changed = true; } // NumPad 3: zoom in
-        if (changed) _radarAdjustmentSaveAt = DateTime.UtcNow.AddMilliseconds(300);
-        SaveRadarAdjustmentChangesIfDue();
-    }
-
-    private bool RadarAdjustmentKeyPressed(int key)
-    {
-        if (!Down(key))
-        {
-            _radarAdjustmentNextRepeatAt.Remove(key);
-            return false;
-        }
-
-        var now = DateTime.UtcNow;
-        if (!_radarAdjustmentNextRepeatAt.TryGetValue(key, out var nextRepeatAt))
-        {
-            _radarAdjustmentNextRepeatAt[key] = now.AddMilliseconds(RadarAdjustmentInitialRepeatDelayMs);
-            return true;
-        }
-        if (nextRepeatAt == DateTime.MaxValue || now < nextRepeatAt) return false;
-
-        _radarAdjustmentNextRepeatAt[key] = now.AddMilliseconds(RadarAdjustmentRepeatIntervalMs);
-        return true;
-    }
-
-    private void SaveRadarAdjustmentChangesIfDue()
-    {
-        if (_radarAdjustmentSaveAt == DateTime.MinValue || DateTime.UtcNow < _radarAdjustmentSaveAt) return;
-        _settings.Save();
-        _radarAdjustmentSaveAt = DateTime.MinValue;
     }
 
     /// <summary>F10: pick the atlas tile under the cursor and advance the route workflow (START → END → reset).
@@ -2418,8 +2321,8 @@ public sealed class RadarApp : IDisposable
     // Model: _navTargets is one list built each world tick from BOTH tile landmarks AND entity POIs,
     // each addressed by a STABLE STRING id ("t:<path>" / "e:<entityId>"). _selectedIds is the ordered
     // set of selected ids; an id's position in that list is its color SLOT (0..7), so each selected
-    // target draws its own A* route + legend swatch in its own color. F6 adds the nearest not-yet-
-    // selected target; F7 clears all; clicking a legend row toggles that target. The selection is
+    // target draws its own A* route + legend swatch in its own color. F3 adds the nearest not-yet-
+    // selected target; F4 clears all; clicking a legend row toggles that target. The selection is
     // capped at MaxSelectedTargets (palette size) so colors stay distinct and per-tick planning is
     // bounded. On a zone change the selection is cleared and the persistent auto-nav patterns re-
     // select matching targets.
@@ -2685,7 +2588,7 @@ public sealed class RadarApp : IDisposable
         => _areaInstanceForApi != 0 ? _liveApi.TilePaths(_areaInstanceForApi) : Array.Empty<string>();
 
 
-    /// <summary>F6 (render thread): add the nearest navigation target not already selected into the
+    /// <summary>F3 (render thread): add the nearest navigation target not already selected into the
     /// selection.</summary>
     private void AddNearestPathTarget()
     {
@@ -2707,7 +2610,7 @@ public sealed class RadarApp : IDisposable
         if (bestId is not null) ToggleSelectionCore(bestId); // shares the cap check + locked mutate + log
     }
 
-    /// <summary>F7: clear the entire path selection. Only edits _selectedIds (under the lock); the
+    /// <summary>F4: clear the entire path selection. Only edits _selectedIds (under the lock); the
     /// per-tick reconciliation removes the now-orphaned trackers.</summary>
     private void ClearPathTargets()
     {
@@ -2723,7 +2626,7 @@ public sealed class RadarApp : IDisposable
     }
 
     /// <summary>
-    /// Toggle a navigation target by its stable id (legend-row click / F6 / API). Delegates to the
+    /// Toggle a navigation target by its stable id (legend-row click / F3 / API). Delegates to the
     /// single locked toggle core so in-game and API mutations share identical semantics.
     /// </summary>
     private void TogglePathTarget(string id) => ToggleSelectionCore(id);
@@ -3560,6 +3463,7 @@ public sealed class RadarApp : IDisposable
         _modCatalog.Flush(); // persist any mods seen since the last debounced write
         _replanner.Dispose();
         _api.Dispose();
+        if (_adjustments.Flush()) _settings.Save();
         _renderer.Dispose();
         _window.Dispose();
     }
