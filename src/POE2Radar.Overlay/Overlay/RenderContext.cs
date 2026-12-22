@@ -13,7 +13,8 @@ namespace POE2Radar.Overlay;
 /// </summary>
 public readonly record struct NavTarget(string Id, string Name, NumVec2 Grid, string MatchKey, bool IsEntity, bool AutoPath = false,
     bool IsUniqueBoss = false, bool IsTransitionEntity = false, bool IsChest = false, bool IsCommunity = false,
-    bool UserDefined = false, string? CanonicalName = null, bool AutoEligible = true);
+    bool UserDefined = false, string? CanonicalName = null, bool AutoEligible = true,
+    CampaignPoiCatalog.Objective? Objective = null);
 
 /// <summary>One legend row: a navigation target, the selection-order color slot it draws in (0..7, or
 /// -1 when unselected), and whether it is currently selected (its own A* route is drawn).</summary>
@@ -143,6 +144,11 @@ public readonly record struct RadarProjection(bool Visible, NumVec2 Center, floa
     // map layers stay in world grid coordinates and project relative to PlayerGrid.
     internal NumVec2 TerrainPlayer(NumVec2 player) => player - (Layer?.Origin ?? NumVec2.Zero);
     internal bool Shows(float x, float y) => Layer?.Shows(x, y) ?? true;
+
+    // While a new room loads, the last path can still belong to the previous room.
+    internal bool ShowsRoute(IReadOnlyList<(int x, int y)> points) =>
+        points.Count > 0 && (Layer is null ||
+            (Shows(points[0].x, points[0].y) && Shows(points[^1].x, points[^1].y)));
 
     internal static RadarProjection From(Config.RadarSettings settings, int width, int height) =>
         new(settings.RadarMapVisible,
@@ -283,4 +289,7 @@ public sealed record RenderContext(
     AutoRadarSettings? AutoRadar = null,
     CampaignMapMarkers? CampaignMarkers = null,
     POE2Radar.Overlay.Items.StashValueSnapshot? StashValue = null,
-    StashValueSettings? StashValueConfig = null);
+    StashValueSettings? StashValueConfig = null,
+    SekhemasAdvisor.Plan? SekhemasPlan = null,
+    IReadOnlyDictionary<uint, SekhemasAdvisor.Marker>? SekhemasMarkers = null,
+    IReadOnlyList<(int x, int y)>? SekhemasRoute = null);

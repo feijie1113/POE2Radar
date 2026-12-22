@@ -38,6 +38,10 @@ internal static class RadarLayerChecks
         var radar = RadarProjection.From(settings, 1920, 1080);
         var first = radar with { Layer = a };
         var second = radar with { Layer = b };
+        IReadOnlyList<(int x, int y)> roomRoute = [(3, 2), (5, 4)];
+        Check(first.ShowsRoute(roomRoute) && !second.ShowsRoute(roomRoute) && radar.ShowsRoute(roomRoute),
+              "Trial route follows current layer and returns on F5");
+        Check(!first.ShowsRoute([(3, 2), (66, 34)]) && !first.ShowsRoute([]), "Reject stale or empty routes");
         Check(first.TerrainPlayer(p) == second.TerrainPlayer(q) && first.Center == new Vector2(1090, 450) &&
               first.Center == second.Center && first.Scale == second.Scale, "Shared calibrated anchor");
         Check(cache.Select(map, q, false) == null && radar.Shows(p.X, p.Y) && radar.Shows(q.X, q.Y) &&

@@ -72,6 +72,9 @@ internal static class ForkChecks
         using var dict = JsonDocument.Parse(DashboardLocalization.TraditionalChineseJson);
         Check(dict.RootElement.GetProperty("Map Calibration").GetString() == "雷達地圖校準" &&
               DashboardHtml.Page.Contains("function makeTranslator"), "Embedded zh-TW resources");
+        Check(dict.RootElement.GetProperty("Trial of the Sekhemas").GetString() == "絲克瑪試煉" &&
+              DashboardHtml.Page.Contains("data-set=\"sekhemasProfile\"") &&
+              DashboardHtml.Page.Contains("data-set=\"radarCurrentLayerOnly\""), "Trial and layer controls coexist");
         Console.WriteLine("Fork regression checks passed.");
     }
 
