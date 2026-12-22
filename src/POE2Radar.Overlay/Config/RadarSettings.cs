@@ -89,6 +89,8 @@ public sealed class RadarSettings
     // Independent radar map visibility and controls. The projection remains player-centered and no
     // longer follows the game's map toggle, zoom, or pan offsets.
     public bool RadarMapVisible { get; set; } = false;
+    public bool RadarCurrentLayerOnly { get; set; } = true;
+    public int RadarLayerKey { get; set; } = 0x74; // F5
     public int HotkeyLayoutVersion { get; set; }
     public int RadarToggleKey { get; set; } = 0x71; // F2
     public int AddNearestKey { get; set; } = 0x72; // F3

@@ -110,12 +110,17 @@ To **exit**: right-click the **POE2Radar system-tray icon → Exit**, or press *
 console window).
 
 Hotkeys default to **F2** toggle the independent radar map, **F3** add the nearest route target,
-**F4** clear routes, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
+**F4** clear routes, **F5** toggle current layer / full map, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
 **F12** open the dashboard. They can be edited in the dashboard's Settings tab; duplicate assignments are rejected and accepted changes apply immediately. Expedition planning uses NumPad 5 by default. The radar map
 stays centered and ignores the in-game map toggle, zoom, and pan; dashboard calibration defaults to
 0.5 scale and zero offset, using a fixed reference zoom to preserve the prior projection size.
 On first upgrade, an unchanged F5/F6/F7 trio moves to F2/F3/F4 if all three are free.
 Custom bindings stay in place. The dashboard is localized in Traditional Chinese.
+By default, the radar shows only the walkable region connected to the player. Stairs and
+teleports switch regions automatically. With the game focused and radar visible, press
+**F5** to restore the entire map and its markers at the same scale and position. Press
+again to return. Settings saves the mode and lets you rebind the shortcut. If F5 was
+already in use, check the assigned key in Settings. The game map is unaffected.
 Radar-map opacity is adjustable in the dashboard (default 100%).
 With Num Lock on and the game focused, NumPad 8/4/6/2 moves the map by 20 px per press;
 NumPad 7/9 changes opacity by 5%, and NumPad 1/3 changes scale by 0.05 per press. Hold for 350 ms to repeat every 100 ms.

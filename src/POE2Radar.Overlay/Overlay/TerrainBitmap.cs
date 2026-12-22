@@ -8,9 +8,8 @@ namespace POE2Radar.Overlay;
 
 /// <summary>
 /// Direct2D bitmap of the walkable terrain mask, built once per area. One pixel per grid
-/// cell — alpha = walkability. Cache key is (width, height, areaHash) — two maps can
-/// share dimensions, so dimension-only keying would silently keep the previous map's
-/// terrain after a transition.
+/// cell — alpha = walkability. Two floors can share dimensions and area hash, so the
+/// cache also checks the identity of the immutable walkable mask.
 /// </summary>
 public sealed class TerrainBitmap : IDisposable
 {
@@ -20,6 +19,7 @@ public sealed class TerrainBitmap : IDisposable
 
     private readonly ID2D1RenderTarget _renderTarget;
     private ID2D1Bitmap? _bitmap;
+    private byte[]? _builtForMask;
     private int _builtForWidth;
     private int _builtForHeight;
     private uint _builtForAreaHash;
@@ -42,9 +42,9 @@ public sealed class TerrainBitmap : IDisposable
     /// </summary>
     public void EnsureBuiltRaw(byte[] walkable, int width, int height, uint areaHash, bool inTransition, TerrainStyle style)
     {
-        if (_bitmap is not null && (inTransition || areaHash != _builtForAreaHash || !style.Equals(_builtForStyle)))
+        if (_bitmap is not null && (inTransition || areaHash != _builtForAreaHash || !ReferenceEquals(walkable, _builtForMask) || !style.Equals(_builtForStyle)))
         {
-            _bitmap.Dispose(); _bitmap = null; _builtForAreaHash = 0;
+            _bitmap.Dispose(); _bitmap = null; _builtForMask = null; _builtForAreaHash = 0;
         }
         if (inTransition || width <= 0 || height <= 0) return;
         if (_bitmap is not null && width == _builtForWidth && height == _builtForHeight
@@ -123,6 +123,7 @@ public sealed class TerrainBitmap : IDisposable
         {
             pinned.Free();
         }
+        _builtForMask      = walkable;
         _builtForWidth     = w;
         _builtForHeight    = h;
         _builtForAreaHash  = areaHash;
@@ -133,5 +134,6 @@ public sealed class TerrainBitmap : IDisposable
     {
         _bitmap?.Dispose();
         _bitmap = null;
+        _builtForMask = null;
     }
 }

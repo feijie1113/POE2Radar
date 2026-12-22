@@ -567,6 +567,8 @@ public sealed class ApiServer : IDisposable
         offY = _settings.OffY,
         radarMapOpacity = _settings.RadarMapOpacity,
         radarToggleKey = _settings.RadarToggleKey,
+        radarLayerKey = _settings.RadarLayerKey,
+        radarCurrentLayerOnly = _settings.RadarCurrentLayerOnly,
         addNearestKey = _settings.AddNearestKey,
         clearPathsKey = _settings.ClearPathsKey,
         autoFlaskToggleKey = _settings.AutoFlaskToggleKey,
@@ -654,6 +656,7 @@ public sealed class ApiServer : IDisposable
                     break;
                 case "battlefieldAdvisorEnabled" when TryBool(p.Value, out var b): _settings.BattlefieldAdvisorEnabled = b; applied.Add(p.Name); break;
                 case "battlefieldReserveSiege" when TryBool(p.Value, out var b): _settings.BattlefieldReserveSiege = b; applied.Add(p.Name); break;
+                case "radarCurrentLayerOnly" when TryBool(p.Value, out var b): _settings.RadarCurrentLayerOnly = b; applied.Add(p.Name); break;
                 case "showTerrain" when TryBool(p.Value, out var b): _settings.ShowTerrain = b; applied.Add(p.Name); break;
                 case "showPlayerBlip" when TryBool(p.Value, out var b): _settings.ShowPlayerBlip = b; applied.Add(p.Name); break;
                 case "fpsCap" when TryInt(p.Value, out var n): _settings.FpsCap = Math.Clamp(n, 15, 360); applied.Add(p.Name); break;

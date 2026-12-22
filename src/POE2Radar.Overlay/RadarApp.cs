@@ -166,6 +166,8 @@ public sealed class RadarApp : IDisposable
     private readonly object _atlasLock = new();
     private readonly HashSet<nint> _atlasSel = new();   // selected node element addresses (from the dashboard)
     private DateTime _nextInspectAt = DateTime.MinValue; // F10 hotkey debounce (render thread)
+    private readonly RadarLayerCache _radarLayers = new();
+    private int _layerKeyDown;
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
     private readonly RadarAdjustments _adjustments = new();
     private readonly Task<UpstreamReleaseInfo?> _upstreamRelease = UpstreamReleaseChecker.CheckAsync();
@@ -221,7 +223,8 @@ public sealed class RadarApp : IDisposable
         IReadOnlyList<SelectedPath> SelectedPaths,
         IReadOnlyList<LegendEntry> Legend,
         IReadOnlyList<string> SelectedSnapshot,
-        CampaignMapMarkers? CampaignMarkers = null)
+        CampaignMapMarkers? CampaignMarkers = null,
+        RadarLayer? Layer = null)
     {
         public static readonly WorldSnapshot Empty = new(
             false, 0, 0, "", 0, Array.Empty<Poe2Live.EntityDot>(), Array.Empty<Poe2Live.Landmark>(), null,
@@ -1242,7 +1245,8 @@ public sealed class RadarApp : IDisposable
         var worldFresh = inGame && snap.InGame && snap.AreaHash == _areaHash;
         var entities = worldFresh ? snap.Entities : Array.Empty<Poe2Live.EntityDot>();
         var landmarks = worldFresh ? snap.Landmarks : Array.Empty<Poe2Live.Landmark>();
-        var terrain = worldFresh ? snap.Terrain : null;
+        var layer = worldFresh && _settings.RadarCurrentLayerOnly ? snap.Layer : null;
+        var terrain = worldFresh ? layer?.Crop ?? snap.Terrain : null;
         var expOverlay = worldFresh && _expAreaHash == _areaHash && _settings.Expedition.Enabled ? _expOverlay : null;
         var suppressNavPaths = worldFresh && _settings.Expedition.Enabled && _settings.Expedition.HideNavPathsInExpedition
             && (snap.AreaCode.StartsWith("ExpeditionLogBook_", StringComparison.OrdinalIgnoreCase)
@@ -1272,7 +1276,7 @@ public sealed class RadarApp : IDisposable
             WindowHeight: _window.Height,
             PlayerGrid: player,
             PlayerWorld: playerWorld,
-            Radar: RadarProjection.From(_settings, _window.Width, _window.Height),
+            Radar: RadarProjection.From(_settings, _window.Width, _window.Height) with { Layer = layer },
             Entities: entities,
             Landmarks: landmarks,
             AreaHash: _areaHash,
@@ -1541,9 +1545,11 @@ public sealed class RadarApp : IDisposable
         _selectedSnapshot = SnapshotSelection();
         _legend = BuildLegend(_selectedSnapshot);
 
+        var layer = _radarLayers.Select(_terrain, player, _settings.RadarCurrentLayerOnly && _settings.RadarMapVisible);
+
         // Publish the whole immutable world snapshot atomically for the render thread.
         _world = new WorldSnapshot(true, areaHash, areaLevel, areaCode, _charLevel,
-            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers);
+            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer);
     }
 
     /// <summary>
@@ -2201,6 +2207,16 @@ public sealed class RadarApp : IDisposable
             _settings.Save();
         }
 
+        // One toggle per key press. Restoring focus with the key held must not switch modes.
+        var layerKey = _settings.RadarLayerKey;
+        bool layerDown = Down(layerKey);
+        if (focused && layerDown && _layerKeyDown != layerKey && _settings.RadarMapVisible)
+        {
+            _settings.RadarCurrentLayerOnly = !_settings.RadarCurrentLayerOnly;
+            _settings.Save();
+        }
+        _layerKeyDown = layerDown ? layerKey : 0;
+
         // F8 master kill-switch for auto-flask (debounced).
         if (_inputEnabled && Down(_settings.AutoFlaskToggleKey) && DateTime.UtcNow >= _nextToggleAt)
         {
@@ -2599,11 +2615,12 @@ public sealed class RadarApp : IDisposable
         // _navTargets isn't fully distance-sorted (tiles come first), so scan for the nearest
         // unselected target by grid distance. Snapshot the selection to test membership.
         var selected = SnapshotSelection();
+        var layer = _settings.RadarCurrentLayerOnly && _settings.RadarMapVisible ? _world.Layer : null;
         var bestId = (string?)null;
         var bestD = float.MaxValue;
         foreach (var t in targets)
         {
-            if (selected.Contains(t.Id)) continue;
+            if (selected.Contains(t.Id) || layer?.Shows(t.Grid.X, t.Grid.Y) == false) continue;
             var d = NumVec2.DistanceSquared(t.Grid, player);
             if (d < bestD) { bestD = d; bestId = t.Id; }
         }
@@ -2812,9 +2829,9 @@ public sealed class RadarApp : IDisposable
         for (var i = 0; i < selected.Count; i++)
         {
             if (!_trackers.TryGetValue(selected[i], out var tracker)) continue;
-            if (!TryResolveTargetGrid(selected[i], out _)) continue;
+            if (!TryResolveTargetGrid(selected[i], out var goal)) continue;
             var pts = tracker.CurrentPoints;
-            if (pts.Count > 0) paths.Add(new SelectedPath(Math.Min(i, MaxSelectedTargets - 1), pts));
+            if (pts.Count > 0) paths.Add(new SelectedPath(Math.Min(i, MaxSelectedTargets - 1), pts, goal));
         }
         _selectedPaths = paths;
     }

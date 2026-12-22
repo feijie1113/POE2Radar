@@ -791,6 +791,7 @@ public sealed class OverlayRenderer : IDisposable
         if (ctx.Monoliths is not { Count: > 0 } monos) return;
         foreach (var m in monos)
         {
+            if (!ctx.Radar.Shows(m.Grid.X, m.Grid.Y)) continue;
             var p = Project(new NumVec2(m.Grid.X, m.Grid.Y), player, center, scale);
             _bStyle!.Color = ColorFromU(m.Color);
             rt.DrawEllipse(new Ellipse(p, 9f, 9f), _bStyle, 2.4f);          // value-coloured ring
@@ -1107,6 +1108,8 @@ public sealed class OverlayRenderer : IDisposable
     {
         if (ctx.Expedition is not { } exp) return;
 
+        if (!ctx.Radar.Shows(exp.DetonatorGrid.X, exp.DetonatorGrid.Y)) return;
+
         void DrawMapCircles(IReadOnlyList<NumVec2> grids, float radiusGrid, Color4 color)
         {
             if (grids.Count == 0 || radiusGrid <= 1f) return;
@@ -1177,6 +1180,7 @@ public sealed class OverlayRenderer : IDisposable
         {
             foreach (var w in exp.Warnings)
             {
+                if (!ctx.Radar.Shows(w.Grid.X, w.Grid.Y)) continue;
                 var p = Project(w.Grid, player, center, scale);
                 const float r = 6.5f;
                 _bStyle!.Color = new Color4(0.05f, 0.02f, 0.02f, 0.92f);
@@ -1350,6 +1354,10 @@ public sealed class OverlayRenderer : IDisposable
         var scale = ctx.Radar.Scale;
         var player = ctx.PlayerGrid;
 
+        // A render tick can see the new floor just before the next world snapshot arrives.
+        if (ctx.Radar.Layer is { } layer && RadarLayer.Walkable(layer.Source, (int)player.X, (int)player.Y)
+            && !layer.Contains((int)player.X, (int)player.Y)) return;
+
         // Terrain bitmap, projected via the same affine grid→screen transform.
         if (ctx.ShowTerrain && ctx.Terrain is { } t)
         {
@@ -1362,9 +1370,10 @@ public sealed class OverlayRenderer : IDisposable
             _terrain.EnsureBuiltRaw(t.Walkable, t.Width, t.Height, ctx.AreaHash, inTransition: false, terrainStyle);
             if (_terrain.Bitmap is { } bmp)
             {
-                var p00 = Project(new NumVec2(0, 0), player, center, scale);
-                var p10 = Project(new NumVec2(t.Width, 0), player, center, scale);
-                var p01 = Project(new NumVec2(0, t.Height), player, center, scale);
+                var localPlayer = ctx.Radar.TerrainPlayer(player);
+                var p00 = Project(NumVec2.Zero, localPlayer, center, scale);
+                var p10 = Project(new NumVec2(t.Width, 0), localPlayer, center, scale);
+                var p01 = Project(new NumVec2(0, t.Height), localPlayer, center, scale);
                 var ex = (p10 - p00) / t.Width;
                 var ey = (p01 - p00) / t.Height;
                 var prev = rt.Transform;
@@ -1383,6 +1392,7 @@ public sealed class OverlayRenderer : IDisposable
             if (e.Category == Poe2Live.EntityCategory.Monster && !e.IsAlive) continue;
             if (ctx.HideJunk && JunkFilter.IsJunk(e.Metadata)) continue;
             if (ctx.CampaignMarkers?.SuppressedDuplicates.Contains(e.Id) == true) continue;
+            if (!ctx.Radar.Shows(e.Grid.X, e.Grid.Y)) continue;
 
             var rule = ctx.Resolve?.Invoke(e);
             if (rule?.Hide == true) continue;
@@ -1409,6 +1419,7 @@ public sealed class OverlayRenderer : IDisposable
             var defColor = ParseColor(lmStyle.Color, lmStyle.Opacity);
             foreach (var lm in ctx.Landmarks)
             {
+                if (!ctx.Radar.Shows(lm.Center.X, lm.Center.Y)) continue;
                 var tr = ctx.ResolveTile?.Invoke(lm.Path);
                 if (tr is { Hide: true }) continue;                 // a tile rule hides this landmark
                 if (tr is null && !lmStyle.Enabled) continue;       // no rule + default layer off → skip
@@ -1450,7 +1461,9 @@ public sealed class OverlayRenderer : IDisposable
     {
         foreach (var path in ctx.SelectedPaths)
         {
-            if (path.Points.Count < 1) continue;
+            if (path.Points.Count < 1 || !ctx.Radar.Shows(path.Goal.X, path.Goal.Y)) continue;
+            var first = path.Points[0];
+            if (!ctx.Radar.Shows(first.x, first.y)) continue;
             _bPath!.Color = PathColor(path.ColorSlot);
             // Anchor the line head at the live player marker (center) so the route stays attached to the
             // player every frame, even between world-rate cursor updates / replans.

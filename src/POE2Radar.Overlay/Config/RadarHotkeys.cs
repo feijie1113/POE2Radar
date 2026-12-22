@@ -6,6 +6,7 @@ internal static class RadarHotkeys
     private sealed record Binding(string Name, Func<RadarSettings, int> Get,
         Action<RadarSettings, int> Set, bool Flask = false);
 
+    private static readonly Binding Layer = new("radarLayerKey", s => s.RadarLayerKey, (s, k) => s.RadarLayerKey = k);
     private static readonly Binding[] Bindings =
     [
         new("radarToggleKey", s => s.RadarToggleKey, (s, k) => s.RadarToggleKey = k),
@@ -16,7 +17,8 @@ internal static class RadarHotkeys
         new("atlasInspectKey", s => s.AtlasInspectKey, (s, k) => s.AtlasInspectKey = k),
         new("dashboardKey", s => s.DashboardKey, (s, k) => s.DashboardKey = k),
         new("lifeKey", s => s.LifeKey, (s, k) => s.LifeKey = k, Flask: true),
-        new("manaKey", s => s.ManaKey, (s, k) => s.ManaKey = k, Flask: true)
+        new("manaKey", s => s.ManaKey, (s, k) => s.ManaKey = k, Flask: true),
+        Layer
     ];
 
     private static bool Valid(int key) => key is >= 1 and <= 255 && !RadarAdjustments.Reserved(key);
@@ -56,7 +58,7 @@ internal static class RadarHotkeys
         // Reserve all valid user choices before repairing anything. A fallback must not steal
         // a later binding, especially a flask key.
         var used = new HashSet<int>();
-        var repair = Bindings.Where(b => !Valid(b.Get(s)) || !used.Add(b.Get(s))).ToArray();
+        var repair = Bindings.Where(b => b != Layer && (!Valid(b.Get(s)) || !used.Add(b.Get(s)))).ToList();
         var planner = ExpeditionKey(s);
         if (!string.Equals(s.Expedition.CalculateHotkey, "None", StringComparison.OrdinalIgnoreCase)
             && (!Valid(planner) || !used.Add(planner)))
@@ -64,11 +66,13 @@ internal static class RadarHotkeys
             s.Expedition.CalculateHotkey = used.Add(0x65) ? "Numpad5" : "None";
             changed = true;
         }
+        // Preserve existing F5 bindings (including Expedition) when adding the layer shortcut.
+        if (!Valid(s.RadarLayerKey) || !used.Add(s.RadarLayerKey)) repair.Add(Layer);
         foreach (var b in repair)
         {
             var candidates = b.Flask ? Enumerable.Range(0x31, 9) : Enumerable.Range(0x70, 12);
             b.Set(s, candidates.Concat(Enumerable.Range(0x41, 26)).Prepend(b.Get(defaults)).First(used.Add));
         }
-        return changed || repair.Length != 0;
+        return changed || repair.Count != 0;
     }
 }

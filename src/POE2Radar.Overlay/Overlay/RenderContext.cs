@@ -22,7 +22,7 @@ public sealed record CampaignMapMarkers(IReadOnlyDictionary<uint, string> Labels
 
 /// <summary>One selected target's smoothed A* route: the selection-order color slot (0..7) used to pick
 /// its draw/legend color and the smoothed grid-cell waypoints. Empty <see cref="Points"/> = no path.</summary>
-public readonly record struct SelectedPath(int ColorSlot, IReadOnlyList<(int x, int y)> Points);
+public readonly record struct SelectedPath(int ColorSlot, IReadOnlyList<(int x, int y)> Points, NumVec2 Goal);
 public readonly record struct ItemSlotHighlight(nint Element, nint Item, float X, float Y, float W, float H, string Badge, string Color);
 
 /// <summary>A monster HP bar to draw, with everything expensive already decided at world rate: the style
@@ -137,6 +137,13 @@ public sealed record ExpeditionOverlayData(
 /// <summary>Independent radar snapshot. The in-game map remains available to the state API only.</summary>
 public readonly record struct RadarProjection(bool Visible, NumVec2 Center, float Scale, float Opacity)
 {
+    internal RadarLayer? Layer { get; init; }
+
+    // Local terrain and local player must share exactly the same origin. The other
+    // map layers stay in world grid coordinates and project relative to PlayerGrid.
+    internal NumVec2 TerrainPlayer(NumVec2 player) => player - (Layer?.Origin ?? NumVec2.Zero);
+    internal bool Shows(float x, float y) => Layer?.Shows(x, y) ?? true;
+
     internal static RadarProjection From(Config.RadarSettings settings, int width, int height) =>
         new(settings.RadarMapVisible,
             new NumVec2(width * 0.5f + settings.OffX, height * 0.5f + settings.OffY),

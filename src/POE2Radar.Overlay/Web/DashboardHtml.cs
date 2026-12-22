@@ -637,6 +637,8 @@ internal static class DashboardHtml
             <h3>Radar Display</h3>
             <div class="row"><div class="rl">Show terrain<small>walkable-terrain bitmap</small></div>
               <label class="sw"><input type="checkbox" data-set="showTerrain"><span class="track"></span><span class="knob"></span></label></div>
+            <div class="row"><div class="rl">Current layer only<small>Switch between the connected area and the full radar without changing zoom or position.</small></div>
+              <label class="sw"><input type="checkbox" data-set="radarCurrentLayerOnly"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Distant entities<small>Read the sleeping entity map for far monsters, chests and Abyss markers (experimental)</small></div>
               <label class="sw"><input type="checkbox" data-set="showDistantEntities"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Remember Abyss markers<small>retain observed pits, cracks and depths entrances until leaving the area; display rules still apply</small></div>
@@ -741,6 +743,7 @@ internal static class DashboardHtml
           <div class="card">
             <h3>Hotkeys</h3>
             <div class="row"><div class="rl">Toggle radar map<small>independent of the in-game map</small></div><input class="numin hotkeyin" maxlength="3" data-set="radarToggleKey"></div>
+            <div class="row"><div class="rl">Toggle current layer / full map</div><input class="numin hotkeyin" maxlength="3" data-set="radarLayerKey"></div>
             <div class="row"><div class="rl">Add nearest route target</div><input class="numin hotkeyin" maxlength="3" data-set="addNearestKey"></div>
             <div class="row"><div class="rl">Clear route targets</div><input class="numin hotkeyin" maxlength="3" data-set="clearPathsKey"></div>
             <div class="row"><div class="rl">Toggle auto-flask</div><input class="numin hotkeyin" maxlength="3" data-set="autoFlaskToggleKey"></div>

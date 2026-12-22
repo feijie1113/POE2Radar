@@ -26,6 +26,7 @@ internal static class ForkChecks
         }
         finally { directory.Delete(recursive: true); }
 
+        RadarLayerChecks.Run();
         var s = new RadarSettings();
         Check(!s.AutoFlaskEnabled && !s.RadarMapVisible, "Opt-in defaults");
         Check((s.RadarToggleKey, s.AddNearestKey, s.ClearPathsKey) == (0x71, 0x72, 0x73), "F2/F3/F4");
@@ -33,7 +34,7 @@ internal static class ForkChecks
               !RadarHotkeys.TryAssign(s, "manaKey", 0x71) &&
               !RadarHotkeys.TryAssign(s, "clearPathsKey", 0x64) &&
               !RadarHotkeys.AvailableForExpedition(s, 0x72), "Cross-action conflicts");
-        Check(RadarHotkeys.TryAssign(s, "quitKey", 0x74) && s.QuitKey == 0x74, "Live edit");
+        Check(RadarHotkeys.TryAssign(s, "quitKey", 0x7A) && s.QuitKey == 0x7A, "Live edit");
 
         static RadarSettings Old() => new() { RadarToggleKey = 0x74, AddNearestKey = 0x75, ClearPathsKey = 0x76 };
         var old = Old();
