@@ -2,7 +2,7 @@ using POE2Radar.Core;
 using POE2Radar.Core.Game;
 using POE2Radar.Overlay;
 using System.Text.Json;
-using System.Numerics;
+using Vector2 = System.Numerics.Vector2;
 
 if (args.SequenceEqual(new[] { "--test" }))
 {
