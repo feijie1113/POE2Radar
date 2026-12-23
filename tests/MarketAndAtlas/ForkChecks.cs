@@ -23,12 +23,16 @@ internal static class ForkChecks
         settings.Save();
         Check(RadarSettings.Load().Terrain.OutlineColor == "#100B24", "Remember outline across restart");
         Release(810); Press(820);
-        Check(terrain.OutlineColor == "#FFEA38", "Bright outline");
+        Check(terrain.OutlineColor == "#FFFF60", "Bright outline");
         Release(830); Press(840);
-        Check(terrain.OutlineColor == "#3CDCFF" &&
+        Check(terrain.RainbowOutline, "Fourth press mode is animated");
+        settings.Save();
+        Check(RadarSettings.Load().Terrain.RainbowOutline, "Remember rainbow across restart");
+        Release(850); Press(860);
+        Check(!terrain.RainbowOutline && terrain.OutlineColor == "#3CDCFF" &&
               fill == (terrain.InteriorColor, terrain.InteriorOpacity, terrain.EdgeOpacity), "Wrap without changing fill or opacity");
         terrain.EdgeColor = "#123456";
-        for (var i = 0; i < 3; i++) terrain.CycleOutline();
+        for (var i = 0; i < 4; i++) terrain.CycleOutline();
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
@@ -84,6 +88,7 @@ internal static class ForkChecks
         finally { directory.Delete(recursive: true); }
 
         CheckPositionRecovery();
+        TerrainOutlineChecks.Run();
         RadarLayerChecks.Run();
         var s = new RadarSettings();
         Check(!s.AutoFlaskEnabled && !s.RadarMapVisible, "Opt-in defaults");

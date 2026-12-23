@@ -15,10 +15,12 @@ public sealed class TerrainBitmap : IDisposable
 {
     /// <summary>Resolved interior + edge colors (BGRA bytes) the bitmap was baked with. A value-equality
     /// record so a live color/opacity tweak invalidates the cached bitmap and forces a rebuild.</summary>
-    public readonly record struct TerrainStyle(byte IB, byte IG, byte IR, byte IA, byte EB, byte EG, byte ER, byte EA);
+    public readonly record struct TerrainStyle(byte IB, byte IG, byte IR, byte IA, byte EB, byte EG, byte ER, byte EA, bool Rainbow = false);
 
     private readonly ID2D1RenderTarget _renderTarget;
     private ID2D1Bitmap? _bitmap;
+    private ID2D1Bitmap? _edgeMask;
+    private ID2D1SolidColorBrush? _edgeBrush;
     private byte[]? _builtForMask;
     private int _builtForWidth;
     private int _builtForHeight;
@@ -44,7 +46,7 @@ public sealed class TerrainBitmap : IDisposable
     {
         if (_bitmap is not null && (inTransition || areaHash != _builtForAreaHash || !ReferenceEquals(walkable, _builtForMask) || !style.Equals(_builtForStyle)))
         {
-            _bitmap.Dispose(); _bitmap = null; _builtForMask = null; _builtForAreaHash = 0;
+            ClearBitmaps();
         }
         if (inTransition || width <= 0 || height <= 0) return;
         if (_bitmap is not null && width == _builtForWidth && height == _builtForHeight
@@ -55,6 +57,9 @@ public sealed class TerrainBitmap : IDisposable
     private void BuildFrom(byte[] walkable, int w, int h, uint areaHash, TerrainStyle style)
     {
         var pixels = new byte[w * h * 4]; // BGRA
+        // Only the animated preset needs a separate alpha mask. Align A8 rows to 4 bytes.
+        int stride = (w + 3) & ~3;
+        var edges = style.Rainbow ? new byte[stride * h] : null;
 
         // Render style with per-pixel alpha (colors/alpha are config-driven; defaults preserve the old look):
         //   • Walkable interior → faint wash. Reads as "you can walk here" without occluding what's behind.
@@ -85,6 +90,11 @@ public sealed class TerrainBitmap : IDisposable
 
                 if (isEdge)
                 {
+                    if (edges != null)
+                    {
+                        edges[y * stride + x] = style.EA;
+                        continue;
+                    }
                     pixels[idx + 0] = style.EB;   // B
                     pixels[idx + 1] = style.EG;   // G
                     pixels[idx + 2] = style.ER;   // R
@@ -100,8 +110,7 @@ public sealed class TerrainBitmap : IDisposable
             }
         }
 
-        _bitmap?.Dispose();
-        var props = new BitmapProperties(new PixelFormat(Format.B8G8R8A8_UNorm, Vortice.DCommon.AlphaMode.Premultiplied));
+        ClearBitmaps();
         // Premultiply alpha so D2D blends correctly.
         for (var i = 0; i < pixels.Length; i += 4)
         {
@@ -114,15 +123,12 @@ public sealed class TerrainBitmap : IDisposable
         }
 
         var size = new SizeI(w, h);
-        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-        try
+        if (edges != null)
         {
-            _bitmap = _renderTarget.CreateBitmap(size, pinned.AddrOfPinnedObject(), (uint)(w * 4), props);
+            _edgeBrush ??= _renderTarget.CreateSolidColorBrush(RainbowColor(0, 1));
+            _edgeMask = Upload(edges, size, stride, Format.A8_UNorm);
         }
-        finally
-        {
-            pinned.Free();
-        }
+        _bitmap = Upload(pixels, size, w * 4, Format.B8G8R8A8_UNorm);
         _builtForMask      = walkable;
         _builtForWidth     = w;
         _builtForHeight    = h;
@@ -130,10 +136,67 @@ public sealed class TerrainBitmap : IDisposable
         _builtForStyle     = style;
     }
 
-    public void Dispose()
+    private ID2D1Bitmap Upload(byte[] pixels, SizeI size, int stride, Format format)
+    {
+        var props = new BitmapProperties(new PixelFormat(format, Vortice.DCommon.AlphaMode.Premultiplied));
+        var pinned = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try { return _renderTarget.CreateBitmap(size, pinned.AddrOfPinnedObject(), (uint)stride, props); }
+        finally { pinned.Free(); }
+    }
+
+    // Alternate light and dark stops every 600 ms. Smoothstep eases both
+    // ends of each transition, including the wrap, without flashing or pulsing alpha.
+    private static readonly (byte R, byte G, byte B)[] Palette =
+    [
+        (56, 230, 255), (55, 33, 139), (255, 135, 210),
+        (177, 58, 19), (255, 255, 96), (0, 94, 80)
+    ];
+    private const int StepMs = 600;
+
+    internal static Color4 RainbowColor(long milliseconds, float opacity)
+    {
+        int phase = (int)(milliseconds % (Palette.Length * StepMs));
+        int i = phase / StepMs;
+        var a = Palette[i];
+        var b = Palette[(i + 1) % Palette.Length];
+        float t = phase % StepMs / (float)StepMs;
+        t = t * t * (3 - 2 * t);
+        return new Color4((a.R + (b.R - a.R) * t) / 255f, (a.G + (b.G - a.G) * t) / 255f,
+            (a.B + (b.B - a.B) * t) / 255f, opacity);
+    }
+
+    internal void Draw(float opacity, long milliseconds)
+    {
+        if (_bitmap == null) return;
+        var rt = _renderTarget;
+        rt.DrawBitmap(_bitmap, opacity, BitmapInterpolationMode.Linear, new Rect(0, 0, Width, Height));
+        if (_edgeMask == null || _edgeBrush == null) return;
+
+        _edgeBrush.Color = RainbowColor(milliseconds, opacity);
+        // Direct2D requires aliased geometry for FillOpacityMask. Restore it before drawing markers.
+        var previous = rt.AntialiasMode;
+        try
+        {
+            rt.AntialiasMode = AntialiasMode.Aliased;
+            rt.FillOpacityMask(_edgeMask, _edgeBrush, OpacityMaskContent.Graphics, null, null);
+        }
+        finally { rt.AntialiasMode = previous; }
+    }
+
+    private void ClearBitmaps()
     {
         _bitmap?.Dispose();
         _bitmap = null;
+        _edgeMask?.Dispose();
+        _edgeMask = null;
         _builtForMask = null;
+        _builtForAreaHash = 0;
+    }
+
+    public void Dispose()
+    {
+        ClearBitmaps();
+        _edgeBrush?.Dispose();
+        _edgeBrush = null;
     }
 }

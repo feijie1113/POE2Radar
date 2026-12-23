@@ -1372,9 +1372,9 @@ public sealed partial class OverlayRenderer : IDisposable
             var ce = ParseColor(ctx.TerrainStyle.OutlineColor, ctx.TerrainStyle.EdgeOpacity);
             var terrainStyle = new TerrainBitmap.TerrainStyle(
                 ToByte(ci.B), ToByte(ci.G), ToByte(ci.R), ToByte(ci.A),
-                ToByte(ce.B), ToByte(ce.G), ToByte(ce.R), ToByte(ce.A));
+                ToByte(ce.B), ToByte(ce.G), ToByte(ce.R), ToByte(ce.A), ctx.TerrainStyle.RainbowOutline);
             _terrain.EnsureBuiltRaw(t.Walkable, t.Width, t.Height, ctx.AreaHash, inTransition: false, terrainStyle);
-            if (_terrain.Bitmap is { } bmp)
+            if (_terrain.Bitmap is not null)
             {
                 var localPlayer = ctx.Radar.TerrainPlayer(player);
                 var p00 = Project(NumVec2.Zero, localPlayer, center, scale);
@@ -1384,8 +1384,8 @@ public sealed partial class OverlayRenderer : IDisposable
                 var ey = (p01 - p00) / t.Height;
                 var prev = rt.Transform;
                 rt.Transform = new Matrix3x2(ex.X, ex.Y, ey.X, ey.Y, p00.X, p00.Y);
-                rt.DrawBitmap(bmp, ctx.Radar.Opacity, BitmapInterpolationMode.Linear, new Rect(0, 0, t.Width, t.Height));
-                rt.Transform = prev;
+                try { _terrain.Draw(ctx.Radar.Opacity, Environment.TickCount64); }
+                finally { rt.Transform = prev; }
             }
         }
 

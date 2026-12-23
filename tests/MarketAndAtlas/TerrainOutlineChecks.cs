@@ -1,0 +1,54 @@
+using System.Runtime.InteropServices;
+using POE2Radar.Overlay;
+using Vortice.DCommon;
+using Vortice.Direct2D1;
+using Vortice.Mathematics;
+
+internal static class TerrainOutlineChecks
+{
+    public static void Run()
+    {
+        // Exercise the actual D2D draw path on a small offscreen bitmap, without a game or GPU.
+        using var wic = new Vortice.WIC.IWICImagingFactory();
+        using var surface = wic.CreateBitmap(5, 5, Vortice.WIC.PixelFormat.Format32bppPBGRA);
+        using var factory = D2D1.D2D1CreateFactory<ID2D1Factory>(FactoryType.SingleThreaded);
+        var props = new RenderTargetProperties(RenderTargetType.Software,
+            new PixelFormat(Vortice.DXGI.Format.B8G8R8A8_UNorm, AlphaMode.Premultiplied),
+            96, 96, RenderTargetUsage.None, FeatureLevel.Default);
+        using var rt = factory.CreateWicBitmapRenderTarget(surface, props);
+        using var terrain = new TerrainBitmap(rt);
+        var walkable = Enumerable.Repeat((byte)1, 25).ToArray();
+        walkable[24] = 0;
+        var style = new TerrainBitmap.TerrainStyle(130, 100, 80, 30, 96, 255, 255, 180, true);
+
+        byte[] Frame(long ms)
+        {
+            terrain.EnsureBuiltRaw(walkable, 5, 5, 1, false, style);
+            var aa = rt.AntialiasMode;
+            rt.BeginDraw();
+            rt.Clear(new Color4(0f, 0f, 0f, 0f));
+            terrain.Draw(1f, ms);
+            rt.EndDraw();
+            if (rt.AntialiasMode != aa) throw new Exception("Leaked antialias mode");
+            var pixels = new byte[100];
+            var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+            try { surface.CopyPixels(new RectI(0, 0, 5, 5), 20, 100, handle.AddrOfPinnedObject()); }
+            finally { handle.Free(); }
+            return pixels;
+        }
+
+        var first = Frame(0);
+        var cached = terrain.Bitmap;
+        var mid = Frame(300);
+        var next = Frame(600);
+        if (first[3] != 180 || next[3] != 180 || first[99] != 0 || first[51] != 30 ||
+            !(first[1] > mid[1] && mid[1] > next[1]) || !first.SequenceEqual(Frame(3600)) ||
+            !ReferenceEquals(cached, terrain.Bitmap))
+            throw new Exception("Animated edge must blend, wrap, preserve alpha and reuse terrain");
+        style = style with { Rainbow = false };
+        var yellow = Frame(0);
+        if (yellow[1] != 180 || yellow[2] != 180 || !yellow.SequenceEqual(Frame(600)) ||
+            !first.AsSpan(48, 4).SequenceEqual(yellow.AsSpan(48, 4)))
+            throw new Exception("Static yellow must preserve the interior and discard the animated mask");
+    }
+}

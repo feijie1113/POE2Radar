@@ -478,18 +478,20 @@ public sealed class TerrainSettings
     public string EdgeColor { get; set; } = "#3CDCFF";
     // Keep the user's dashboard color as the first stop, including after a restart.
     public int OutlinePreset { get; set; }
+    internal bool RainbowOutline => OutlinePreset == 3;
     internal string OutlineColor => OutlinePreset switch
     {
         1 => "#100B24", // ink for bright floors
-        2 => "#FFEA38", // yellow for dark floors
+        2 => "#FFFF60", // yellow for dark floors
         _ => EdgeColor
     };
 
     internal void CycleOutline()
     {
         var previous = OutlineColor;
-        do { OutlinePreset = OutlinePreset switch { 0 => 1, 1 => 2, _ => 0 }; }
-        while (string.Equals(OutlineColor, previous, StringComparison.OrdinalIgnoreCase));
+        var wasRainbow = RainbowOutline;
+        do { OutlinePreset = OutlinePreset is >= 0 and < 3 ? OutlinePreset + 1 : 0; }
+        while (!wasRainbow && !RainbowOutline && string.Equals(OutlineColor, previous, StringComparison.OrdinalIgnoreCase));
     }
 
     public float EdgeOpacity { get; set; } = 0.706f;      // → 180/255
