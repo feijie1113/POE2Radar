@@ -597,6 +597,8 @@ public sealed class ApiServer : IDisposable
         styles = _settings.Styles,   // per-item icon shapes/colors/sizes + mechanic overrides
         hpBars = _settings.HpBars,   // monster HP-bar geometry (width/height/offset)
         terrain = _settings.Terrain, // walkable-terrain bitmap colors/transparency
+        rainbowDefaults = RainbowPalette.Default.HexColors,
+        rainbowMaxColors = RainbowPalette.MaxColors,
         groundItems = _settings.GroundItems, // ground-item value overlay (enabled / highlight threshold / league)
         hoverPrice = _settings.HoverPrice, // hover-tooltip price chip (enabled / highlight threshold)
         itemHighlight = _settings.ItemHighlight,

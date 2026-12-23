@@ -12,10 +12,13 @@ internal static class ForkChecks
         var keys = new RadarAdjustments();
         var terrain = settings.Terrain;
         var fill = (terrain.InteriorColor, terrain.InteriorOpacity, terrain.EdgeOpacity);
-        bool Press(long time, bool focused = true) => keys.Poll(settings, focused, key => key == 0x6B, time);
+        bool Press(long time, bool focused = true) => keys.Poll(settings, focused, key => key == 0x6A, time);
         void Release(long time) => keys.Poll(settings, true, _ => false, time);
 
-        Check(RadarAdjustments.Reserved(0x6B) && terrain.OutlineColor == "#3CDCFF", "Default cyan and VK_ADD");
+        Check(RadarAdjustments.Reserved(0x6A) && terrain.OutlineColor == "#3CDCFF", "Default cyan and VK_MULTIPLY");
+        keys.Poll(settings, true, key => key == 0x6B || key == 0x6D, 0);
+        Check(!RadarAdjustments.Reserved(0x6B) && !RadarAdjustments.Reserved(0x6D) &&
+              terrain.OutlinePreset == 0 && !keys.Flush(), "Leave NumPad +/- to game zoom");
         Press(0, false); Press(100);
         Check(terrain.OutlinePreset == 0, "Ignore held key across focus change");
         Release(110); Press(120);
@@ -26,8 +29,15 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#FFFF60", "Bright outline");
         Release(830); Press(840);
         Check(terrain.RainbowOutline, "Fourth press mode is animated");
+        terrain.RainbowColors = ["#12ab56", "#010203"];
         settings.Save();
-        Check(RadarSettings.Load().Terrain.RainbowOutline, "Remember rainbow across restart");
+        var restored = RadarSettings.Load().Terrain;
+        Check(restored.RainbowOutline && restored.RainbowColors.SequenceEqual(new[] { "#12AB56", "#010203" }),
+              "Remember custom rainbow across restart");
+        Check(RainbowPalette.From([]) == RainbowPalette.Default &&
+              RainbowPalette.From(["#00X000"]) == RainbowPalette.Default &&
+              RainbowPalette.From(Enumerable.Repeat("#FFFFFF", 25).ToArray()) == RainbowPalette.Default,
+              "Use defaults for invalid palettes");
         Release(850); Press(860);
         Check(!terrain.RainbowOutline && terrain.OutlineColor == "#3CDCFF" &&
               fill == (terrain.InteriorColor, terrain.InteriorOpacity, terrain.EdgeOpacity), "Wrap without changing fill or opacity");
@@ -38,7 +48,7 @@ internal static class ForkChecks
 
     private static void CheckOutlineFreeze()
     {
-        const int plus = 0x6B, minus = 0x6D;
+        const int multiply = 0x6A, divide = 0x6F;
         var s = new RadarSettings { RadarMapVisible = true };
         s.Terrain.OutlinePreset = 3;
         var pad = new RadarAdjustments();
@@ -48,9 +58,9 @@ internal static class ForkChecks
             return pad.OutlineTimeMs;
         }
 
-        Check(RadarAdjustments.Reserved(minus) && !RadarHotkeys.TryAssign(s, "quitKey", minus), "Reserve NumPad -");
+        Check(RadarAdjustments.Reserved(divide) && !RadarHotkeys.TryAssign(s, "quitKey", divide), "Reserve NumPad /");
         Poll(0);
-        Check(Poll(900) == 900 && Poll(1010, minus) == 900 && Poll(3000, minus) == 900 &&
+        Check(Poll(900) == 900 && Poll(1010, divide) == 900 && Poll(3000, divide) == 900 &&
               Poll(3050) == 900 && !pad.Flush(), "Freeze the last displayed blend without repeats or writes");
         s.Save();
         var reload = RadarSettings.Load();
@@ -59,16 +69,16 @@ internal static class ForkChecks
         restarted.Poll(reload, true, _ => false, 100);
         restarted.Poll(reload, true, _ => false, 200);
         Check(reload.Terrain.RainbowOutline && restarted.OutlineTimeMs == 100, "Restart resumes animation");
-        Check(Poll(3200, minus) == 900 && Poll(3250) == 950, "Resume from the exact held blend");
-        Poll(3300, minus, false);
-        Check(Poll(3350, minus) == 1000, "No freeze on Alt-Tab");
+        Check(Poll(3200, divide) == 900 && Poll(3250) == 950, "Resume from the exact held blend");
+        Poll(3300, divide, false);
+        Check(Poll(3350, divide) == 1000, "No freeze on Alt-Tab");
         Poll(3400);
-        Poll(3450, minus);
+        Poll(3450, divide);
         Check(Poll(4000) == 1050, "Freeze a stable color");
-        Poll(4010, plus);
-        Check(!s.Terrain.RainbowOutline && Poll(4020, minus) == 0, "Minus does nothing on fixed colors");
-        for (int i = 0; i < 3; i++) { Poll(4100 + i * 50, plus); Poll(4110 + i * 50); }
-        Check(s.Terrain.RainbowOutline && Poll(5100) == 900, "Returning with plus always animates");
+        Poll(4010, multiply);
+        Check(!s.Terrain.RainbowOutline && Poll(4020, divide) == 0, "Divide does nothing on fixed colors");
+        for (int i = 0; i < 3; i++) { Poll(4100 + i * 50, multiply); Poll(4110 + i * 50); }
+        Check(s.Terrain.RainbowOutline && Poll(5100) == 900, "Returning with multiply always animates");
     }
 
     private static void CheckPositionRecovery()

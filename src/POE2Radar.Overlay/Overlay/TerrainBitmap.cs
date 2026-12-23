@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using POE2Radar.Overlay.Config;
 using Vortice.DCommon;
 using Vortice.Direct2D1;
 using Vortice.DXGI;
@@ -125,7 +126,7 @@ public sealed class TerrainBitmap : IDisposable
         var size = new SizeI(w, h);
         if (edges != null)
         {
-            _edgeBrush ??= _renderTarget.CreateSolidColorBrush(RainbowColor(0, 1));
+            _edgeBrush ??= _renderTarget.CreateSolidColorBrush(new Color4(1f, 1f, 1f, 1f));
             _edgeMask = Upload(edges, size, stride, Format.A8_UNorm);
         }
         _bitmap = Upload(pixels, size, w * 4, Format.B8G8R8A8_UNorm);
@@ -144,34 +145,28 @@ public sealed class TerrainBitmap : IDisposable
         finally { pinned.Free(); }
     }
 
-    // Alternate bright and dark colors. Leave a stable selection window before each blend.
-    private static readonly (byte R, byte G, byte B)[] Palette =
-    [
-        (81, 246, 255), (37, 20, 92), (255, 128, 223), // ice cyan, indigo, pink
-        (133, 23, 43), (255, 255, 96), (6, 78, 69)     // wine red, lemon, deep teal
-    ];
     private const int HoldMs = 800, BlendMs = 200, StepMs = HoldMs + BlendMs;
 
-    internal static Color4 RainbowColor(long milliseconds, float opacity)
+    internal static Color4 RainbowColor(long milliseconds, float opacity, RainbowPalette palette)
     {
-        int phase = (int)(milliseconds % (Palette.Length * StepMs));
+        int phase = (int)(milliseconds % (palette.Count * StepMs));
         int i = phase / StepMs;
-        var a = Palette[i];
-        var b = Palette[(i + 1) % Palette.Length];
+        var a = palette[i];
+        var b = palette[(i + 1) % palette.Count];
         float t = Math.Max(0, phase % StepMs - HoldMs) / (float)BlendMs;
         t = t * t * (3 - 2 * t);
         return new Color4((a.R + (b.R - a.R) * t) / 255f, (a.G + (b.G - a.G) * t) / 255f,
             (a.B + (b.B - a.B) * t) / 255f, opacity);
     }
 
-    internal void Draw(float opacity, long milliseconds)
+    internal void Draw(float opacity, long milliseconds, RainbowPalette palette)
     {
         if (_bitmap == null) return;
         var rt = _renderTarget;
         rt.DrawBitmap(_bitmap, opacity, BitmapInterpolationMode.Linear, new Rect(0, 0, Width, Height));
         if (_edgeMask == null || _edgeBrush == null) return;
 
-        _edgeBrush.Color = RainbowColor(milliseconds, opacity);
+        _edgeBrush.Color = RainbowColor(milliseconds, opacity, palette);
         // Direct2D requires aliased geometry for FillOpacityMask. Restore it before drawing markers.
         var previous = rt.AntialiasMode;
         try

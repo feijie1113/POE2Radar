@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using POE2Radar.Overlay;
+using POE2Radar.Overlay.Config;
 using Vortice.DCommon;
 using Vortice.Direct2D1;
 using Vortice.Mathematics;
@@ -21,13 +22,14 @@ internal static class TerrainOutlineChecks
         walkable[24] = 0;
         var style = new TerrainBitmap.TerrainStyle(130, 100, 80, 30, 96, 255, 255, 180, true);
 
+        var palette = RainbowPalette.Default;
         byte[] Frame(long ms)
         {
             terrain.EnsureBuiltRaw(walkable, 5, 5, 1, false, style);
             var aa = rt.AntialiasMode;
             rt.BeginDraw();
             rt.Clear(new Color4(0f, 0f, 0f, 0f));
-            terrain.Draw(1f, ms);
+            terrain.Draw(1f, ms, palette);
             rt.EndDraw();
             if (rt.AntialiasMode != aa) throw new Exception("Leaked antialias mode");
             var pixels = new byte[100];
@@ -53,6 +55,14 @@ internal static class TerrainOutlineChecks
                 stop.SequenceEqual(Frame(ms + 900)) || following.SequenceEqual(Frame(ms + 900)))
                 throw new Exception("Each rainbow color must hold for 800 ms then blend for 200 ms");
         }
+        palette = RainbowPalette.From(["#ff0000", "#00ff00"]);
+        var red = Frame(0);
+        var green = Frame(1000);
+        if (red[2] != 180 || red[1] != 0 || green[1] != 180 || green[2] != 0 ||
+            !red.SequenceEqual(Frame(2000)) || !ReferenceEquals(cached, terrain.Bitmap))
+            throw new Exception("Changing the palette must immediately recolor only the cached outline");
+        palette = RainbowPalette.From(["#ff0000"]);
+        if (!red.SequenceEqual(Frame(900))) throw new Exception("Single-color palette must stay fixed");
         style = style with { Rainbow = false };
         var yellow = Frame(0);
         if (yellow[1] != 180 || yellow[2] != 180 || !yellow.SequenceEqual(Frame(1000)) ||

@@ -211,6 +211,29 @@ internal static class DashboardHtml
   .numin{font-family:inherit; font-size:12px; color:var(--ink); background:#0c0a07; border:1px solid var(--line); border-radius:2px; padding:6px 9px; width:96px; text-align:right}
   .numin:focus{outline:none; border-color:var(--gold-deep)}
   .ro{color:var(--gold-bright); font-family:"Cinzel","Georgia",serif; font-size:14px}
+  .rb-head,.rb-tools,.rb-controls,.rb-colors{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  .rb-head{justify-content:space-between;margin-bottom:12px}
+  .rb-head h3{margin:0}
+  .rb-colors{gap:7px;margin:3px 0 15px}
+  .rb-colors button{background:var(--swatch);width:30px;height:30px;border:1px solid #ffffff40;border-radius:50%;cursor:pointer;position:relative}
+  .rb-colors button[aria-pressed="true"]{outline:2px solid var(--gold-bright);outline-offset:2px}
+  .rb-colors button[aria-pressed="true"]:after{content:"";position:absolute;inset:10px;border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px #16120c}
+  .rb-controls{gap:20px;margin:6px 0 16px}
+  #rbWheel{width:156px;height:156px;position:relative;border-radius:50%;touch-action:none;cursor:crosshair;
+    background:radial-gradient(circle closest-side,white,transparent),conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
+  #rbWheel:before{content:"";position:absolute;inset:0;border-radius:50%;background:black;opacity:var(--shade,0)}
+  #rbPointer{position:absolute;width:14px;height:14px;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;box-shadow:0 0 0 1px black,0 1px 5px #000a;pointer-events:none}
+  .rb-fields{flex:1;min-width:132px;display:grid;gap:10px;font-size:12px;color:var(--ink)}
+  .rb-fields label{display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .rb-fields input[type=range]{width:100%;margin:0;accent-color:var(--gold-bright)}
+  #rbHex{width:90px;font-family:monospace}
+  #rbSample{background:linear-gradient(105deg,#15202e 50%,#d8c9a4 50%);border-radius:3px;height:32px;display:grid;align-items:center}
+  #rbSample:after{content:"";height:3px;margin:0 8px;background:var(--sample)}
+  .rb-tools button{border:1px solid var(--line);background:#18150e;color:var(--gold-bright);font:inherit;font-size:12px;padding:6px 9px;border-radius:3px;cursor:pointer}
+  .rb-tools button:disabled{opacity:.4;cursor:default}
+  .rb-tools button:hover:enabled{border-color:var(--gold)}
+  #rbReset{margin-left:auto;color:var(--ink-faint)}
+  #rbFailure{color:var(--blood-bright);font-size:12px}
   .hint-row{color:var(--ink-faint)!important; font-size:11px!important; font-style:italic}
   .saved{font-size:10px; letter-spacing:.18em; text-transform:uppercase; color:var(--good); opacity:0; transition:opacity .3s}
   .saved.show{opacity:1}
@@ -585,7 +608,7 @@ internal static class DashboardHtml
                 <option value="PageUp">PageUp</option><option value="PageDown">PageDown</option><option value="Pause">Pause</option>
                 <option value="Numpad0">NumPad 0</option><option value="Numpad5">NumPad 5</option>
               </select></div>
-            <div class="row"><div class="rl hint-row">A shortcut already assigned to another action is rejected. NumPad 1/2/3/4/6/7/8/9 and NumPad + and - are reserved for radar adjustments.</div></div>
+            <div class="row"><div class="rl hint-row">A shortcut already assigned to another action is rejected. NumPad 1/2/3/4/6/7/8/9, Multiply and Divide are reserved for radar adjustments.</div></div>
             <div class="row"><div class="rl hint-row" id="expHotkeyStatus" role="status" hidden></div></div>
             <div class="row"><div class="rl">Explosives override<small>0 = auto-read from HUD</small></div>
               <input class="numin" type="number" step="1" min="0" max="40" data-expn="explosivesOverride"></div>
@@ -733,6 +756,28 @@ internal static class DashboardHtml
                 <span class="opv" data-topv="edgeOpacity">—</span></span></div>
             <div class="row"><div class="rl hint-row">Edits rebuild the terrain bitmap; use &ldquo;Show terrain&rdquo; above to hide it entirely.</div></div>
           </div>
+          <div class="card" id="rbEditor" hidden>
+            <div class="rb-head"><h3>Rainbow outline</h3><span class="pill" id="rbCount"></span></div>
+            <div class="rb-colors" id="rbColors" role="group" aria-label="Rainbow colors"></div>
+            <div class="rb-controls">
+              <div id="rbWheel" tabindex="0" role="slider" aria-label="Hue and saturation" aria-valuemin="0" aria-valuemax="360">
+                <span id="rbPointer"></span>
+              </div>
+              <div class="rb-fields">
+                <label for="rbHex">HEX <input class="numin" id="rbHex" maxlength="7" autocomplete="off" spellcheck="false"></label>
+                <label for="rbValue"><span>Brightness</span><output id="rbPercent"></output></label>
+                <input type="range" min="0" max="100" id="rbValue">
+                <div id="rbSample" title="Outline on dark and light backgrounds"></div>
+              </div>
+            </div>
+            <div class="rb-tools">
+              <button id="rbAdd" type="button">Add color</button>
+              <button id="rbRemove" type="button">Remove color</button>
+              <button id="rbReset" type="button">Restore colors</button>
+            </div>
+            <div class="row"><div class="rl hint-row">Select a color, then drag on the wheel. The center is white. Colors play in order and save automatically.</div></div>
+            <div id="rbFailure" role="alert" hidden>Could not save colors. Try again.</div>
+          </div>
           <div class="card">
             <h3>Map Calibration</h3>
             <div class="row"><div class="rl">Scale multiplier<small>projection scale relative to the fixed map reference</small></div>
@@ -742,7 +787,7 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Offset Y</div><input class="numin" type="number" step="1" data-set="offY"></div>
             <div class="row"><div class="rl">Radar map opacity<small>100% = fully visible</small></div>
               <span style="display:flex;align-items:center;gap:8px"><input class="opacityin" type="range" min="0" max="100" step="1" data-set="radarMapOpacity"><span id="radarOpacityValue">100%</span></span></div>
-            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; 7/9 changes opacity by 5%; 1/3 changes scale by 0.05 per press. Tap NumPad + to cycle the outline through your chosen color, dark navy, bright yellow and a six-color rainbow. Each color holds for 0.8 s and blends for 0.2 s. Tap NumPad - to freeze or resume. Returning to rainbow mode starts it moving again.</div></div>
+            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; 7/9 changes opacity by 5%; 1/3 changes scale by 0.05 per press. Tap NumPad Multiply (×) to cycle the outline through your chosen color, dark navy, bright yellow and your rainbow palette. Each color holds for 0.8 s and blends for 0.2 s. Tap NumPad Divide (÷) to freeze or resume. Returning to rainbow mode starts it moving again.</div></div>
             <div class="row"><div class="rl hint-row">Changes apply live. You can also adjust scale, position, and opacity with the NumPad shortcuts while the game is focused.</div></div>
           </div>
           <div class="card">
@@ -977,6 +1022,7 @@ async function loadUpstreamRelease(){
 }
 async function loadSettings(){
   loadUpstreamRelease();
+  await terrainQueue;
   try{
     const s = await getJSON('/api/settings');
     $$('[data-set]').forEach(el=>{
@@ -989,6 +1035,7 @@ async function loadSettings(){
     });
     hpBars = s.hpBars || null;
     terrain = s.terrain || null;
+    renderPalette(s.rainbowDefaults, s.rainbowMaxColors);
     gi = s.groundItems || {};
     hover = s.hoverPrice || {};
     sv = s.stashValue || {};
@@ -1299,7 +1346,129 @@ function wireHpBars(){
 }
 
 /* ── terrain color/transparency (POSTs the whole {terrain} object; rebuilds the terrain bitmap) ── */
-const saveTerrain=()=>{ if(terrain) saveSetting('terrain',terrain); };
+// Rainbow editor. Hue increases clockwise from red at the top. Radius is saturation.
+function rainbowHex(h,s,v){
+  const component=n=>{
+    const k=(n+h/60)%6;
+    return Math.round(255*v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0');
+  };
+  return ('#'+component(5)+component(3)+component(1)).toUpperCase();
+}
+function rainbowHsv(hex){
+  const [r,g,b]=hex.slice(1).match(/../g).map(c=>parseInt(c,16)/255);
+  const v=Math.max(r,g,b), d=v-Math.min(r,g,b);
+  const h=d===0?0:v===r?(g-b)/d:v===g?2+(b-r)/d:4+(r-g)/d;
+  return {h:(h*60+360)%360,s:v?d/v:0,v};
+}
+function rainbowPoint(x,y,hue){
+  const radius=Math.hypot(x,y);
+  return {h:radius?(Math.atan2(x,-y)*180/Math.PI+360)%360:hue,s:Math.min(1,radius)};
+}
+let terrainQueue=Promise.resolve();
+function saveTerrain(){
+  if(!terrain) return;
+  const copy={...terrain,rainbowColors:terrain.rainbowColors.slice()};
+  terrainQueue=terrainQueue.then(async()=>{
+    const result=await saveSetting('terrain',copy);
+    $('#rbFailure').hidden=!!result?.applied?.includes('terrain');
+  });
+}
+function renderPalette(defaults,limit){
+  const editor=$('#rbEditor');
+  editor.hidden=!terrain || !terrain.rainbowColors?.length;
+  if(editor.hidden) return;
+  const colors=terrain.rainbowColors, wheel=$('#rbWheel'), swatches=$('#rbColors');
+  const hex=$('#rbHex'), value=$('#rbValue'), pointer=$('#rbPointer');
+  const add=$('#rbAdd'), remove=$('#rbRemove');
+  let index=0, hsv;
+  function paint(){
+    const color=colors[index], angle=hsv.h*Math.PI/180;
+    const chip=swatches.children[index];
+    chip.style.setProperty('--swatch',color);
+    chip.title=color;
+    chip.setAttribute('aria-label',(index+1)+' · '+color);
+    $('#rbSample').style.setProperty('--sample',color);
+    hex.value=color;
+    value.value=Math.round(hsv.v*100);
+    $('#rbPercent').textContent=value.value+'%';
+    wheel.style.setProperty('--shade',1-hsv.v);
+    wheel.setAttribute('aria-valuenow',Math.round(hsv.h));
+    wheel.setAttribute('aria-valuetext',Math.round(hsv.h)+'° · '+Math.round(hsv.s*100)+'%');
+    pointer.style.left=(50+50*hsv.s*Math.sin(angle))+'%';
+    pointer.style.top=(50-50*hsv.s*Math.cos(angle))+'%';
+  }
+  function select(i){
+    index=i;
+    [...swatches.children].forEach((chip,n)=>chip.setAttribute('aria-pressed',String(n===i)));
+    hsv=rainbowHsv(colors[i]);
+    paint();
+  }
+  function rebuild(i){
+    swatches.replaceChildren(...colors.map((_,n)=>{
+      const chip=document.createElement('button');
+      chip.type='button';
+      chip.onclick=()=>select(n);
+      return chip;
+    }));
+    add.disabled=colors.length>=limit;
+    remove.disabled=colors.length===1;
+    $('#rbCount').textContent=colors.length+' / '+limit;
+    select(i);
+  }
+  function update(){
+    colors[index]=rainbowHex(hsv.h,hsv.s,hsv.v);
+    paint();
+  }
+  function drag(e){
+    const r=wheel.getBoundingClientRect();
+    Object.assign(hsv,rainbowPoint(2*(e.clientX-r.left)/r.width-1,2*(e.clientY-r.top)/r.height-1,hsv.h));
+    update();
+  }
+  wheel.onpointerdown=e=>{
+    if(e.button!==0 || !e.isPrimary) return;
+    wheel.setPointerCapture(e.pointerId);
+    drag(e);
+  };
+  wheel.onpointermove=e=>{ if(wheel.hasPointerCapture(e.pointerId)) drag(e); };
+  wheel.onlostpointercapture=()=>saveTerrain();
+  wheel.onkeydown=e=>{
+    const step=e.shiftKey?10:1;
+    if(e.key==='ArrowRight' || e.key==='ArrowLeft') hsv.h=(hsv.h+(e.key==='ArrowRight'?step:-step)+360)%360;
+    else if(e.key==='ArrowUp' || e.key==='ArrowDown') hsv.s=Math.max(0,Math.min(1,hsv.s+(e.key==='ArrowUp'?step:-step)/100));
+    else return;
+    e.preventDefault();
+    update();
+    saveTerrain();
+  };
+  value.oninput=()=>{ hsv.v=value.value/100;update(); };
+  value.onchange=saveTerrain;
+  hex.onchange=()=>{
+    const text=hex.value.trim().replace(/^#/,'');
+    if(!/^[a-f0-9]{6}$/i.test(text)){ hex.value=colors[index];return; }
+    colors[index]='#'+text.toUpperCase();
+    select(index);
+    saveTerrain();
+  };
+  hex.onkeydown=e=>{ if(e.key==='Enter') hex.blur(); };
+  add.onclick=()=>{
+    if(colors.length>=limit) return;
+    colors.push(rainbowHex((hsv.h+137.5)%360,0.7,1));
+    rebuild(colors.length-1);
+    saveTerrain();
+  };
+  remove.onclick=()=>{
+    if(colors.length<=1) return;
+    colors.splice(index,1);
+    rebuild(Math.min(index,colors.length-1));
+    saveTerrain();
+  };
+  $('#rbReset').onclick=()=>{
+    colors.splice(0,colors.length,...defaults);
+    rebuild(0);
+    saveTerrain();
+  };
+  rebuild(0);
+}
 function renderTerrain(){
   if(!terrain) return;
   $$('[data-tcolor]').forEach(el=>{ el.value=terrain[el.dataset.tcolor]||'#ffffff'; });

@@ -15,3 +15,47 @@ assert.equal(translate('The original author released v0.20.13, newer than this c
 assert.equal(translate('draw Arbitrary nav routes to selected landmarks'), null);
 assert.equal(translate('普通物品'), null);
 console.log('Dashboard scripts and zh-TW templates passed.');
+
+// Test the actual embedded controls, including a drag, add/remove and the queued save snapshots.
+const rainbow = page.slice(page.indexOf('function rainbowHex('), page.indexOf('function renderTerrain('));
+const element = () => ({
+  style:{setProperty(){}}, setAttribute(){}, replaceChildren(...nodes){this.children=nodes;},
+  getBoundingClientRect:()=>({left:0,top:0,width:200,height:200}), setPointerCapture(){},
+});
+const nodes = Object.fromEntries(Array.from(page.matchAll(/id="(rb\w+)"/g), m=>[m[1], element()]));
+const colors=['#78FAFF','#AC91FF','#FF99E7','#FF666E','#FFFF78','#58FFC2'];
+const saved=[];
+const editor=vm.runInNewContext(rainbow+';({renderPalette,rainbowHex,rainbowHsv,done:()=>terrainQueue})',{
+  document:{createElement:element}, terrain:{rainbowColors:colors.slice()}, $:id=>nodes[id.slice(1)],
+  saveSetting:async(key,value)=>{saved.push(value.rainbowColors);return {applied:[key]};},
+});
+for(const hex of [...colors,'#000000','#FFFFFF','#102F30']){
+  const {h,s,v}=editor.rainbowHsv(hex);
+  assert.equal(editor.rainbowHex(h,s,v),hex);
+}
+editor.renderPalette(colors,24);
+assert.equal(nodes.rbColors.children.length,6);
+nodes.rbColors.children[1].onclick();
+nodes.rbWheel.onpointerdown({button:0,isPrimary:true,clientX:100,clientY:0});
+nodes.rbWheel.onlostpointercapture();
+assert.equal(nodes.rbHex.value,'#FF0000');
+nodes.rbValue.value=50;
+nodes.rbValue.oninput();
+nodes.rbValue.onchange();
+assert.equal(nodes.rbHex.value,'#800000');
+nodes.rbAdd.onclick();
+assert.equal(nodes.rbColors.children.length,7);
+nodes.rbHex.value='abcdef';
+nodes.rbHex.onchange();
+assert.equal(nodes.rbHex.value,'#ABCDEF');
+nodes.rbRemove.onclick();
+assert.equal(nodes.rbColors.children.length,6);
+nodes.rbReset.onclick();
+editor.done().then(()=>{
+  assert.equal(saved[0][1],'#FF0000');
+  assert.equal(saved[1][1],'#800000');
+  assert.equal(saved[3][6],'#ABCDEF');
+  assert.deepEqual(saved.at(-1),colors);
+  assert.equal(nodes.rbFailure.hidden,true);
+  console.log('Rainbow palette controls and save order passed.');
+});

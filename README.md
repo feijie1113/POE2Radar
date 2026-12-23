@@ -133,10 +133,11 @@ already in use, check the assigned key in Settings. The game map is unaffected.
 Radar-map opacity is adjustable in the dashboard (default 100%).
 With Num Lock on and the game focused, NumPad 8/4/6/2 moves the map by 20 px per press;
 NumPad 7/9 changes opacity by 5%, and NumPad 1/3 changes scale by 0.05 per press. Hold for 350 ms to repeat every 100 ms.
-Tap NumPad + to cycle just the outline from your configured color (default cyan) to dark navy for bright ground,
-then bright yellow for dark ground, then rainbow, then back. Rainbow cycles through ice cyan, indigo,
-pink, wine red, lemon yellow and deep teal. Each color holds for 0.8 seconds, then blends for 0.2 seconds.
-With the radar visible, tap NumPad - to freeze the current rainbow color, even mid-blend. Tap it again to resume.
+Tap NumPad Multiply (*) to cycle just the outline from your configured color (default cyan) to dark navy for bright ground,
+then bright yellow for dark ground, then rainbow, then back. NumPad + and - are left to the game.
+In F12 → Settings → Rainbow outline, select a swatch and drag on the 360° wheel. Adjust brightness or type
+a hex color. Add or remove colors (1–24), or restore the six bright defaults. Changes save automatically. Each color holds for 0.8 seconds, then blends for 0.2 seconds.
+With the radar visible, tap NumPad Divide (/) to freeze the current rainbow color, even mid-blend. Tap it again to resume.
 The preset is saved. Switching away and back or restarting the app clears the freeze. Holding either key
 only switches once.
 At startup the custom build checks the original author's latest GitHub release once (4-second timeout).

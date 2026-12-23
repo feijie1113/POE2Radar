@@ -284,6 +284,7 @@ public sealed class RadarSettings
 
             var json = File.ReadAllText(FilePath);
             var loaded = JsonSerializer.Deserialize<RadarSettings>(json, Json) ?? new RadarSettings();
+            loaded.Terrain ??= new TerrainSettings();
             loaded.Expedition ??= new ExpeditionSettings();
             loaded.AutoRadar ??= new AutoRadarSettings();
             loaded.StashValue = (loaded.StashValue ?? new StashValueSettings()).Sanitized();
@@ -478,6 +479,12 @@ public sealed class TerrainSettings
     public string EdgeColor { get; set; } = "#3CDCFF";
     // Keep the user's dashboard color as the first stop, including after a restart.
     public int OutlinePreset { get; set; }
+    internal RainbowPalette Palette { get; private set; } = RainbowPalette.Default;
+    public string[] RainbowColors
+    {
+        get => Palette.HexColors;
+        set => Palette = RainbowPalette.From(value);
+    }
     internal bool RainbowOutline => OutlinePreset == 3;
     internal string OutlineColor => OutlinePreset switch
     {
