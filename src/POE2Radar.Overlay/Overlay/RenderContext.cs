@@ -212,6 +212,7 @@ public sealed record RenderContext(
     IReadOnlyList<HpBarTarget>? HpBarTargets,
     // Walkable-terrain bitmap colors/transparency (mirrored from RadarSettings).
     TerrainSettings TerrainStyle,
+    long OutlineTimeMs,
     // Priced ground-item labels (unique drops) to draw over their in-world loot icons. Null/empty → none.
     IReadOnlyList<ItemLabel>? ItemLabels = null,
     // ── Unified display-rule engine (Phase 1). Resolves an entity to the first matching display rule

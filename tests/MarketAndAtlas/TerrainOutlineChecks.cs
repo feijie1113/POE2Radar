@@ -39,15 +39,23 @@ internal static class TerrainOutlineChecks
 
         var first = Frame(0);
         var cached = terrain.Bitmap;
-        var mid = Frame(300);
-        var next = Frame(600);
+        var mid = Frame(900);
+        var next = Frame(1000);
         if (first[3] != 180 || next[3] != 180 || first[99] != 0 || first[51] != 30 ||
-            !(first[1] > mid[1] && mid[1] > next[1]) || !first.SequenceEqual(Frame(3600)) ||
+            !(first[1] > mid[1] && mid[1] > next[1]) || !first.SequenceEqual(Frame(6000)) ||
             !ReferenceEquals(cached, terrain.Bitmap))
             throw new Exception("Animated edge must blend, wrap, preserve alpha and reuse terrain");
+        for (int ms = 0; ms < 6000; ms += 1000)
+        {
+            var stop = Frame(ms);
+            var following = Frame(ms + 1000);
+            if (!stop.SequenceEqual(Frame(ms + 800)) || stop.SequenceEqual(following) ||
+                stop.SequenceEqual(Frame(ms + 900)) || following.SequenceEqual(Frame(ms + 900)))
+                throw new Exception("Each rainbow color must hold for 800 ms then blend for 200 ms");
+        }
         style = style with { Rainbow = false };
         var yellow = Frame(0);
-        if (yellow[1] != 180 || yellow[2] != 180 || !yellow.SequenceEqual(Frame(600)) ||
+        if (yellow[1] != 180 || yellow[2] != 180 || !yellow.SequenceEqual(Frame(1000)) ||
             !first.AsSpan(48, 4).SequenceEqual(yellow.AsSpan(48, 4)))
             throw new Exception("Static yellow must preserve the interior and discard the animated mask");
     }

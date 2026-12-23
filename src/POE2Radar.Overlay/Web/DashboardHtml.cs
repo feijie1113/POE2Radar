@@ -585,7 +585,7 @@ internal static class DashboardHtml
                 <option value="PageUp">PageUp</option><option value="PageDown">PageDown</option><option value="Pause">Pause</option>
                 <option value="Numpad0">NumPad 0</option><option value="Numpad5">NumPad 5</option>
               </select></div>
-            <div class="row"><div class="rl hint-row">A shortcut already assigned to another action is rejected. NumPad 1/2/3/4/6/7/8/9 and NumPad + are reserved for radar adjustments.</div></div>
+            <div class="row"><div class="rl hint-row">A shortcut already assigned to another action is rejected. NumPad 1/2/3/4/6/7/8/9 and NumPad + and - are reserved for radar adjustments.</div></div>
             <div class="row"><div class="rl hint-row" id="expHotkeyStatus" role="status" hidden></div></div>
             <div class="row"><div class="rl">Explosives override<small>0 = auto-read from HUD</small></div>
               <input class="numin" type="number" step="1" min="0" max="40" data-expn="explosivesOverride"></div>
@@ -742,7 +742,7 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Offset Y</div><input class="numin" type="number" step="1" data-set="offY"></div>
             <div class="row"><div class="rl">Radar map opacity<small>100% = fully visible</small></div>
               <span style="display:flex;align-items:center;gap:8px"><input class="opacityin" type="range" min="0" max="100" step="1" data-set="radarMapOpacity"><span id="radarOpacityValue">100%</span></span></div>
-            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; 7/9 changes opacity by 5%; 1/3 changes scale by 0.05 per press. Tap NumPad + to cycle the outline through your chosen color, dark navy, bright yellow and a smooth rainbow (3.6 seconds per loop).</div></div>
+            <div class="row"><div class="rl hint-row">With Num Lock on and the game focused: NumPad 8/4/6/2 moves the map by 20 px; 7/9 changes opacity by 5%; 1/3 changes scale by 0.05 per press. Tap NumPad + to cycle the outline through your chosen color, dark navy, bright yellow and a six-color rainbow. Each color holds for 0.8 s and blends for 0.2 s. Tap NumPad - to freeze or resume. Returning to rainbow mode starts it moving again.</div></div>
             <div class="row"><div class="rl hint-row">Changes apply live. You can also adjust scale, position, and opacity with the NumPad shortcuts while the game is focused.</div></div>
           </div>
           <div class="card">

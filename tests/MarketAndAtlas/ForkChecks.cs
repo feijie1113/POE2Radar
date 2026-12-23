@@ -36,6 +36,41 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckOutlineFreeze()
+    {
+        const int plus = 0x6B, minus = 0x6D;
+        var s = new RadarSettings { RadarMapVisible = true };
+        s.Terrain.OutlinePreset = 3;
+        var pad = new RadarAdjustments();
+        long Poll(long now, int key = 0, bool focused = true)
+        {
+            pad.Poll(s, focused, k => k == key, now);
+            return pad.OutlineTimeMs;
+        }
+
+        Check(RadarAdjustments.Reserved(minus) && !RadarHotkeys.TryAssign(s, "quitKey", minus), "Reserve NumPad -");
+        Poll(0);
+        Check(Poll(900) == 900 && Poll(1010, minus) == 900 && Poll(3000, minus) == 900 &&
+              Poll(3050) == 900 && !pad.Flush(), "Freeze the last displayed blend without repeats or writes");
+        s.Save();
+        var reload = RadarSettings.Load();
+        var restarted = new RadarAdjustments();
+        reload.RadarMapVisible = true;
+        restarted.Poll(reload, true, _ => false, 100);
+        restarted.Poll(reload, true, _ => false, 200);
+        Check(reload.Terrain.RainbowOutline && restarted.OutlineTimeMs == 100, "Restart resumes animation");
+        Check(Poll(3200, minus) == 900 && Poll(3250) == 950, "Resume from the exact held blend");
+        Poll(3300, minus, false);
+        Check(Poll(3350, minus) == 1000, "No freeze on Alt-Tab");
+        Poll(3400);
+        Poll(3450, minus);
+        Check(Poll(4000) == 1050, "Freeze a stable color");
+        Poll(4010, plus);
+        Check(!s.Terrain.RainbowOutline && Poll(4020, minus) == 0, "Minus does nothing on fixed colors");
+        for (int i = 0; i < 3; i++) { Poll(4100 + i * 50, plus); Poll(4110 + i * 50); }
+        Check(s.Terrain.RainbowOutline && Poll(5100) == 900, "Returning with plus always animates");
+    }
+
     private static void CheckPositionRecovery()
     {
         int lookups = 0;
@@ -81,6 +116,7 @@ internal static class ForkChecks
             loaded.RadarToggleKey = 0x74;
             loaded.AddNearestKey = 0x75;
             loaded.ClearPathsKey = 0x76;
+            CheckOutlineFreeze();
             CheckOutline(loaded);
             loaded.Save();
             Check(RadarSettings.Load().RadarToggleKey == 0x74, "Respect explicit legacy bindings after migration");

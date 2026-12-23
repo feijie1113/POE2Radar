@@ -144,14 +144,13 @@ public sealed class TerrainBitmap : IDisposable
         finally { pinned.Free(); }
     }
 
-    // Alternate light and dark stops every 600 ms. Smoothstep eases both
-    // ends of each transition, including the wrap, without flashing or pulsing alpha.
+    // Alternate bright and dark colors. Leave a stable selection window before each blend.
     private static readonly (byte R, byte G, byte B)[] Palette =
     [
-        (56, 230, 255), (55, 33, 139), (255, 135, 210),
-        (177, 58, 19), (255, 255, 96), (0, 94, 80)
+        (81, 246, 255), (37, 20, 92), (255, 128, 223), // ice cyan, indigo, pink
+        (133, 23, 43), (255, 255, 96), (6, 78, 69)     // wine red, lemon, deep teal
     ];
-    private const int StepMs = 600;
+    private const int HoldMs = 800, BlendMs = 200, StepMs = HoldMs + BlendMs;
 
     internal static Color4 RainbowColor(long milliseconds, float opacity)
     {
@@ -159,7 +158,7 @@ public sealed class TerrainBitmap : IDisposable
         int i = phase / StepMs;
         var a = Palette[i];
         var b = Palette[(i + 1) % Palette.Length];
-        float t = phase % StepMs / (float)StepMs;
+        float t = Math.Max(0, phase % StepMs - HoldMs) / (float)BlendMs;
         t = t * t * (3 - 2 * t);
         return new Color4((a.R + (b.R - a.R) * t) / 255f, (a.G + (b.G - a.G) * t) / 255f,
             (a.B + (b.B - a.B) * t) / 255f, opacity);

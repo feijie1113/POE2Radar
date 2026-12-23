@@ -1314,6 +1314,7 @@ public sealed class RadarApp : IDisposable
             HpBars: _settings.HpBars,
             HpBarTargets: hpTargets,
             TerrainStyle: _settings.Terrain,
+            OutlineTimeMs: _adjustments.OutlineTimeMs,
             ItemLabels: itemLabels,
             Resolve: _resolveEntity,
             ResolveTile: _resolveTileDraw,

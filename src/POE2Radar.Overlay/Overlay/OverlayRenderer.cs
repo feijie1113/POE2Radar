@@ -1384,7 +1384,7 @@ public sealed partial class OverlayRenderer : IDisposable
                 var ey = (p01 - p00) / t.Height;
                 var prev = rt.Transform;
                 rt.Transform = new Matrix3x2(ex.X, ex.Y, ey.X, ey.Y, p00.X, p00.Y);
-                try { _terrain.Draw(ctx.Radar.Opacity, Environment.TickCount64); }
+                try { _terrain.Draw(ctx.Radar.Opacity, ctx.OutlineTimeMs); }
                 finally { rt.Transform = prev; }
             }
         }
