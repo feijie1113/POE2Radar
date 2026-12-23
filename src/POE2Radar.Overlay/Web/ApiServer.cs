@@ -700,7 +700,15 @@ public sealed class ApiServer : IDisposable
                     if (TryParseHpBars(p.Value, out var hpBars)) { _settings.HpBars = hpBars; applied.Add(p.Name); }
                     break;
                 case "terrain" when p.Value.ValueKind == JsonValueKind.Object:
-                    if (TryParseTerrain(p.Value, out var terrain)) { _settings.Terrain = terrain; applied.Add(p.Name); }
+                    if (TryParseTerrain(p.Value, out var terrain))
+                    {
+                        // A manual edge edit takes effect immediately. Other edits keep the live preset.
+                        var current = _settings.Terrain;
+                        terrain.OutlinePreset = string.Equals(terrain.EdgeColor, current.EdgeColor, StringComparison.OrdinalIgnoreCase)
+                            ? current.OutlinePreset : 0;
+                        _settings.Terrain = terrain;
+                        applied.Add(p.Name);
+                    }
                     break;
                 case "groundItems" when p.Value.ValueKind == JsonValueKind.Object:
                     if (TryParseGroundItems(p.Value, out var gi)) { _settings.GroundItems = gi; applied.Add(p.Name); }

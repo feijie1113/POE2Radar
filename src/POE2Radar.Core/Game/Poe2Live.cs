@@ -53,10 +53,13 @@ public sealed partial class Poe2Live
     private readonly byte[] _camBytes = new byte[64];
     private readonly float[] _camMatrix = new float[16];
 
+    private readonly PlayerPositionCache _playerPosition;
+
     public Poe2Live(MemoryReader reader, nint gameStateSlot)
     {
         _reader = reader;
         _gameStateSlot = gameStateSlot;
+        _playerPosition = new(player => ResolveComponent(player, "Render"), ReadRenderPosition);
     }
 
     public enum EntityCategory { Player, Monster, Npc, Chest, Transition, Object, Other }
@@ -114,7 +117,7 @@ public sealed partial class Poe2Live
     {
         inGameState = areaInstance = localPlayer = 0;
         var gameState = Ptr(_gameStateSlot);
-        if (gameState == 0) return false;
+        if (gameState == 0) { _playerPosition.Reset(); return false; }
 
         // InGameState = first element of the CurrentStatePtr StdVector; fall back to States[].
         var candidates = new List<nint>(Poe2.GameState.StateSlotCount + 1);
@@ -133,6 +136,7 @@ public sealed partial class Poe2Live
             inGameState = igs; areaInstance = ai; localPlayer = lp;
             return true;
         }
+        _playerPosition.Reset();
         return false;
     }
 
@@ -230,13 +234,18 @@ public sealed partial class Poe2Live
     }
 
     /// <summary>Player grid position (from the Render component's world position ÷ grid ratio).</summary>
-    public System.Numerics.Vector2? PlayerGrid(nint localPlayer) => EntityGrid(localPlayer);
+    public NumVec2? PlayerGrid(nint localPlayer) => PlayerWorld(localPlayer) is { } p ? ToGrid(p) : null;
+
+    public static NumVec2 ToGrid(Vector3 world) => new(world.X / Poe2.WorldToGridRatio, world.Y / Poe2.WorldToGridRatio);
 
     /// <summary>Player world position (the Render component's CurrentWorldPosition, incl. Z). RENDER-RATE
     /// safe — resolves + caches the player's Render component on demand (same path as <see cref="PlayerGrid"/>),
     /// so the render thread can anchor the guidance line at the player's live feet without the local player
     /// needing to be in the (world-rate) entity list.</summary>
-    public Vector3? PlayerWorld(nint localPlayer) => EntityWorld(localPlayer);
+    public Vector3? PlayerWorld(nint localPlayer) => PlayerWorld(localPlayer, 0, 0);
+
+    public Vector3? PlayerWorld(nint localPlayer, nint areaInstance, uint areaHash)
+        => _playerPosition.Read(areaInstance, areaHash, localPlayer, Environment.TickCount64);
 
     public readonly record struct Vitals(int HpCur, int HpUnreserved, int ManaCur, int ManaUnreserved,
         int EsCur, int EsUnreserved)
@@ -1759,13 +1768,18 @@ public sealed partial class Poe2Live
             render = ResolveComponent(entity, "Render");
             _renderAddr[entity] = render; // cache even if 0, to avoid re-walking
         }
+        return ReadRenderPosition(render);
+    }
+
+    private Vector3? ReadRenderPosition(nint render)
+    {
         if (render == 0) return null;
         if (!_reader.TryReadStruct<Vector3>(render + Poe2.Render.CurrentWorldPosition, out var w)) return null;
         return w;
     }
 
     private System.Numerics.Vector2? EntityGrid(nint entity)
-        => EntityWorld(entity) is { } w ? new System.Numerics.Vector2(w.X / Poe2.WorldToGridRatio, w.Y / Poe2.WorldToGridRatio) : null;
+        => EntityWorld(entity) is { } w ? ToGrid(w) : null;
 
     /// <summary>Chest opened state. The 2026-06-06 patch INVERTED this flag: Chest +0x168 is now 0
     /// while closed/openable and non-zero once opened/used (was the reverse). Validated live by diffing

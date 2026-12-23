@@ -5,7 +5,7 @@ internal sealed class RadarAdjustments
 {
     private const int InitialDelay = 350, RepeatInterval = 100, SaveDelay = 300;
 
-    private sealed record Adjustment(int Key, Action<RadarSettings> Apply);
+    private sealed record Adjustment(int Key, Action<RadarSettings> Apply, bool Repeat = true);
     private static readonly Adjustment[] Controls =
     [
         new(0x68, s => s.OffY -= 20),
@@ -15,7 +15,8 @@ internal sealed class RadarAdjustments
         new(0x67, s => s.RadarMapOpacity -= 0.05f),
         new(0x69, s => s.RadarMapOpacity += 0.05f),
         new(0x61, s => s.ScaleMul -= 0.05f),
-        new(0x63, s => s.ScaleMul += 0.05f)
+        new(0x63, s => s.ScaleMul += 0.05f),
+        new(0x6B, s => s.Terrain.CycleOutline(), Repeat: false) // VK_ADD
     ];
 
     private readonly long?[] _next = new long?[Controls.Length];
@@ -32,7 +33,9 @@ internal sealed class RadarAdjustments
             // A key held across Alt-Tab must be released before it can fire again.
             if (!focused) { _next[i] = long.MaxValue; continue; }
             if (_next[i] > now) continue;
-            _next[i] = now + (_next[i] is null ? InitialDelay : RepeatInterval);
+            _next[i] = control.Repeat
+                ? now + (_next[i] is null ? InitialDelay : RepeatInterval)
+                : long.MaxValue;
             control.Apply(settings);
             _saveAt = now + SaveDelay;
         }

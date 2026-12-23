@@ -1154,8 +1154,8 @@ public sealed class RadarApp : IDisposable
             _inGameStateForApi = inGameState;   // for /api/atlas + F10 route pick
             _areaHash = _liveRender.AreaHash(areaInstance);
 
-            player = _liveRender.PlayerGrid(localPlayer) ?? NumVec2.Zero;
-            playerWorld = _liveRender.PlayerWorld(localPlayer);   // same Render read PlayerGrid uses; live each frame
+            playerWorld = _liveRender.PlayerWorld(localPlayer, areaInstance, _areaHash);
+            if (playerWorld is { } feet) player = Poe2Live.ToGrid(feet);
             map = _liveRender.ReadMap(inGameState, areaInstance);
             // Player name reads a StdWString (allocates a string) — read it only when the local-player
             // pointer changes (i.e. once per session), not every render frame.
@@ -1248,7 +1248,7 @@ public sealed class RadarApp : IDisposable
         // zone change its entities/terrain/route still belong to the PREVIOUS area. Only draw them once the
         // snapshot's area hash matches the live one; otherwise draw none this frame (player blip + map still
         // draw). The API still serves the latest snapshot regardless (no visual artifact there).
-        var worldFresh = inGame && snap.InGame && snap.AreaHash == _areaHash;
+        var worldFresh = playerWorld.HasValue && snap.InGame && snap.AreaHash == _areaHash;
         var entities = worldFresh ? snap.Entities : Array.Empty<Poe2Live.EntityDot>();
         var landmarks = worldFresh ? snap.Landmarks : Array.Empty<Poe2Live.Landmark>();
         var layer = worldFresh && _settings.RadarCurrentLayerOnly ? snap.Layer : null;
@@ -1278,7 +1278,7 @@ public sealed class RadarApp : IDisposable
         var drawActive = realActive || _settings.AlwaysShowOverlay;
         var atlasProj = AtlasProjection(); // resolution-correct (auto from window height) or manual calib
         var ctx = new RenderContext(
-            InGame: inGame,
+            InGame: inGame && playerWorld.HasValue,
             Active: drawActive,
             WindowWidth: _window.Width,
             WindowHeight: _window.Height,
@@ -1412,7 +1412,13 @@ public sealed class RadarApp : IDisposable
         }
         var areaLevel = _live.AreaLevel(areaInstance);
         var areaCode = _live.AreaCode(areaInstance);
-        var player = _live.PlayerGrid(localPlayer) ?? NumVec2.Zero;
+        if (_live.PlayerWorld(localPlayer, areaInstance, areaHash) is not { } feet)
+        {
+            // Do not select a layer or plan a route from the origin while loading.
+            PublishEmptyWorld();
+            return;
+        }
+        var player = Poe2Live.ToGrid(feet);
         _worldPlayer = player;   // for off-thread replans (EnqueueReplan)
 
         // Tick the player's vitals on THIS (world) reader too — not for the flask (that's on the render

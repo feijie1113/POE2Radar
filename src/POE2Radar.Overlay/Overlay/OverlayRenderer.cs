@@ -1369,7 +1369,7 @@ public sealed partial class OverlayRenderer : IDisposable
         {
             _terrain ??= new TerrainBitmap(rt);
             var ci = ParseColor(ctx.TerrainStyle.InteriorColor, ctx.TerrainStyle.InteriorOpacity);
-            var ce = ParseColor(ctx.TerrainStyle.EdgeColor, ctx.TerrainStyle.EdgeOpacity);
+            var ce = ParseColor(ctx.TerrainStyle.OutlineColor, ctx.TerrainStyle.EdgeOpacity);
             var terrainStyle = new TerrainBitmap.TerrainStyle(
                 ToByte(ci.B), ToByte(ci.G), ToByte(ci.R), ToByte(ci.A),
                 ToByte(ce.B), ToByte(ce.G), ToByte(ce.R), ToByte(ce.A));

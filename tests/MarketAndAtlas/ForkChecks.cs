@@ -1,4 +1,5 @@
 using System.Numerics;
+using WorldPoint = POE2Radar.Core.Game.Vector3;
 using System.Text.Json;
 using POE2Radar.Overlay;
 using POE2Radar.Overlay.Config;
@@ -6,6 +7,61 @@ using POE2Radar.Overlay.Web;
 
 internal static class ForkChecks
 {
+    private static void CheckOutline(RadarSettings settings)
+    {
+        var keys = new RadarAdjustments();
+        var terrain = settings.Terrain;
+        var fill = (terrain.InteriorColor, terrain.InteriorOpacity, terrain.EdgeOpacity);
+        bool Press(long time, bool focused = true) => keys.Poll(settings, focused, key => key == 0x6B, time);
+        void Release(long time) => keys.Poll(settings, true, _ => false, time);
+
+        Check(RadarAdjustments.Reserved(0x6B) && terrain.OutlineColor == "#3CDCFF", "Default cyan and VK_ADD");
+        Press(0, false); Press(100);
+        Check(terrain.OutlinePreset == 0, "Ignore held key across focus change");
+        Release(110); Press(120);
+        Check(Press(800) && terrain.OutlineColor == "#100B24", "Hold switches once and schedules save");
+        settings.Save();
+        Check(RadarSettings.Load().Terrain.OutlineColor == "#100B24", "Remember outline across restart");
+        Release(810); Press(820);
+        Check(terrain.OutlineColor == "#FFEA38", "Bright outline");
+        Release(830); Press(840);
+        Check(terrain.OutlineColor == "#3CDCFF" &&
+              fill == (terrain.InteriorColor, terrain.InteriorOpacity, terrain.EdgeOpacity), "Wrap without changing fill or opacity");
+        terrain.EdgeColor = "#123456";
+        for (var i = 0; i < 3; i++) terrain.CycleOutline();
+        Check(terrain.OutlineColor == "#123456", "Return to custom outline");
+    }
+
+    private static void CheckPositionRecovery()
+    {
+        int lookups = 0;
+        nint address = 0;
+        var points = new Dictionary<nint, WorldPoint>();
+        var cache = new POE2Radar.Core.Game.PlayerPositionCache(
+            _ => { lookups++; return address; }, a => points.TryGetValue(a, out var p) ? p : null);
+        WorldPoint? Read(long now) => cache.Read(1, 2, 3, now);
+        Check(Read(0) == null && Read(99) == null && lookups == 1, "Rate limit unresolved player");
+        address = 10;
+        points[10] = new WorldPoint { X = 23, Y = 1 };
+        Check(Read(100)?.X == 23 && lookups == 2, "Retry after missing component");
+        points[10] = new WorldPoint { Y = 8 };
+        Check(Read(101)?.Y == 8 && lookups == 2, "Read live position including one zero axis");
+        points[10] = default;
+        address = 11;
+        points[11] = new WorldPoint { X = 52, Y = 10 };
+        Check(Read(102)?.X == 52 && lookups == 3, "Recover from cached origin immediately");
+        points[11] = new WorldPoint { X = float.NaN };
+        Check(Read(103) == null, "Reject non-finite coordinates");
+        points[11] = new WorldPoint { X = 2 };
+        Check(cache.Read(1, 4, 3, 104)?.X == 2, "Area sequence change cancels retry delay");
+        address = 10;
+        Check(cache.Read(2, 4, 3, 105) == null, "Area address changed and origin rejected");
+        address = 11;
+        Check(cache.Read(2, 4, 5, 106)?.X == 2, "New character gets a fresh lookup");
+        points.Clear();
+        Check(cache.Read(2, 4, 5, 107) == null, "Unreadable component cannot yield stale coordinates");
+    }
+
     public static void Run()
     {
         var directory = Directory.CreateTempSubdirectory("POE2Radar-");
@@ -21,11 +77,13 @@ internal static class ForkChecks
             loaded.RadarToggleKey = 0x74;
             loaded.AddNearestKey = 0x75;
             loaded.ClearPathsKey = 0x76;
+            CheckOutline(loaded);
             loaded.Save();
             Check(RadarSettings.Load().RadarToggleKey == 0x74, "Respect explicit legacy bindings after migration");
         }
         finally { directory.Delete(recursive: true); }
 
+        CheckPositionRecovery();
         RadarLayerChecks.Run();
         var s = new RadarSettings();
         Check(!s.AutoFlaskEnabled && !s.RadarMapVisible, "Opt-in defaults");

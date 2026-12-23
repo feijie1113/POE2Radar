@@ -26,7 +26,7 @@
 
   <PropertyGroup>
     <!-- Keep the upstream base intact. Only the fork revision changes between upstream releases. -->
-    <ForkRevision>1</ForkRevision>
+    <ForkRevision>2</ForkRevision>
     <Version>$(Version).$(ForkRevision)</Version>
   </PropertyGroup>
 

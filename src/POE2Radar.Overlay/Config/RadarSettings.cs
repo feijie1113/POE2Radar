@@ -476,6 +476,22 @@ public sealed class TerrainSettings
     public string InteriorColor { get; set; } = "#506482";
     public float InteriorOpacity { get; set; } = 0.118f; // → 30/255
     public string EdgeColor { get; set; } = "#3CDCFF";
+    // Keep the user's dashboard color as the first stop, including after a restart.
+    public int OutlinePreset { get; set; }
+    internal string OutlineColor => OutlinePreset switch
+    {
+        1 => "#100B24", // ink for bright floors
+        2 => "#FFEA38", // yellow for dark floors
+        _ => EdgeColor
+    };
+
+    internal void CycleOutline()
+    {
+        var previous = OutlineColor;
+        do { OutlinePreset = OutlinePreset switch { 0 => 1, 1 => 2, _ => 0 }; }
+        while (string.Equals(OutlineColor, previous, StringComparison.OrdinalIgnoreCase));
+    }
+
     public float EdgeOpacity { get; set; } = 0.706f;      // → 180/255
 }
 

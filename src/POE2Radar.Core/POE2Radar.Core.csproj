@@ -12,6 +12,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="MarketAndAtlas" />
     <EmbeddedResource Include="Game\CustomLandmarks.json" />
     <EmbeddedResource Include="Game\RoomLandmarks.json" />
     <EmbeddedResource Include="Game\RadarTargets.json" />
