@@ -87,7 +87,10 @@ quality-of-life feature.
 
 Grab the latest **`POE2Radar-vX.Y.Z.N-win-x64.zip`** from the
 [Releases page](https://github.com/feijie1113/POE2Radar/releases), unzip, and run `POE2Radar.Overlay.exe`
-**as Administrator** (reading another process's memory requires it) with PoE2 already running.
+**as Administrator** (reading another process's memory requires it) before or after launching PoE2.
+When the game exits, the overlay hides and waits in the tray. It checks every two seconds and
+reconnects once your character enters a zone. Use tray Exit or Ctrl+C to quit while waiting.
+An explicit --pid targets only that process and disables automatic reconnection.
 The build is self-contained — no .NET install needed.
 
 Notes:

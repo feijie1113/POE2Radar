@@ -81,6 +81,33 @@ internal static class ForkChecks
         Check(s.Terrain.RainbowOutline && Poll(5100) == 900, "Returning with multiply always animates");
     }
 
+    private static void CheckSessionLoop()
+    {
+        var sessions = new Queue<SessionResult>(new[] { SessionResult.Unavailable,
+            SessionResult.Disconnected, SessionResult.Disconnected, SessionResult.Quit });
+        var waits = new List<int>();
+        Check(SessionLoop.Run(false, ms => { if (ms > 0) waits.Add(ms); return true; },
+              () => sessions.Dequeue()) == 0 && sessions.Count == 0 &&
+              waits.SequenceEqual(new[] { 2000, 2000, 2000 }), "Wait, reconnect twice and stop on manual quit");
+        int attempts = 0;
+        SessionLoop.Run(false, ms => ms == 0, () => { attempts++; return SessionResult.Unavailable; });
+        Check(attempts == 1, "Cancel during standby");
+        Check(SessionLoop.Run(true, ms => ms == 0, () => SessionResult.Unavailable) == 1,
+              "Explicit PID must not fall back to another client");
+
+        // Use a waiting child process to verify the Windows handle survives exit detection.
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /q")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        try
+        {
+            using var handle = POE2Radar.Core.ProcessHandle.AttachToProcess(child.Id);
+            Check(!handle.HasExited, "Live client");
+            child.StandardInput.Close();
+            Check(child.WaitForExit(5000) && handle.HasExited, "Exit on the original handle");
+        }
+        finally { child.StandardInput.Close(); }
+    }
+
     private static void CheckPositionRecovery()
     {
         int lookups = 0;
@@ -133,6 +160,7 @@ internal static class ForkChecks
         }
         finally { directory.Delete(recursive: true); }
 
+        CheckSessionLoop();
         CheckPositionRecovery();
         TerrainOutlineChecks.Run();
         RadarLayerChecks.Run();

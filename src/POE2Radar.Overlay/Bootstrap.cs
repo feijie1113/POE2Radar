@@ -10,22 +10,27 @@ namespace POE2Radar.Overlay;
 /// </summary>
 internal static class Bootstrap
 {
-    public static nint ResolveGameStateSlot(ProcessHandle process, MemoryReader reader)
+    public static nint ResolveGameStateSlot(ProcessHandle process, MemoryReader reader, Func<int, bool> wait)
     {
-        Console.WriteLine("Scanning for GameState via 'Game States' AOB pattern...");
-        var slots = AobScanner.FindGameStateSlots(process, reader);
-        foreach (var slot in slots)
+        // Cache candidates only for this process. At character select the player may
+        // remain unavailable for minutes, so avoid rescanning the executable on each poll.
+        Console.WriteLine("Waiting for a character to enter a zone...");
+        IReadOnlyList<nint> slots = [];
+        long retryScanAt = 0;
+        while (!process.HasExited)
         {
-            var live = new Poe2Live(reader, slot);
-            if (!live.TryResolve(out _, out _, out var localPlayer)) continue;
-            Console.WriteLine($"  GameState slot: 0x{slot:X16}  (LocalPlayer 0x{localPlayer:X16})");
-            return slot;
+            if (Environment.TickCount64 >= retryScanAt)
+            {
+                slots = AobScanner.FindGameStateSlots(process, reader);
+                retryScanAt = Environment.TickCount64 + (slots.Count == 0 ? 10000 : 60000);
+            }
+            foreach (var slot in slots)
+            {
+                var live = new Poe2Live(reader, slot);
+                if (live.TryResolve(out _, out _, out _)) return slot;
+            }
+            if (!wait(2000)) return 0;
         }
-
-        Console.Error.WriteLine(slots.Count == 0
-            ? "No GameState signature candidates in this client."
-            : "No GameState candidate resolved to an in-game chain.");
-        Console.Error.WriteLine("Make sure you're loaded into a zone (not at login / character select).");
         return 0;
     }
 }

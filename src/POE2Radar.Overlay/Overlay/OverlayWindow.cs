@@ -34,6 +34,15 @@ public sealed class OverlayWindow : IDisposable
     // RadarApp flips this only while the cursor is over a clickable overlay region (the legend).
     // WS_EX_NOACTIVATE is set permanently so a captured click never steals focus from PoE.
     private bool _clickThrough = true;
+    private bool _visible;
+
+    internal void Standby()
+    {
+        OnClientClick = null;
+        SetClickThrough(true);
+        OverlayNative.ShowWindow(_hwnd, 0); // SW_HIDE; keep the tray menu available
+        _visible = false;
+    }
 
     /// <summary>
     /// Raised on WM_LBUTTONDOWN with the click's CLIENT coordinates (x, y). The window only
@@ -163,15 +172,14 @@ public sealed class OverlayWindow : IDisposable
             exStyle,
             "POE2RadarOverlay",
             "POE2RadarOverlay",
-            OverlayNative.WS_POPUP | OverlayNative.WS_VISIBLE,
+            OverlayNative.WS_POPUP,
             0, 0, 800, 600,
             0, 0, _hInstance, 0);
 
         if (_hwnd == 0)
             throw new InvalidOperationException("CreateWindowExW failed");
 
-        // No SetLayeredWindowAttributes — we compose via UpdateLayeredWindow each frame.
-        OverlayNative.ShowWindow(_hwnd, OverlayNative.SW_SHOW);
+        // Present shows the window only after the first frame of a session is ready.
     }
 
     private void InitializeDirect2D()
@@ -268,6 +276,11 @@ public sealed class OverlayWindow : IDisposable
             OverlayNative.UpdateLayeredWindow(
                 _hwnd, screenDC, ref dstPos, ref size,
                 _memDC, ref srcPos, 0, ref blend, OverlayNative.ULW_ALPHA);
+            if (!_visible)
+            {
+                OverlayNative.ShowWindow(_hwnd, OverlayNative.SW_SHOW);
+                _visible = true;
+            }
         }
         finally
         {

@@ -11,6 +11,12 @@ namespace POE2Radar.Core;
 /// </summary>
 public sealed class ProcessHandle : IDisposable
 {
+    // Query the original read-only handle, so PID reuse cannot revive a dead session.
+    [DllImport("kernel32.dll")]
+    private static extern bool GetExitCodeProcess(nint process, out uint code);
+
+    public bool HasExited => Handle == 0 || !GetExitCodeProcess(Handle, out var code) || code != 259; // STILL_ACTIVE
+
     public int ProcessId { get; }
     public string ProcessName { get; }
     public string ModulePath { get; }
@@ -92,6 +98,7 @@ public sealed class ProcessHandle : IDisposable
             throw new Win32Exception(Marshal.GetLastWin32Error(), "EnumProcessModulesEx (sizing) failed");
 
         var moduleCount = needed / (uint)nint.Size;
+        if (moduleCount == 0) throw new Win32Exception(299, "Client modules are not ready yet.");
         var modules = new nint[moduleCount];
         if (!NativeMethods.EnumProcessModulesEx(handle, modules, needed, out _, NativeMethods.LIST_MODULES_ALL))
             throw new Win32Exception(Marshal.GetLastWin32Error(), "EnumProcessModulesEx failed");

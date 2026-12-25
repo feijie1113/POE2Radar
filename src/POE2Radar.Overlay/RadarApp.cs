@@ -315,7 +315,7 @@ public sealed class RadarApp : IDisposable
 
     public void RequestShutdown() => _shutdown = true;
 
-    public RadarApp(ProcessHandle process, MemoryReader reader, nint gameStateSlot, bool inputEnabled = true)
+    public RadarApp(OverlayWindow window, ProcessHandle process, MemoryReader reader, nint gameStateSlot, bool inputEnabled = true)
     {
         _process = process;
         _reader = reader;
@@ -335,7 +335,7 @@ public sealed class RadarApp : IDisposable
         _exchange = new Poe2CurrencyExchange(reader); // world-thread reader stack (same as _runeforge)
         _expedition = new Poe2Expedition(reader);     // world-thread reader stack (classic Expedition / Logbooks)
         _itemPanels = new ItemPanelScanner(process, gameStateSlot);
-        _window = OverlayWindow.Create();
+        _window = window;
         _renderer = new OverlayRenderer(_window);
         // Clicking a legend row toggles that landmark in the path selection. Purely local UI — the
         // click lands on our own overlay window (never forwarded to the game). See UpdateClickThrough.
@@ -685,7 +685,8 @@ public sealed class RadarApp : IDisposable
 
     private object VersionJson() => UpstreamReleaseChecker.Status(_upstreamRelease);
 
-    public void Run()
+    // Only game exit requests a new session. Explicit quit must stop the entire host.
+    public bool Run(CancellationToken stop)
     {
         _gameHwnd = OverlayNative.FindWindowForProcess(_process.ProcessId);
         // The heavy world-rate walk runs on its OWN thread (Phase 3); the render loop below only does
@@ -698,12 +699,13 @@ public sealed class RadarApp : IDisposable
             var frameSw = System.Diagnostics.Stopwatch.StartNew();
             var fpsSw = System.Diagnostics.Stopwatch.StartNew();
             var fpsFrames = 0;
-            while (!_shutdown)
+            while (!_shutdown && !stop.IsCancellationRequested)
             {
                 frameSw.Restart();
                 if (_gameHwnd == 0) _gameHwnd = OverlayNative.FindWindowForProcess(_process.ProcessId);
                 if (_gameHwnd != 0) _window.TrackGameWindow(_gameHwnd);
                 if (!_window.PumpMessages()) break;
+                if (_process.HasExited) return true;
                 Tick();
 
                 // Effective render FPS over a rolling ~500 ms window (actual loop iterations/sec, after
@@ -747,6 +749,7 @@ public sealed class RadarApp : IDisposable
             }
         }
         finally { timeEndPeriod(1); }
+        return false;
     }
 
     /// <summary>The background world loop (~<see cref="WorldHz"/> Hz, adaptive): resolve the chain on its
@@ -3574,13 +3577,13 @@ public sealed class RadarApp : IDisposable
     {
         _shutdown = true;
         ClearExpeditionSearch();
-        _worldThread?.Join(1000);   // let the background world loop observe _shutdown and exit
+        _worldThread?.Join(); // finish using this session before its handle is released
         _itemPanels.Dispose();
         _modCatalog.Flush(); // persist any mods seen since the last debounced write
         _replanner.Dispose();
         _api.Dispose();
         if (_adjustments.Flush()) _settings.Save();
         _renderer.Dispose();
-        _window.Dispose();
+        _window.Standby();
     }
 }
