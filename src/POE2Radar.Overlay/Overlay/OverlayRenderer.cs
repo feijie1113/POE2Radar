@@ -147,6 +147,7 @@ public sealed partial class OverlayRenderer : IDisposable
                 DrawMonolithPanel(rt, ctx);            // nearby-monolith reward list (screen-space)
                 DrawCurrencyExchange(rt, ctx);         // currency-exchange order-book depth panel (top-right, screen-space)
                 DrawBattlefield(rt, ctx);
+                DrawWaystone(rt, ctx);
             }
         }
         finally { rt.EndDraw(); }
@@ -1659,6 +1660,7 @@ public sealed partial class OverlayRenderer : IDisposable
         foreach (var geo in _geoCache.Values.Where(g => g is not null).Distinct()) geo!.Dispose();
         _geoCache.Clear();
         _tf?.Dispose();
+        _stoneText?.Dispose();
         DisposeTrialText();
         _terrain?.Dispose();
         _atlasIcons?.Dispose();

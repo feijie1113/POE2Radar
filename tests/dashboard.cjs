@@ -59,3 +59,14 @@ editor.done().then(()=>{
   assert.equal(nodes.rbFailure.hidden,true);
   console.log('Rainbow palette controls and save order passed.');
 });
+
+const queryCode=page.slice(page.indexOf('function wsTerms('),page.indexOf('let wsConfig='));
+const queries=vm.runInNewContext(queryCode+';wsQueries');
+const profile={block:'額外火焰傷害\n額外冰冷傷害\n額外火焰傷害',warn:'額外閃電傷害',prefer:'怪群大小\n物品稀有度'};
+assert.equal(queries(profile,false)[0],'"!額外火焰傷害|額外冰冷傷害"');
+assert.equal(queries(profile,false)[1],'"!額外火焰傷害|額外冰冷傷害" "怪群大小|物品稀有度"');
+assert.equal(queries(profile,true)[1],'"!額外火焰傷害|額外冰冷傷害" "怪群大小" "物品稀有度"');
+assert.equal(queries({block:'a+b',prefer:''},false)[0],'"!a\\+b"');
+assert.equal(queries({block:'bad"query',prefer:''},false),null);
+assert.equal(queries({block:'',prefer:'Rare'},false)[1],'"Rare"');
+console.log('Waystone search expressions passed.');

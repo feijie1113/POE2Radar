@@ -10,6 +10,14 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 ## Features
 
+- **Waystones** — in game, hover a waystone and press Ctrl+C. A seven-second panel lists matching
+  avoid, warning and preferred keywords. This reads only a new game-owned copy after the shortcut.
+  Nothing is sent to the game. Open F12 → 地圖石 to edit the four starter profiles or clone one.
+  Use one literal substring per line in your client language. Paste item text in the preview to verify
+  the wording and press 儲存並套用. Examples are Traditional Chinese and are not exhaustive.
+  Paste the generated search into a waystone stash tab to exclude blocked terms, optionally requiring
+  any or all preferred terms. Warnings never filter items out. Check for search-box truncation.
+
 - **Independent radar map** — toggled with **F2** by default; draws a player-centered walkable-terrain
   mask + entity dots whether or not the in-game map is open. Its scale and offset ignore the game's map controls.
 - **Entity radar** — alive enemies (red), NPCs, chests, area transitions, other players, and

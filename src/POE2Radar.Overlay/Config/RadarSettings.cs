@@ -51,6 +51,7 @@ public sealed class RadarSettings
     public bool SekhemasAdvisorEnabled { get; set; } = true;
     public string SekhemasProfile { get; set; } = "Balanced";
     public bool ShowTerrain { get; set; } = true;
+    public WaystoneSettings Waystones { get; set; } = new();
     public bool ShowDecay { get; set; } = true;
     // The player position blip at map-center. Default on (prior behavior); some prefer it off.
     public bool ShowPlayerBlip { get; set; } = true;
@@ -285,6 +286,7 @@ public sealed class RadarSettings
 
             var json = File.ReadAllText(FilePath);
             var loaded = JsonSerializer.Deserialize<RadarSettings>(json, Json) ?? new RadarSettings();
+            if (loaded.Waystones?.Valid() != true) loaded.Waystones = new();
             loaded.Terrain ??= new TerrainSettings();
             loaded.Expedition ??= new ExpeditionSettings();
             loaded.AutoRadar ??= new AutoRadarSettings();

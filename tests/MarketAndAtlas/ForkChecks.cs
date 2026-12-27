@@ -47,6 +47,34 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckWaystones()
+    {
+        var settings = new RadarSettings();
+        var cfg = settings.Waystones;
+        Check(cfg.Valid() && cfg.Profiles.Length == 4, "Four editable profiles");
+        var profile = cfg.Profiles[2] with { Prefer = "怪群大小\n物品稀有度", Warn = "更多怪物生命" };
+        const string sample = "物品種類: 換界石\r\n稀有度: 稀有\r\n測試\r\n換界石（階級 15）\r\n--------\r\n" +
+            "怪群大小: +21%\n--------\n{ 前綴 \"強韌的\" }\n21(20-25)%更多怪物生命\n怪物造成等同於傷害19%的額外閃電傷害";
+        var result = WaystoneCheck.Analyze(sample, profile);
+        Check(result is { Unknown: false, Block.Length: 1, Warn.Length: 1, Prefer.Length: 1 } &&
+              result.Title.StartsWith("T15"), "Traditional Chinese waystone and mixed risk");
+        Check(WaystoneCheck.Analyze(sample + "\n未鑑定", profile)?.Unknown == true &&
+              WaystoneCheck.Analyze("物品種類: 戒指\n稀有度: 稀有\n換界石掉落機率", profile) == null,
+              "Never rate unidentified maps or unrelated clipboard text");
+        var english = new WaystoneProfile("Custom", "attack speed\nAttack Speed", "", "pack size");
+        Check(WaystoneCheck.Analyze("Item Class: Waystones\nWaystone (Tier 5)\n--------\nMonster Pack Size: +20%\n15% increased Monster Attack Speed",
+              english) is { Block.Length: 1, Prefer.Length: 1 }, "English deduplication");
+        Check(WaystoneCheck.Analyze("物品类别: 引路石\n稀有度: 魔法\n引路石（等阶 9）\n--------\n怪物攻击速度提高",
+              new("中文","攻击速度","","")) is { Block.Length: 1 }, "Simplified Chinese");
+        cfg.Active = 2;
+        cfg.Profiles[2] = profile;
+        settings.Save();
+        var reload = RadarSettings.Load().Waystones;
+        Check(reload.Active == 2 && reload.Profiles[2] == profile, "Saved waystone profile and selection");
+        cfg.Active = 99;
+        Check(!cfg.Valid(), "Invalid profile selection rejected");
+    }
+
     private static void CheckOutlineFreeze()
     {
         const int multiply = 0x6A, divide = 0x6F;
@@ -182,6 +210,7 @@ internal static class ForkChecks
             loaded.RadarToggleKey = 0x74;
             loaded.AddNearestKey = 0x75;
             loaded.ClearPathsKey = 0x76;
+            CheckWaystones();
             CheckOutlineFreeze();
             CheckOutline(loaded);
             loaded.Save();

@@ -566,6 +566,7 @@ public sealed class ApiServer : IDisposable
         sekhemasAdvisorEnabled = _settings.SekhemasAdvisorEnabled,
         sekhemasProfile = _settings.SekhemasProfile,
         showTerrain = _settings.ShowTerrain,
+        waystones = _settings.Waystones,
         showDecay = _settings.ShowDecay,
         showPlayerBlip = _settings.ShowPlayerBlip,
         fpsCap = _settings.FpsCap,
@@ -674,6 +675,14 @@ public sealed class ApiServer : IDisposable
                 case "sekhemasProfile" when p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { } profile &&
                     Enum.TryParse<SekhemasAdvisor.Profile>(profile, true, out var parsed) && Enum.IsDefined(parsed):
                     _settings.SekhemasProfile = parsed.ToString(); applied.Add(p.Name); break;
+                case "waystones" when p.Value.ValueKind == JsonValueKind.Object:
+                    var waystones = p.Value.Deserialize<WaystoneSettings>(Json);
+                    if (waystones?.Valid() == true)
+                    {
+                        _settings.Waystones = waystones;
+                        applied.Add(p.Name);
+                    }
+                    break;
                 case "showDecay" when TryBool(p.Value, out var b): _settings.ShowDecay = b; applied.Add(p.Name); break;
                 case "showTerrain" when TryBool(p.Value, out var b): _settings.ShowTerrain = b; applied.Add(p.Name); break;
                 case "showPlayerBlip" when TryBool(p.Value, out var b): _settings.ShowPlayerBlip = b; applied.Add(p.Name); break;

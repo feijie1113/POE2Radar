@@ -114,7 +114,22 @@ internal static class DashboardHtml
   .znotes .zt{font-family:"Cinzel","Georgia",serif; font-size:11px; letter-spacing:.1em; color:var(--gold-bright); margin-bottom:6px; white-space:normal}
 
   /* ── tabs ── */
-  .tabs{display:flex; gap:2px; padding:14px 26px 0; border-bottom:1px solid var(--line)}
+  #ws .ws-top,#ws .ws-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  #ws .ws-top{margin-bottom:18px}
+  #ws .ws-actions{margin:12px 0}
+  #ws button,#ws input:not([type=checkbox]),#ws select,#ws textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:4px;padding:9px 12px;background:#100e0b;color:var(--ink)}
+  #ws button{cursor:pointer;color:var(--gold-bright)}
+  #ws #wsSave{background:var(--gold-bright);color:#221705;font-weight:bold}
+  #ws button:disabled{opacity:.45;cursor:default}
+  #ws :focus-visible{outline:2px solid var(--gold)}
+  #ws .ws-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:16px 0}
+  #ws textarea{width:100%;min-height:132px;line-height:1.7;resize:vertical;margin-top:6px}
+  #ws p{color:var(--ink-dim);font-size:13px;line-height:1.7;margin:8px 0}
+  #ws .ws-output{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap}
+  #ws .ws-output input{flex:1;min-width:160px;font-family:monospace}
+  #ws #wsMsg{color:var(--gold-bright)}
+  #ws label{font-size:14px}
+  .tabs{display:flex;flex-wrap:wrap; gap:2px; padding:14px 26px 0; border-bottom:1px solid var(--line)}
   .tab{
     font-family:"Cinzel","Georgia",serif; font-size:12px; letter-spacing:.16em; text-transform:uppercase;
     color:var(--ink-faint); background:transparent; border:1px solid transparent; border-bottom:none;
@@ -428,6 +443,7 @@ internal static class DashboardHtml
         <button class="tab" data-tab="atlas">Atlas</button>
         <button class="tab" data-tab="expedition">Expedition</button>
         <button class="tab" data-tab="value">Item Value</button>
+        <button class="tab" data-tab="waystones">地圖石</button>
         <button class="tab" data-tab="settings">Settings</button>
       </div>
 
@@ -648,6 +664,40 @@ internal static class DashboardHtml
         </div>
       </section>
 
+      <section class="view" id="ws" data-view="waystones" hidden>
+        <div class="card">
+          <div class="ws-top"><h3>地圖石檢查</h3>
+            <label><input type="checkbox" id="wsOn"> 遊戲內 Ctrl+C 檢查</label>
+            <span id="wsMsg" role="status"></span></div>
+          <p>在遊戲中將游標移到地圖石上，按 Ctrl+C 查看結果。只在遊戲位於前景且按鍵時讀取遊戲複製的文字，不保存剪貼簿內容。</p>
+          <div class="ws-actions">
+            <select id="wsPick" aria-label="方案"></select>
+            <input id="wsName" maxlength="32" aria-label="方案名稱">
+            <button id="wsNew">複製方案</button><button id="wsDelete">刪除方案</button>
+            <button id="wsSave">儲存並套用</button>
+          </div>
+          <p>每行一個關鍵字，使用遊戲實際文字，不含變動數字。未命中不代表安全。預設為繁中範例，可改成簡中或英文。切換方案後按儲存才會生效。</p>
+          <div class="ws-cols">
+            <label style="color:#ff9283">避開 · 命中任一條即警告<textarea id="wsBlock" maxlength="2000"></textarea></label>
+            <label style="color:#ffd073">注意 · 只提醒，不排除<textarea id="wsWarn" maxlength="2000"></textarea></label>
+            <label style="color:#90e6b5">偏好 · 想要的詞綴<textarea id="wsPrefer" maxlength="2000"></textarea></label>
+          </div>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>倉庫批量篩選</h3>
+          <p>在地圖石倉庫貼上搜尋式。第一行排除禁用詞，第二行另需符合偏好。若超過遊戲搜尋欄長度，請縮短關鍵字。</p>
+          <label><input type="checkbox" id="wsAll"> 必須符合全部偏好（預設任一）</label>
+          <div class="ws-output"><span>僅排除</span><input readonly id="wsSafe"><small id="wsSafeN"></small><button data-wscopy="wsSafe">複製</button></div>
+          <div class="ws-output"><span>加偏好</span><input readonly id="wsGood"><small id="wsGoodN"></small><button data-wscopy="wsGood">複製</button></div>
+          <p id="wsHint"></p>
+        </div>
+        <div class="card" style="margin-top:16px">
+          <h3>詞綴試配</h3>
+          <p>貼上遊戲複製的物品文字，檢查關鍵字是否匹配。文字只留在本頁。</p>
+          <textarea id="wsPaste" placeholder="在此貼上物品文字"></textarea>
+          <p id="wsPreview" aria-live="polite"></p>
+        </div>
+      </section>
       <section class="view" data-view="settings" hidden>
         <div class="panel-grid">
           <div class="card" id="upstreamReleaseCard" style="grid-column:1/-1" hidden>
@@ -946,6 +996,7 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   $$('.tab').forEach(x=>x.classList.toggle('on',x===t));
   $$('.view').forEach(v=>v.hidden = v.dataset.view!==activeTab);
   if(activeTab==='settings') loadSettings();
+  if(activeTab==='waystones') loadWaystones();
   if(activeTab==='value'){ loadSettings(); pollPrices(); }
   if(activeTab==='filters') loadFilters();
   if(activeTab==='landmarks') loadLandmarks();
@@ -996,6 +1047,96 @@ async function loadUpstreamRelease(){
     card.hidden=true;
   }
 }
+// Waystone editor. Only rule sets are posted. The preview text stays in this page.
+function wsTerms(s){
+  const seen=new Set();
+  return s.split(/\r?\n/).map(t=>t.trim()).filter(t=>{
+    const key=t.toLowerCase();
+    if(!key || seen.has(key))return false;
+    seen.add(key); return true;
+  });
+}
+function wsQueries(profile,all){
+  const escape=t=>t.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
+  const block=wsTerms(profile.block).map(escape), prefer=wsTerms(profile.prefer).map(escape);
+  if([...block,...prefer].some(t=>/["!]/.test(t))) return null;
+  const safe=block.length?'"!'+block.join('|')+'"':'';
+  const wanted=all?prefer.map(t=>'"'+t+'"').join(' '):prefer.length?'"'+prefer.join('|')+'"':'';
+  return [safe,wanted?[safe,wanted].filter(Boolean).join(' '):''];
+}
+let wsConfig=null, wsLoading=false;
+function wsShow(){
+  const s=wsConfig,p=s.profiles[s.active];
+  $('#wsOn').checked=s.enabled;
+  $('#wsPick').replaceChildren(...s.profiles.map((v,i)=>new Option(v.name,String(i))));
+  $('#wsPick').value=String(s.active);
+  $('#wsNew').disabled=s.profiles.length>=24;
+  $('#wsDelete').disabled=s.profiles.length<=1;
+  for(const k of ['Name','Block','Warn','Prefer']) $('#ws'+k).value=p[k.toLowerCase()];
+  wsPreview();
+}
+function wsPreview(){
+  const p=wsConfig.profiles[wsConfig.active], queries=wsQueries(p,$('#wsAll').checked);
+  for(const [i,id] of ['wsSafe','wsGood'].entries()){
+    const v=queries?.[i]||'';
+    $('#'+id).value=v;
+    $('#'+id+'N').textContent=v.length+' 字';
+    $('[data-wscopy="'+id+'"]').disabled=!v;
+  }
+  $('#wsHint').textContent=!queries?'搜尋詞請勿使用雙引號或驚嘆號。':queries.some(s=>s.length>50)?'搜尋式較長，請確認遊戲沒有截斷。':'';
+  const raw=$('#wsPaste').value.toLowerCase().split(/[\r\n]+/);
+  const text=raw.slice(Math.max(0,raw.findIndex(l=>l.startsWith('--------'))+1))
+    .map(l=>l.trim()).filter(l=>!/^(\{|Can be used|可用於|可用于)/i.test(l));
+  $('#wsPreview').textContent=!$('#wsPaste').value.trim()?'':text.some(l=>/^(unidentified|未鑑定|未鑒定|未鉴定|未辨識)$/.test(l))?'未鑑定':
+    [['避開',p.block],['注意',p.warn],['偏好',p.prefer]].map(([label,s])=>{
+      const hits=wsTerms(s).filter(t=>text.some(l=>l.includes(t.toLowerCase())));
+      return label+' · '+(hits.join('、')||'—');
+    }).join('　');
+}
+async function loadWaystones(){
+  if(wsConfig||wsLoading)return;
+  wsLoading=true;
+  try{
+    wsConfig=(await getJSON('/api/settings')).waystones;
+    wsShow();
+    const dirty=()=>$('#wsMsg').textContent='尚未儲存';
+    $('#wsOn').onchange=e=>{wsConfig.enabled=e.target.checked;dirty();};
+    $('#wsPick').onchange=e=>{wsConfig.active=+e.target.value;wsShow();dirty();};
+    for(const k of ['Name','Block','Warn','Prefer']) $('#ws'+k).oninput=e=>{
+      wsConfig.profiles[wsConfig.active][k.toLowerCase()]=e.target.value;
+      if(k==='Name')$('#wsPick').selectedOptions[0].text=e.target.value;
+      wsPreview();dirty();
+    };
+    $('#wsNew').onclick=()=>{
+      const profile=wsConfig.profiles[wsConfig.active];
+      wsConfig.profiles.push({...profile,name:profile.name.slice(0,27)+' 副本'});
+      wsConfig.active=wsConfig.profiles.length-1;wsShow();dirty();
+    };
+    $('#wsDelete').onclick=()=>{
+      if(wsConfig.profiles.length<2||!confirm('刪除目前方案？'))return;
+      wsConfig.profiles.splice(wsConfig.active,1);
+      wsConfig.active=Math.max(0,wsConfig.active-1);wsShow();dirty();
+    };
+    $('#wsSave').onclick=async()=>{
+      const bad=wsConfig.profiles.findIndex(p=>!p.name.trim()||[p.block,p.warn,p.prefer].some(s=>wsTerms(s).some(t=>t.length>64||/[\x00-\x1f]/.test(t))));
+      if(bad>=0){$('#wsMsg').textContent='請檢查方案 '+(bad+1)+' 名稱及關鍵字（每行最多 64 字）';return;}
+      const before=JSON.stringify(wsConfig);
+      $('#wsSave').disabled=true;
+      const result=await saveSetting('waystones',wsConfig);
+      $('#wsSave').disabled=false;
+      if(before===JSON.stringify(wsConfig))$('#wsMsg').textContent=result?.applied?.includes('waystones')?'已儲存並套用':'儲存失敗，請重試';
+    };
+    $('#wsPaste').oninput=wsPreview; $('#wsAll').onchange=wsPreview;
+    $$('[data-wscopy]').forEach(btn=>btn.onclick=async()=>{
+      const field=$('#'+btn.dataset.wscopy);field.select();
+      try{await navigator.clipboard.writeText(field.value);btn.textContent='已複製';}
+      catch{btn.textContent='按 Ctrl+C';}
+      setTimeout(()=>btn.textContent='複製',1500);
+    });
+  }catch{wsConfig=null;$('#wsMsg').textContent='載入失敗，請重新開啟此頁';}
+  finally{wsLoading=false;}
+}
+// End waystone editor
 async function loadSettings(){
   loadUpstreamRelease();
   await terrainQueue;

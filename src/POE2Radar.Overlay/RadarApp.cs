@@ -172,6 +172,7 @@ public sealed class RadarApp : IDisposable
     private int _layerKeyDown;
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
     private readonly RadarAdjustments _adjustments = new();
+    private readonly WaystoneCheck _waystones = new();
     private readonly Task<UpstreamReleaseInfo?> _upstreamRelease = UpstreamReleaseChecker.CheckAsync();
     private int _expHotkeyDown;
     // F10 route workflow (manual, no memory-marker dependency): 1st F10 sets START tile, 2nd sets END tile
@@ -1269,6 +1270,12 @@ public sealed class RadarApp : IDisposable
         var realActive = _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd;
         // "Always show" draws the overlay even when PoE2 isn't focused (for dashboard calibration).
         var drawActive = realActive || _settings.AlwaysShowOverlay;
+        var stone = _waystones.Poll(realActive && inGame, Down(0x11) && Down(0x43),
+            _process.ProcessId, _settings.Waystones, Environment.TickCount64);
+        if (stone != null && !ReferenceEquals(stone, _renderer.Waystone) &&
+            OverlayNative.GetCursorPos(out var cursor))
+            _renderer.WaystoneCursor = ScreenToClientPoint(cursor);
+        _renderer.Waystone = stone;
         var atlasProj = AtlasProjection(); // resolution-correct (auto from window height) or manual calib
         var ctx = new RenderContext(
             InGame: inGame && playerWorld.HasValue,
