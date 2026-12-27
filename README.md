@@ -1,14 +1,12 @@
 # POE2Radar
 
-An external, mostly read-only **map/radar overlay for Path of Exile 2**.
+An external, read-only **map/radar overlay for Path of Exile 2**.
 
 It attaches to the PoE2 client, reads game state directly out of process memory (no injection, no
-hooks), and draws a terrain + entity overlay on top of the game's map — plus an optional auto-flask
-quality-of-life feature.
+hooks), and draws a terrain + entity overlay on top of the game's map.
 
-> ⚠️ **Use at your own risk.** This reads another process's memory and can send keystrokes to the
-> game. Automating input may violate Path of Exile's Terms of Service and could put your account at
-> risk. This is a personal/educational tool — you are responsible for how you use it.
+> ⚠️ Reading game memory carries account risk. This build does not send gameplay inputs.
+> See the [third-party policy](https://www.pathofexile.com/developer/docs).
 
 ## Features
 
@@ -74,13 +72,17 @@ quality-of-life feature.
 - **Customizable icons & display rules** — per-rule icon shape/color/size/opacity, editable live in
   the dashboard; drop your own `*.svg` into the `icons/` folder next to the exe to add or override
   any icon. Normal and magic chest icons have optional individual styles.
-- **Auto-flask** defaults to off. When enabled, it presses the life or mana flask key below the
-  configured threshold while PoE2 is in the foreground and respects each flask's cooldown. **F8**
-  toggles it and saves your choice. Launch with `--no-input` for a read-only session.
+- **Highest Decay** (F12 → Settings, on by default) marks the projected enemy with the highest
+  positive CurrentDecay. No hover or enabled HP bars needed. Unavailable values stay hidden.
+  The label shows one monster's value, excluding nearby explosions. Detonation is manual.
+  Based on [DecayForDummies](https://github.com/Daxtoni/DecayForDummies/tree/17cfca8e256982da31038025a8efba97ef28f42a)
+  and [GameHelper2](https://github.com/Gordin/GameHelper2/tree/245f747b13bcdae81408d6308bb6602005e54609)
+  field definitions. Neither package is required. Recheck stat compatibility after client patches.
+- Automatic flasks are disabled in this build, including for previously enabled profiles.
 - **Web dashboard** (`http://localhost:7777`, or **F12** in-game) — a local control panel: a
   searchable list of every entity/landmark you can click to navigate to, plus settings tabs (radar
   display + icon styling, monster HP bars, atlas tracking, loot-value pricing/league, monster-mod
-  rules, auto-flask tuning). Served same-origin only; setting/navigation writes are loopback-gated.
+  rules, Decay marker). Served same-origin only; setting/navigation writes are loopback-gated.
   Read endpoints: `GET /state`, `/entities`, `/landmarks`, `/api/icons`.
 
 ## Download (no build required)
@@ -122,7 +124,7 @@ To **exit**: right-click the **POE2Radar system-tray icon → Exit**, or press *
 console window).
 
 Hotkeys default to **F2** toggle the independent radar map, **F3** add the nearest route target,
-**F4** clear routes, **F5** toggle current layer / full map, **F8** toggle auto-flask, **F9** quit, **F10** inspect an Atlas tile, and
+**F4** clear routes, **F5** toggle current layer / full map, **F9** quit, **F10** inspect an Atlas tile, and
 **F12** open the dashboard. They can be edited in the dashboard's Settings tab; duplicate assignments are rejected and accepted changes apply immediately. Expedition planning uses NumPad 5 by default. The radar map
 stays centered and ignores the in-game map toggle, zoom, and pan; dashboard calibration defaults to
 0.5 scale and zero offset, using a fixed reference zoom to preserve the prior projection size.
@@ -153,7 +155,7 @@ Three projects:
 - `src/POE2Radar.Core` — memory plumbing (`OpenProcess` + `ReadProcessMemory`), the PoE2 offset
   table (`Game/Poe2Offsets.cs`), and the live read layer (`Game/Poe2Live.cs`).
 - `src/POE2Radar.Overlay` — the radar `.exe`: attaches, AOB-resolves the game roots, runs the tick
-  loop, renders the Direct2D overlay, serves the API, and handles auto-flask input.
+  loop, renders the Direct2D overlay, and serves the API.
 - `src/POE2Radar.Research` — dev-time offset discovery/validation tools (AOB scan, HP value-scan,
   entity/tile/UI probes, an area-change watcher). Never linked into the overlay binary.
 

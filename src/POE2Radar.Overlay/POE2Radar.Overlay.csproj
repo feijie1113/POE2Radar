@@ -26,12 +26,14 @@
 
   <PropertyGroup>
     <!-- Keep the upstream base intact. Only the fork revision changes between upstream releases. -->
-    <ForkRevision>6</ForkRevision>
+    <ForkRevision>7</ForkRevision>
     <Version>$(Version).$(ForkRevision)</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="MarketAndAtlas" />
+    <!-- Display-only fork. Keep the upstream input helper out of the binary. -->
+    <Compile Remove="Input/SendInputNative.cs" />
     <EmbeddedResource Include="Web\DashboardLocalization.js" />
     <EmbeddedResource Include="Web\default_watched.json" />
     <EmbeddedResource Include="Web\DashboardTranslations.zh-TW.json" LogicalName="POE2Radar.Overlay.Web.DashboardTranslations.zh-TW.json" WithCulture="false" />

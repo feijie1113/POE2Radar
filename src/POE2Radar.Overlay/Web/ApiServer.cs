@@ -251,7 +251,7 @@ public sealed class ApiServer : IDisposable
                         name = Poe2Live.IsSupplyChest(e.Metadata) ? Poe2Live.SupplyChestName : EntityNameResolver.Shared.ResolveOrShorten(e.Metadata),
                         poi = e.Poi, iconComplete = e.IconComplete, opened = e.Opened, reaction = e.Reaction, friendly = e.IsFriendly, rarity = e.Rarity.ToString(),
                         mods = e.ModList, itemArt = e.ItemArt, itemName = e.ItemName,
-                        x = e.Grid.X, y = e.Grid.Y, hpCur = e.HpCur, hpMax = e.HpMax,
+                        x = e.Grid.X, y = e.Grid.Y, hpCur = e.HpCur, hpMax = e.HpMax, currentDecay = e.CurrentDecay,
                         alive = e.HpMax <= 0 || e.HpCur > 0,
                         dist = (int)Dist(e.Grid, s.Player),
                     });
@@ -566,6 +566,7 @@ public sealed class ApiServer : IDisposable
         sekhemasAdvisorEnabled = _settings.SekhemasAdvisorEnabled,
         sekhemasProfile = _settings.SekhemasProfile,
         showTerrain = _settings.ShowTerrain,
+        showDecay = _settings.ShowDecay,
         showPlayerBlip = _settings.ShowPlayerBlip,
         fpsCap = _settings.FpsCap,
         hpBarNormal = _settings.HpBarNormal,
@@ -673,6 +674,7 @@ public sealed class ApiServer : IDisposable
                 case "sekhemasProfile" when p.Value.ValueKind == JsonValueKind.String && p.Value.GetString() is { } profile &&
                     Enum.TryParse<SekhemasAdvisor.Profile>(profile, true, out var parsed) && Enum.IsDefined(parsed):
                     _settings.SekhemasProfile = parsed.ToString(); applied.Add(p.Name); break;
+                case "showDecay" when TryBool(p.Value, out var b): _settings.ShowDecay = b; applied.Add(p.Name); break;
                 case "showTerrain" when TryBool(p.Value, out var b): _settings.ShowTerrain = b; applied.Add(p.Name); break;
                 case "showPlayerBlip" when TryBool(p.Value, out var b): _settings.ShowPlayerBlip = b; applied.Add(p.Name); break;
                 case "fpsCap" when TryInt(p.Value, out var n): _settings.FpsCap = Math.Clamp(n, 15, 360); applied.Add(p.Name); break;

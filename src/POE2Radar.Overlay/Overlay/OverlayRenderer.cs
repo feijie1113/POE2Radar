@@ -127,6 +127,7 @@ public sealed partial class OverlayRenderer : IDisposable
                 // The navigation-menu widget is ALWAYS interactive in-game (map open or not). It
                 // (re)builds _legendRowRects, so it must run last; nothing else touches those rects now.
                 DrawNavMenu(rt, ctx);
+                DrawDecay(rt, ctx);
             }
             else
             {

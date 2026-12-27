@@ -18,7 +18,6 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 using var window = OverlayWindow.Create();
 bool pinned = pidIndex >= 0;
 int pid = pinned ? int.Parse(args[pidIndex + 1]) : 0;
-bool inputEnabled = !args.Contains("--no-input");
 Console.WriteLine("Waiting for PoE2. Use tray Exit or Ctrl+C to quit.");
 
 bool Wait(int milliseconds)
@@ -57,7 +56,7 @@ return SessionLoop.Run(pinned, Wait, () =>
     if (process.HasExited) return SessionResult.Disconnected;
     if (slot == 0) return SessionResult.Quit;
 
-    using var app = new RadarApp(window, process, reader, slot, inputEnabled);
+    using var app = new RadarApp(window, process, reader, slot);
     Console.WriteLine("Radar running. F12 opens the dashboard.");
     return app.Run(stop.Token) ? SessionResult.Disconnected : SessionResult.Quit;
 });

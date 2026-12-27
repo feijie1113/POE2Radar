@@ -1,4 +1,5 @@
 using System.Numerics;
+using Live = POE2Radar.Core.Game.Poe2Live;
 using WorldPoint = POE2Radar.Core.Game.Vector3;
 using System.Text.Json;
 using POE2Radar.Overlay;
@@ -81,6 +82,34 @@ internal static class ForkChecks
         Check(s.Terrain.RainbowOutline && Poll(5100) == 900, "Returning with multiply always animates");
     }
 
+    private static void CheckDecay()
+    {
+        Check(typeof(RadarSettings).Assembly.GetType("POE2Radar.Overlay.Input.SendInputNative") == null,
+            "No flask input helper in the overlay binary");
+        Check(new RadarSettings().ShowDecay, "Highest Decay enabled by default");
+        Check(Live.FindDecay([100, 27467, 27467, 12345]) == 12345 && Live.FindDecay([100, 27467]) == 0,
+            "Read the stat value, never confuse an unrelated value for its key");
+        Check(Live.FindDecay([]) == null && Live.FindDecay([27467]) == null &&
+            Live.FindDecay([27467, -10]) == null, "Invalid Decay is unavailable");
+
+        float[] matrix = [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1];
+        var mob = new Live.EntityDot(7, 0, default, default, Live.EntityCategory.Monster, "test", 10, 100,
+            false, 0, Live.Rarity.Normal, false) { CurrentDecay = 260 };
+        var top = mob with { Id = 4, CurrentDecay = 1370, World = new WorldPoint { X = .5f } };
+        var hidden = mob with { CurrentDecay = 9000 };
+        var result = OverlayRenderer.HighestDecay([mob, top, hidden with { HpCur = 0 },
+            hidden with { Reaction = 1 }, hidden with { Category = Live.EntityCategory.Player },
+            hidden with { World = new WorldPoint { X = 2 } }, hidden with { World = new WorldPoint { Y = float.NaN } }],
+            matrix, 100, 100);
+        Check(result.Amount == 1370 && result.Pixel == new Vector2(75, 50), "Highest visible hostile, not sum");
+        var tie = top with { Id = 3, World = default };
+        Check(OverlayRenderer.HighestDecay([tie, top], matrix, 100, 100) ==
+              OverlayRenderer.HighestDecay([top, tie], matrix, 100, 100), "Stable tie");
+        Check(OverlayRenderer.HighestDecay([mob, top with { HpCur = 0 }], matrix, 100, 100).Amount == 260 &&
+              OverlayRenderer.HighestDecay([mob with { CurrentDecay = null }], matrix, 100, 100).Amount == 0 &&
+              OverlayRenderer.HighestDecay([top], null, 100, 100).Amount == 0, "Never retain a stale maximum");
+    }
+
     private static void CheckSessionLoop()
     {
         var sessions = new Queue<SessionResult>(new[] { SessionResult.Unavailable,
@@ -160,6 +189,7 @@ internal static class ForkChecks
         }
         finally { directory.Delete(recursive: true); }
 
+        CheckDecay();
         CheckSessionLoop();
         CheckPositionRecovery();
         TerrainOutlineChecks.Run();

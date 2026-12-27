@@ -4,7 +4,6 @@ using NumVec2 = System.Numerics.Vector2;
 using POE2Radar.Core;
 using POE2Radar.Core.Game;
 using POE2Radar.Overlay.Config;
-using POE2Radar.Overlay.Input;
 using POE2Radar.Overlay.Items;
 using POE2Radar.Overlay.Native;
 using POE2Radar.Overlay.Navigation;
@@ -247,16 +246,9 @@ public sealed class RadarApp : IDisposable
     private nint _gameHwnd;
     private volatile bool _shutdown;
 
-    // ── Auto-flask. Foreground + in-game gated; F8 master kill-switch.
-    //    Flask keys are configurable in RadarSettings (LifeKey/ManaKey). ──
-    private bool _autoFlask;                               // restored from settings in ctor; toggle with F8
-    private readonly bool _inputEnabled;
-    private DateTime _lifeFiredAt = DateTime.MinValue, _manaFiredAt = DateTime.MinValue;
-    private DateTime _nextToggleAt = DateTime.MinValue;
     private DateTime _nextPathKeyAt = DateTime.MinValue;
     private DateTime _nextBrowserAt = DateTime.MinValue;
     private float _hpPct = 100f, _manaPct = 100f, _esPct = 100f;
-    private string _flaskNote = "";
     private string _charName = "";   // render thread (RadarState.CharName); area code comes from the snapshot
     private nint _charNameFor;   // local-player ptr the cached _charName was read for (re-read only on change)
     private float[]? _cameraMatrix;
@@ -315,13 +307,11 @@ public sealed class RadarApp : IDisposable
 
     public void RequestShutdown() => _shutdown = true;
 
-    public RadarApp(OverlayWindow window, ProcessHandle process, MemoryReader reader, nint gameStateSlot, bool inputEnabled = true)
+    public RadarApp(OverlayWindow window, ProcessHandle process, MemoryReader reader, nint gameStateSlot)
     {
         _process = process;
         _reader = reader;
         _settings = RadarSettings.Load();
-        _inputEnabled = inputEnabled;
-        _autoFlask = inputEnabled && _settings.AutoFlaskEnabled;
         Console.WriteLine($"Settings: {RadarSettings.FilePath}");
         Console.WriteLine($"Entity names: {EntityNameResolver.Shared.Count} mappings; zones: {ZoneGuide.Shared.Count}");
         _live = new Poe2Live(reader, gameStateSlot);
@@ -1126,7 +1116,7 @@ public sealed class RadarApp : IDisposable
     }
 
     /// <summary>One RENDER frame (render thread): fast per-frame reads on the render reader stack
-    /// (player/vitals/camera/map + auto-flask + HP-bar live pos), then draw from the lock-free world
+    /// (player/vitals/camera/map + HP-bar live pos), then draw from the lock-free world
     /// snapshot. The heavy walk is on <see cref="WorldLoop"/>.</summary>
     private void Tick()
     {
@@ -1164,7 +1154,7 @@ public sealed class RadarApp : IDisposable
             // pointer changes (i.e. once per session), not every render frame.
             if (localPlayer != _charNameFor) { _charNameFor = localPlayer; _charName = _liveRender.PlayerName(localPlayer); }
             _cameraMatrix = _liveRender.CameraMatrix(inGameState);
-            TickAutoFlask(localPlayer);
+            UpdateVitals(localPlayer);
 
             // Refresh each HP-bar mob's live position + HP from the world tick's spec (which captured the
             // mob's Render/Life component addresses) using the RENDER reader — so bars track moving mobs
@@ -1271,7 +1261,7 @@ public sealed class RadarApp : IDisposable
 
         var trial = worldFresh && _settings.SekhemasAdvisorEnabled && _sekhemasRender is { } sekhemas && sekhemas.AreaHash == _areaHash ? sekhemas : null;
         _state = new RadarState(inGame, snap.AreaHash, snap.AreaLevel, map.IsVisible, map.Zoom, player,
-            snap.Entities, snap.Landmarks, _hpPct, _manaPct, _esPct, _autoFlask, _flaskNote,
+            snap.Entities, snap.Landmarks, _hpPct, _manaPct, _esPct, false, "disabled",
             snap.AreaCode, _charName, snap.CharLevel, _worldMs, _renderMs, mr.Markers, _fps,
             ex.Open, ex.Summary, ex.Offered, ex.Wanted, ex.HaveQty, ex.FillNote,
             trial?.Plan, trial?.Markers.Count ?? 0);
@@ -1295,7 +1285,7 @@ public sealed class RadarApp : IDisposable
             HpPct: _hpPct,
             ManaPct: _manaPct,
             EsPct: _esPct,
-            FlaskNote: _flaskNote,
+            FlaskNote: "disabled",
             AreaCode: snap.AreaCode,
             CharLevel: snap.CharLevel,
             CameraMatrix: _cameraMatrix,
@@ -1316,6 +1306,7 @@ public sealed class RadarApp : IDisposable
             Styles: _settings.Styles,
             HpBars: _settings.HpBars,
             HpBarTargets: hpTargets,
+            ShowDecay: _settings.ShowDecay,
             TerrainStyle: _settings.Terrain,
             OutlineTimeMs: _adjustments.OutlineTimeMs,
             ItemLabels: itemLabels,
@@ -1433,6 +1424,8 @@ public sealed class RadarApp : IDisposable
         _charLevel = _live.PlayerLevel(localPlayer);   // changes ~never; 30 Hz is plenty
         _terrain ??= _live.Terrain(areaInstance);
         _entities = _live.Entities(areaInstance, localPlayer);
+        if (_settings.ShowDecay)
+            _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
             _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity);
         // Read encounter observations before display filtering, so hidden markers remain usable by the planner.
@@ -2228,52 +2221,10 @@ public sealed class RadarApp : IDisposable
         return 0xFFFFFFFFu;
     }
 
-    /// <summary>
-    /// Auto-flask: press the life/mana flask key when the corresponding pool drops below its
-    /// threshold. Hard-gated: enabled + PoE2 is the foreground window + per-flask cooldown.
-    /// The life flask's trigger pool is selectable (LifeFlaskMode): Health%, Energy Shield%, or
-    /// Either — ES is ignored on builds with no ES pool, so "Either" is safe for a pure-life build.
-    /// </summary>
-    private void TickAutoFlask(nint localPlayer)
+    private void UpdateVitals(nint localPlayer)
     {
-        // No plausible vitals read (Life component missing, or vital offsets drifted past the auto-
-        // relocation's reach): DON'T fire — firing on unknown HP would either spam or never trigger.
-        // Surface it so a post-patch break is visible instead of silently "armed but never fires".
-        if (_liveRender.PlayerVitals(localPlayer) is not { } v)
-        {
-            _flaskNote = "paused (vitals unreadable — offsets may have drifted)";
-            return;
-        }
+        if (_liveRender.PlayerVitals(localPlayer) is not { } v) return;
         _hpPct = v.HpPct; _manaPct = v.ManaPct; _esPct = v.EsPct;
-
-        if (!_autoFlask) { _flaskNote = _inputEnabled ? "OFF" : "OFF (research mode)"; return; }
-        if (v.HpCur <= 0) { _flaskNote = "paused (character dead)"; return; }
-        if (GetForegroundWindow() != _gameHwnd) { _flaskNote = "paused (PoE2 not focused)"; return; }
-        _flaskNote = "armed";
-
-        // Which pool(s) the single life-flask key watches. ES only participates when a real ES pool is
-        // present (HasEs) — a build with no shield never trips the ES branch even in "Either" mode.
-        var hpLow = v.HpPct < _settings.LifeThresholdPct;
-        var esLow = v.HasEs && v.EsPct < _settings.EsThresholdPct;
-        var (lifeTrigger, lifeReason) = _settings.LifeFlaskMode switch
-        {
-            "EnergyShield" => (esLow, $"es@{v.EsPct:F0}%"),
-            "Either"       => (hpLow || esLow, hpLow ? $"life@{v.HpPct:F0}%" : $"es@{v.EsPct:F0}%"),
-            _              => (hpLow, $"life@{v.HpPct:F0}%"), // "Health" (default)
-        };
-
-        var now = DateTime.UtcNow;
-        if (lifeTrigger && now - _lifeFiredAt >= TimeSpan.FromMilliseconds(_settings.LifeCooldownMs))
-        {
-            _flaskNote = SendInputNative.TryTap((ushort)_settings.LifeKey) ? lifeReason : "life input failed";
-            _lifeFiredAt = now;
-        }
-        if (v.ManaPct < _settings.ManaThresholdPct &&
-            now - _manaFiredAt >= TimeSpan.FromMilliseconds(_settings.ManaCooldownMs))
-        {
-            _flaskNote = SendInputNative.TryTap((ushort)_settings.ManaKey) ? $"mana@{v.ManaPct:F0}%" : "mana input failed";
-            _manaFiredAt = now;
-        }
     }
 
     /// <summary>Poll configurable overlay hotkeys and fixed NumPad radar adjustments.
@@ -2301,15 +2252,6 @@ public sealed class RadarApp : IDisposable
         }
         _layerKeyDown = layerDown ? layerKey : 0;
 
-        // F8 master kill-switch for auto-flask (debounced).
-        if (_inputEnabled && Down(_settings.AutoFlaskToggleKey) && DateTime.UtcNow >= _nextToggleAt)
-        {
-            _autoFlask = !_autoFlask;
-            _nextToggleAt = DateTime.UtcNow.AddMilliseconds(300);
-            _settings.AutoFlaskEnabled = _autoFlask;   // persist so the choice survives a restart
-            _settings.Save();
-            Console.WriteLine($"\nAuto-flask: {(_autoFlask ? "ON" : "OFF")}");
-        }
         // F9 quits the overlay (besides the tray-icon Exit).
         if (Down(_settings.QuitKey)) { Console.WriteLine("\nQuit hotkey — exiting."); RequestShutdown(); }
 

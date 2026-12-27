@@ -87,6 +87,7 @@ public sealed partial class Poe2Live
 
         /// <summary>Monsters are "alive" only with positive HP; non-life entities are always shown.</summary>
         public bool IsAlive => HpMax <= 0 || HpCur > 0;
+        public int? CurrentDecay { get; init; }
         public bool HasLife => HpMax > 0;
         /// <summary>GameHelper2 rule: friendly when (Reaction &amp; 0x7F) == 1.</summary>
         public bool IsFriendly => (Reaction & 0x7F) == 1;
@@ -383,6 +384,7 @@ public sealed partial class Poe2Live
     {
         if (areaInstance != _entCacheKey)
         {
+            _decayCache.Clear();
             _renderAddr.Clear(); _lifeAddr.Clear(); _lifeRetryAt.Clear(); _posAddr.Clear(); _ompAddr.Clear(); _chestAddr.Clear(); _shrineAddr.Clear();
             _category.Clear(); _meta.Clear(); _iconAddr.Clear(); _campaignIconIds.Clear(); _rarity.Clear(); _mods.Clear(); _itemIdent.Clear(); _idAt.Clear();
             _entCacheKey = areaInstance;
@@ -461,6 +463,7 @@ public sealed partial class Poe2Live
     /// (the std::map key id no longer matches). Forces a fresh component re-resolve next read.</summary>
     private void EvictEntity(nint entity)
     {
+        _decayCache.Remove(entity);
         _renderAddr.Remove(entity); _lifeAddr.Remove(entity); _lifeRetryAt.Remove(entity); _posAddr.Remove(entity);
         _ompAddr.Remove(entity); _chestAddr.Remove(entity); _shrineAddr.Remove(entity); _category.Remove(entity);
         _meta.Remove(entity); _iconAddr.Remove(entity); _rarity.Remove(entity); _mods.Remove(entity); _itemIdent.Remove(entity);

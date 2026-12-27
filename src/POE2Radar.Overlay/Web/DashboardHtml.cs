@@ -403,7 +403,6 @@ internal static class DashboardHtml
       <div class="kv"><span>Area code</span><span id="kArea">—</span></div>
       <div class="kv"><span>Act / Level</span><span id="kAlvl">—</span></div>
       <div class="kv"><span>Map open</span><span id="kMap">—</span></div>
-      <div class="kv"><span>Auto-flask</span><span id="kFlask">—</span></div>
       <div id="zoneNotes" class="znotes" hidden></div>
 
       <div class="sect">Census</div>
@@ -658,6 +657,8 @@ internal static class DashboardHtml
           </div>
           <div class="card">
             <h3>Radar Display</h3>
+            <div class="row"><div class="rl">Highest Decay<small>Mark the visible enemy with the most Decay. Display only.</small></div>
+              <label class="sw"><input type="checkbox" data-set="showDecay"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Show terrain<small>walkable-terrain bitmap</small></div>
               <label class="sw"><input type="checkbox" data-set="showTerrain"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Current layer only<small>Switch between the connected area and the full radar without changing zoom or position.</small></div>
@@ -796,36 +797,11 @@ internal static class DashboardHtml
             <div class="row"><div class="rl">Toggle current layer / full map</div><input class="numin hotkeyin" maxlength="3" data-set="radarLayerKey"></div>
             <div class="row"><div class="rl">Add nearest route target</div><input class="numin hotkeyin" maxlength="3" data-set="addNearestKey"></div>
             <div class="row"><div class="rl">Clear route targets</div><input class="numin hotkeyin" maxlength="3" data-set="clearPathsKey"></div>
-            <div class="row"><div class="rl">Toggle auto-flask</div><input class="numin hotkeyin" maxlength="3" data-set="autoFlaskToggleKey"></div>
             <div class="row"><div class="rl">Quit overlay</div><input class="numin hotkeyin" maxlength="3" data-set="quitKey"></div>
             <div class="row"><div class="rl">Inspect Atlas tile</div><input class="numin hotkeyin" maxlength="3" data-set="atlasInspectKey"></div>
             <div class="row"><div class="rl">Open dashboard</div><input class="numin hotkeyin" maxlength="3" data-set="dashboardKey"></div>
             <div class="row"><div class="rl hint-row">Enter F1–F12, A–Z, or 0–9. Duplicate keys and the fixed radar NumPad keys are rejected; accepted changes take effect immediately.</div></div>
             <div class="row"><div class="rl hint-row" id="hotkeyStatus" role="status" hidden></div></div>
-          </div>
-          <div class="card">
-            <h3>Auto-Flask</h3>
-            <div class="row"><div class="rl">Life flask triggers on<small>which pool the life flask key watches &mdash; ES is ignored if your build has none</small></div>
-              <select class="numin selin" data-set="lifeFlaskMode">
-                <option value="Health">Health %</option>
-                <option value="EnergyShield">Energy Shield %</option>
-                <option value="Either">Either (HP or ES)</option>
-              </select></div>
-            <div class="row"><div class="rl">Life threshold %<small>tap life flask below this Life %</small></div>
-              <input class="numin" type="number" step="1" min="0" max="100" data-set="lifeThresholdPct"></div>
-            <div class="row"><div class="rl">ES threshold %<small>tap life flask below this Energy Shield % (ES / Either modes)</small></div>
-              <input class="numin" type="number" step="1" min="0" max="100" data-set="esThresholdPct"></div>
-            <div class="row"><div class="rl">Mana threshold %<small>tap mana flask below this Mana %</small></div>
-              <input class="numin" type="number" step="1" min="0" max="100" data-set="manaThresholdPct"></div>
-            <div class="row"><div class="rl">Life flask key</div>
-              <input class="numin keyin" type="text" maxlength="1" data-set="lifeKey"></div>
-            <div class="row"><div class="rl">Mana flask key</div>
-              <input class="numin keyin" type="text" maxlength="1" data-set="manaKey"></div>
-            <div class="row"><div class="rl">Life cooldown<small>min ms between life taps</small></div>
-              <input class="numin" type="number" step="100" min="0" data-set="lifeCooldownMs"></div>
-            <div class="row"><div class="rl">Mana cooldown<small>min ms between mana taps</small></div>
-              <input class="numin" type="number" step="100" min="0" data-set="manaCooldownMs"></div>
-            <div class="row"><div class="rl hint-row">The configured auto-flask shortcut toggles this feature in-game. Status: <span id="flaskState">&mdash;</span></div></div>
           </div>
         </div>
         <div style="margin-top:18px; height:14px"><span class="saved" id="savedMsg">&#10003; saved to config</span></div>
@@ -2109,8 +2085,6 @@ function renderState(){
   const act=s.areaAct||0;
   $('#kAlvl').textContent=(act?'Act '+act+' · ':'')+(s.areaLevel?('lvl '+s.areaLevel):'—');
   $('#kMap').textContent=s.mapVisible?'yes':'no';
-  $('#kFlask').textContent=(s.autoFlask?'on':'off')+(s.flask?' · '+s.flask:'');
-  const fs=$('#flaskState'); if(fs) fs.textContent=(s.autoFlask?'ON':'OFF')+(s.flask?' · '+s.flask:'');
   $('#cEnt').textContent=s.entityCount||0;
   $('#cPoi').textContent=s.poiCount||0;
   $('#cMon').textContent=(s.counts&&s.counts.Monster)||0;

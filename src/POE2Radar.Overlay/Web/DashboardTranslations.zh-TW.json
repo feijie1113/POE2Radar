@@ -258,6 +258,8 @@
   "Uses a fixed 0.5 reference zoom; in-game map zoom and pan do not affect the radar.": "雷達固定以 0.5 倍遊戲地圖縮放作為投影基準；遊戲內地圖縮放或平移不會改變雷達。",
   "Radar map opacity": "雷達地圖透明度",
   "100% = fully visible": "100% = 完全不透明",
+  "Highest Decay": "最高腐蝕層數",
+  "Mark the visible enemy with the most Decay. Display only.": "只標示畫面中腐蝕層數最高的敵人，需手動引爆。",
   "Rainbow outline": "彩虹輪廓",
   "Rainbow colors": "彩虹顏色",
   "Hue and saturation": "色相與飽和度",
