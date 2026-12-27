@@ -172,6 +172,7 @@ public sealed class RadarApp : IDisposable
     private int _layerKeyDown;
     private DateTime _nextRadarToggleAt = DateTime.MinValue;
     private readonly RadarAdjustments _adjustments = new();
+    private readonly HazardTracker _hazards = new();
     private readonly WaystoneCheck _waystones = new();
     private readonly Task<UpstreamReleaseInfo?> _upstreamRelease = UpstreamReleaseChecker.CheckAsync();
     private int _expHotkeyDown;
@@ -228,7 +229,8 @@ public sealed class RadarApp : IDisposable
         IReadOnlyList<LegendEntry> Legend,
         IReadOnlyList<string> SelectedSnapshot,
         CampaignMapMarkers? CampaignMarkers = null,
-        RadarLayer? Layer = null)
+        RadarLayer? Layer = null,
+        HazardWarning? Hazard = null)
     {
         public static readonly WorldSnapshot Empty = new(
             false, 0, 0, "", 0, Array.Empty<Poe2Live.EntityDot>(), Array.Empty<Poe2Live.Landmark>(), null,
@@ -1314,6 +1316,7 @@ public sealed class RadarApp : IDisposable
             HpBars: _settings.HpBars,
             HpBarTargets: hpTargets,
             ShowDecay: _settings.ShowDecay,
+            Hazard: worldFresh && _settings.HazardMode != "Off" ? snap.Hazard : null,
             TerrainStyle: _settings.Terrain,
             OutlineTimeMs: _adjustments.OutlineTimeMs,
             ItemLabels: itemLabels,
@@ -1431,6 +1434,7 @@ public sealed class RadarApp : IDisposable
         _charLevel = _live.PlayerLevel(localPlayer);   // changes ~never; 30 Hz is plenty
         _terrain ??= _live.Terrain(areaInstance);
         _entities = _live.Entities(areaInstance, localPlayer);
+        var hazard = _hazards.Pick(_entities, player, areaHash, _settings.HazardMode);
         if (_settings.ShowDecay)
             _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
@@ -1575,7 +1579,7 @@ public sealed class RadarApp : IDisposable
 
         // Publish the whole immutable world snapshot atomically for the render thread.
         _world = new WorldSnapshot(true, areaHash, areaLevel, areaCode, _charLevel,
-            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer);
+            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer, hazard);
     }
 
     /// <summary>

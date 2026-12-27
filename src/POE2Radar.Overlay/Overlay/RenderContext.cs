@@ -210,6 +210,7 @@ public sealed record RenderContext(
     // Monster HP bars: style decided at world rate, position/HP refreshed live each render frame so bars
     // track moving mobs smoothly. Null/empty → none. Replaces the old per-frame resolve over all entities.
     IReadOnlyList<HpBarTarget>? HpBarTargets,
+    HazardWarning? Hazard,
     bool ShowDecay,
     // Walkable-terrain bitmap colors/transparency (mirrored from RadarSettings).
     TerrainSettings TerrainStyle,
