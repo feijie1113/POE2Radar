@@ -6,7 +6,7 @@ using POE2Radar.Overlay.Native;
 
 namespace POE2Radar.Overlay;
 
-internal sealed record WaystoneReport(string Title, string[] Block, string[] Warn, string[] Prefer, bool Unknown);
+internal sealed record WaystoneReport(string Title, string[] Block, string[] Warn, string[] Prefer, bool Unknown, (string Badge, string Color)? Score = null);
 
 internal sealed class WaystoneCheck
 {
@@ -35,7 +35,9 @@ internal sealed class WaystoneCheck
 
         string[] Hits(string terms) => WaystoneProfile.Terms(terms)
             .Where(t => mods.Any(l => l.Contains(t, StringComparison.OrdinalIgnoreCase))).ToArray();
-        return new(title, Hits(profile.Block), Hits(profile.Warn), Hits(profile.Prefer), false);
+        StoneScore.Parse(profile.Rules, out var rules);
+        var score = rules?.FromCopy(mods);
+        return new(title, Hits(profile.Block), Hits(profile.Warn), Hits(profile.Prefer), false, score);
     }
 
     // InspectItem yields internal IDs and English lines. Secondary stats carry
@@ -62,18 +64,35 @@ internal sealed class WaystoneCheck
         _ => null
     };
 
-    internal static (string Badge, string Color) BatchMark(Poe2Live.ItemDetails item, WaystoneProfile profile)
+    internal static (string Badge, string Color) BatchMark(Poe2Live.ItemDetails item, WaystoneProfile profile,
+        StoneScore? rules = null)
     {
         var lines = new List<string>();
+        int[]? totals = rules == null ? null : new int[5];
+        bool hasReward = false;
         bool incomplete = !item.Identified || item.Mods.Count == 0;
         foreach (var mod in item.Mods)
         {
             lines.AddRange(mod.TranslatedLines);
             var stats = ItemModTranslator.Shared.StatIdsFor(mod.ModId);
             if (stats == null) { incomplete = true; continue; }
-            foreach (var stat in stats)
-                if (Alias(stat) is { } text) lines.Add(text);
+            for (int i = 0; i < stats.Length; i++)
+            {
+                if (Alias(stats[i]) is { } text) lines.Add(text);
+                if (totals == null) continue;
+                int index = StoneScore.Stat(stats[i]);
+                if (index < 0) continue;
+                if (i >= mod.Values.Count || mod.Values[i] is < -1000 or > 1000)
+                {
+                    incomplete = true;
+                    continue;
+                }
+                totals[index] += mod.Values[i];
+                hasReward = true;
+            }
         }
+        if (rules != null)
+            return incomplete || !hasReward ? ("?", "#D0D5DD") : rules.Rate(totals!, lines);
         bool Match(string terms) => WaystoneProfile.Terms(terms).Any(t =>
             lines.Any(l => l.Contains(t, StringComparison.OrdinalIgnoreCase)));
         if (Match(profile.Block)) return ("X", "#FF6262");

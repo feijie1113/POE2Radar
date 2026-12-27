@@ -779,11 +779,15 @@ public sealed partial class OverlayRenderer : IDisposable
             if (slot.CornerOnly)
             {
                 if (slot.W < 18 || slot.H < 18) continue;
-                var chip = new Vortice.RawRectF(slot.X+2, slot.Y+2, slot.X+18, slot.Y+18);
+                float chipWidth = 9 + slot.Badge.Length * 7;
+                if (slot.W < chipWidth + 2) continue;
+                var chip = new Vortice.RawRectF(slot.X+2, slot.Y+2, slot.X+2+chipWidth, slot.Y+18);
+                var fill = _bStyle.Color;
                 rt.FillRectangle(chip, _bStyle);
-                _bStyle.Color = new Color4(.03f, .03f, .04f, 1f);
+                var ink = fill.R * .299f + fill.G * .587f + fill.B * .114f > .53f ? .025f : 1f;
+                _bStyle.Color = new Color4(ink, ink, ink, 1f);
                 rt.DrawRectangle(chip, _bStyle, 1f);
-                rt.DrawText(slot.Badge, _tf!, new Rect(chip.Left+4, chip.Top, 12, 16), _bStyle, DrawTextOptions.Clip);
+                rt.DrawText(slot.Badge, _tf!, new Rect(chip.Left+4, chip.Top, chipWidth-4, 16), _bStyle, DrawTextOptions.Clip);
                 continue;
             }
             rt.DrawRectangle(inner, _bStyle, 2f);

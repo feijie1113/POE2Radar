@@ -117,6 +117,10 @@ internal static class DashboardHtml
   #ws .ws-top,#ws .ws-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   #ws .ws-top{margin-bottom:18px}
   #ws .ws-actions{margin:12px 0}
+  #ws #wsRules{min-height:21em;font:14px/1.55 Consolas,monospace}
+  #ws .ws-chip{display:inline-block;padding:3px 10px;border-radius:5px;font-weight:700}
+  #ws #wsBands{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  #ws #wsError{color:#ff998a}
   #ws button,#ws input:not([type=checkbox]),#ws select,#ws textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:4px;padding:9px 12px;background:#100e0b;color:var(--ink)}
   #ws button{cursor:pointer;color:var(--gold-bright)}
   #ws #wsSave{background:var(--gold-bright);color:#221705;font-weight:bold}
@@ -678,6 +682,19 @@ internal static class DashboardHtml
             <button id="wsNew">複製方案</button><button id="wsDelete">刪除方案</button>
             <button id="wsSave">儲存並套用</button>
           </div>
+          <div class="ws-cols">
+            <div>
+              <label for="wsRules">偏好評分 · 每個方案獨立保存</label>
+              <textarea id="wsRules" spellcheck="false" maxlength="4000" placeholder="貼上評分文字，留空沿用原本的關鍵字角標"></textarea>
+            </div>
+            <div>
+              <div class="ws-actions"><button id="wsExample">載入黑武僧範例</button><button data-wscopy="wsRules">複製評分文字</button></div>
+              <p>五項權重都要填，不計分填 0。每 1% 乘以權重，再加減命中的詞綴分數，每個關鍵字只計一次。建議使用繁中短詞，批量檢查僅支援已知對照及英文詞綴。</p>
+              <p>顏色使用 #RRGGBB，數字為該顏色的最低分，須包含 0。總分四捨五入至 0–999。以 # 開頭的行是註解。</p>
+              <div id="wsBands"></div><p id="wsError" role="alert"></p>
+              <p>啟用評分後，背包與倉庫角標改為彩色分數。下方關鍵字仍用於單張提醒與搜尋，不影響分數。</p>
+            </div>
+          </div>
           <p>每行一個關鍵字，使用遊戲實際文字，不含變動數字。未命中不代表安全。預設為繁中範例，可改成簡中或英文。切換方案後按儲存才會生效。</p>
           <div class="ws-cols">
             <label style="color:#ff9283">避開 · 命中任一條即警告<textarea id="wsBlock" maxlength="2000"></textarea></label>
@@ -697,6 +714,7 @@ internal static class DashboardHtml
           <h3>詞綴試配</h3>
           <p>貼上遊戲複製的物品文字，檢查關鍵字是否匹配。文字只留在本頁。</p>
           <textarea id="wsPaste" placeholder="在此貼上物品文字"></textarea>
+          <div id="wsScore" aria-live="polite"></div>
           <p id="wsPreview" aria-live="polite"></p>
         </div>
       </section>
@@ -1067,8 +1085,59 @@ function wsQueries(profile,all){
   return [safe,wanted?[safe,wanted].filter(Boolean).join(' '):''];
 }
 let wsConfig=null, wsLoading=false;
+const wsExample='怪群大小=1\n怪物效能=0.5\n物品稀有度=0.45\n怪物稀有度=0.4\n換界石掉落機率=0.03\n詞綴 異常狀態門檻=-5\n詞綴 時空鎖鏈=-2\n顏色 0=#CBD5E1\n顏色 20=#67C8FF\n顏色 30=#56E69B\n顏色 40=#D594FF\n顏色 50=#FFD454';
+function wsScoreCopy(raw,rules){
+  if(!rules || !/(換界石|换界石|引路石|地图石|地圖石|waystone)/i.test(raw) ||
+      /未鑑定|未鑒定|未鉴定|未辨識|unidentified/i.test(raw))return null;
+  const parts=raw.split(/^-{8,}\s*$/m);
+  if(parts.length<2)return null;
+  const lines=parts.slice(1).join('\n').split(/\r?\n/).map(l=>l.trim()).filter(l=>!/^(\{|Can be used|可用於|可用于)/i.test(l));
+  const keys=[['怪群大小','pack size'],['怪物效能','monster effectiveness'],['物品稀有度','item rarity'],['怪物稀有度','monster rarity'],['換界石掉落機率','换界石掉落机率','换界石掉落几率','地图石掉落几率','地圖石掉落機率','waystone drop chance']];
+  let sum=0;
+  const seen=new Set();
+  for(const line of lines){
+    const m=line.match(/^[■\s]*([^:：]+)[:：]\s*([+-]?\d{1,4})%/);
+    if(!m)continue;
+    const i=keys.findIndex(list=>list.includes(m[1].trim().toLowerCase()));
+    if(i<0)continue;
+    if(seen.has(i))return null;
+    seen.add(i);sum+=Number(m[2])*Math.round(rules.weights[i]*1000);
+  }
+  if(!seen.size)return null;
+  for(const [term,n] of Object.entries(rules.adjust))
+    if(lines.some(l=>l.toLowerCase().includes(term.toLowerCase())))sum+=Math.round(n*1000);
+  const score=Math.min(999,Math.max(0,Math.round(sum/1000)));
+  return [score,Object.entries(rules.colors).filter(([min])=>score>=Number(min)).pop()[1]];
+}
+let wsParsed=null,wsTimer,wsRevision=0;
+function wsChip(label,color){
+  const span=document.createElement('span');
+  span.className='ws-chip';span.textContent=label;span.style.backgroundColor=color;
+  const rgb=color.slice(1).match(/../g).map(x=>parseInt(x,16));
+  span.style.color=rgb[0]*.299+rgb[1]*.587+rgb[2]*.114>135?'#090909':'white';
+  return span;
+}
+function wsValidate(){
+  const id=++wsRevision,body=$('#wsRules').value;
+  clearTimeout(wsTimer);wsParsed=null;
+  $('#wsBands').replaceChildren();$('#wsError').textContent='';$('#wsScore').replaceChildren();
+  if(!body.trim())return;
+  wsTimer=setTimeout(async()=>{
+    try{
+      const r=await fetch('/api/waystone-rules',{method:'POST',body});
+      if(!r.ok)throw 0;
+      const {rules,error}=await r.json();
+      if(id!==wsRevision)return;
+      if(error){$('#wsError').textContent=error;return;}
+      wsParsed=rules;
+      for(const [min,c] of Object.entries(rules.colors))$('#wsBands').append(wsChip(min+' 分起',c));
+      wsPreview();
+    }catch{if(id===wsRevision)$('#wsError').textContent='無法驗證，請確認雷達正在執行';}
+  },240);
+}
 function wsShow(){
   const s=wsConfig,p=s.profiles[s.active];
+  $('#wsRules').value=p.rules||'';wsValidate();
   $('#wsOn').checked=s.enabled;
   $('#wsBatch').checked=s.batch;
   $('#wsPick').replaceChildren(...s.profiles.map((v,i)=>new Option(v.name,String(i))));
@@ -1087,6 +1156,13 @@ function wsPreview(){
     $('[data-wscopy="'+id+'"]').disabled=!v;
   }
   $('#wsHint').textContent=!queries?'搜尋詞請勿使用雙引號或驚嘆號。':queries.some(s=>s.length>50)?'搜尋式較長，請確認遊戲沒有截斷。':'';
+  const out=$('#wsScore'),sample=$('#wsPaste').value;
+  out.replaceChildren();
+  if(wsParsed&&sample.trim()){
+    const result=wsScoreCopy(sample,wsParsed);
+    if(result)out.append(wsChip(result[0]+' 分',result[1]));
+    else out.textContent='無法評分，請貼上完整已鑑定換界石';
+  }
   const raw=$('#wsPaste').value.toLowerCase().split(/[\r\n]+/);
   const text=raw.slice(Math.max(0,raw.findIndex(l=>l.startsWith('--------'))+1))
     .map(l=>l.trim()).filter(l=>!/^(\{|Can be used|可用於|可用于)/i.test(l));
@@ -1103,6 +1179,12 @@ async function loadWaystones(){
     wsConfig=(await getJSON('/api/settings')).waystones;
     wsShow();
     const dirty=()=>$('#wsMsg').textContent='尚未儲存';
+    $('#wsRules').oninput=e=>{wsConfig.profiles[wsConfig.active].rules=e.target.value;wsValidate();dirty();};
+    $('#wsExample').onclick=()=>{
+      const field=$('#wsRules');
+      if(field.value.trim()&&!confirm('以黑武僧範例取代目前的評分文字？'))return;
+      field.value=wsExample;field.dispatchEvent(new Event('input'));
+    };
     $('#wsBatch').onchange=e=>{wsConfig.batch=e.target.checked;dirty();};
     $('#wsOn').onchange=e=>{wsConfig.enabled=e.target.checked;dirty();};
     $('#wsPick').onchange=e=>{wsConfig.active=+e.target.value;wsShow();dirty();};
@@ -1125,6 +1207,16 @@ async function loadWaystones(){
       const bad=wsConfig.profiles.findIndex(p=>!p.name.trim()||[p.block,p.warn,p.prefer].some(s=>wsTerms(s).some(t=>t.length>64||/[\x00-\x1f]/.test(t))));
       if(bad>=0){$('#wsMsg').textContent='請檢查方案 '+(bad+1)+' 名稱及關鍵字（每行最多 64 字）';return;}
       const before=JSON.stringify(wsConfig);
+      for(const [i,p] of wsConfig.profiles.entries()){
+        if(!p.rules?.trim())continue;
+        try{
+          const r=await fetch('/api/waystone-rules',{method:'POST',body:p.rules});
+          if(!r.ok)throw 0;
+          const {error}=await r.json();
+          if(error){$('#wsMsg').textContent=p.name+' · '+error;return;}
+        }catch{$('#wsMsg').textContent='無法驗證方案';return;}
+      }
+      if(before!==JSON.stringify(wsConfig))return;
       $('#wsSave').disabled=true;
       const result=await saveSetting('waystones',wsConfig);
       $('#wsSave').disabled=false;

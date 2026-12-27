@@ -45,6 +45,8 @@ internal sealed class ItemPanelScanner : IDisposable
                 var scan = _reader.ScanOpenItemPanels(state, width, height, value,
                     stones.Batch || (value && valuation.IncludeInventory), highlight, ct, stones.Batch);
                 var marks = new List<ItemSlotHighlight>();
+                var profile = stones.Profiles[stones.Active];
+                StoneScore.Parse(profile.Rules, out var rules);
                 int ordinary = 0;
                 foreach (var slot in scan.Slots)
                 {
@@ -52,7 +54,7 @@ internal sealed class ItemPanelScanner : IDisposable
                         Poe2Live.IsWaystone(slot.Item.Metadata, slot.Item.BaseName))
                     {
                         if (!slot.InViewport) continue;
-                        var marker = WaystoneCheck.BatchMark(slot.Item, stones.Profiles[stones.Active]);
+                        var marker = WaystoneCheck.BatchMark(slot.Item, profile, rules);
                         marks.Add(new(slot.Element, slot.Item.ItemAddr, slot.X, slot.Y, slot.W, slot.H,
                             marker.Badge, marker.Color, CornerOnly: true));
                         continue;

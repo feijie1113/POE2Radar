@@ -259,6 +259,19 @@ public sealed class ApiServer : IDisposable
                 break;
             }
 
+            case "/api/waystone-rules":
+            {
+                if (ctx.Request.HttpMethod != "POST" || !IsLoopbackHost(ctx.Request) ||
+                    ctx.Request.ContentLength64 is < 0 or > 16384)
+                {
+                    Write(ctx, 400, "{}");
+                    break;
+                }
+                var error = StoneScore.Parse(ReadBody(ctx), out var rules);
+                Write(ctx, 200, JsonSerializer.Serialize(new { error, rules }, Json));
+                break;
+            }
+
             case "/api/settings":
             {
                 if (ctx.Request.HttpMethod == "GET")

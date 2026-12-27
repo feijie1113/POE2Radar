@@ -10,6 +10,11 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 ## Features
 
+- **Waystone scoring** — F12 → 地圖石 → 複製方案 → 載入黑武僧範例 → 儲存並套用.
+  Edit the five weights per percentage point, optional one-time keyword adjustments and color
+  thresholds. Scores round to 0–999. Blank text restores keyword badges. The F12 preview and Ctrl+C
+  use copied totals. Batch checks reconstruct known rolls and use translated lines and supported
+  aliases, so custom wording can differ. These are preferences, not predicted drop rates.
 - **Waystone batch check** — visible backpack and stash slots are marked automatically using the active
   F12 → 地圖石 profile. Red X takes priority over amber ! and green +. Gray . means no match and ?
   means unreadable or unidentified. Checks use English mod lines and common Traditional Chinese

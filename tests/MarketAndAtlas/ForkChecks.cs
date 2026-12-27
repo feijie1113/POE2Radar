@@ -110,6 +110,34 @@ internal static class ForkChecks
               english) is { Block.Length: 1, Prefer.Length: 1 }, "English deduplication");
         Check(WaystoneCheck.Analyze("物品类别: 引路石\n稀有度: 魔法\n引路石（等阶 9）\n--------\n怪物攻击速度提高",
               new("中文","攻击速度","","")) is { Block.Length: 1 }, "Simplified Chinese");
+        const string scoring = """
+            怪群大小=1
+            怪物效能=0.5
+            物品稀有度=0.45
+            怪物稀有度=0.4
+            換界石掉落機率=0.03
+            詞綴 異常狀態門檻=-5
+            詞綴 時空鎖鏈=-2
+            顏色 0=#CBD5E1
+            顏色 20=#67C8FF
+            顏色 30=#56E69B
+            顏色 40=#D594FF
+            顏色 50=#FFD454
+            """;
+        profile = profile with { Rules = scoring };
+        Check(StoneScore.Parse(scoring, out var rules) == null && rules != null, "Parse text scoring");
+        var rolled = backpack with { Mods = [new("MapMonsterBleeding1", [17, 15, 13], []),
+            new("MapPlayerTemporalChains1", [1, 15, 8], []), new("MapMonsterElementalResistances1", [31, 10, 14], [])] };
+        Check(WaystoneCheck.Analyze(liveStone, profile)?.Score is ("20", "#67C8FF") &&
+              WaystoneCheck.BatchMark(rolled, profile, rules) == ("20", "#67C8FF"), "Copy and panel score agree");
+        Check(WaystoneCheck.BatchMark(backpack, profile, rules).Badge == "?" &&
+              WaystoneCheck.BatchMark(rolled with { Identified = false }, profile, rules).Badge == "?",
+              "Missing rolls are unknown, never zero");
+        Check(rules!.Rate([45, 0, 0, 0, 0], ["時空鎖鏈", "時空鎖鏈"]) == ("43", "#D594FF") &&
+              rules.Rate([0, 1, 0, 0, 0], []) == ("1", "#CBD5E1"), "One adjustment per term and round half up");
+        Check(StoneScore.Parse(scoring + "\n怪群大小=2", out _) != null &&
+              StoneScore.Parse(scoring.Replace("#67C8FF", "bad"), out _) != null &&
+              StoneScore.Parse("怪群大小=1", out _) != null, "Reject duplicates, malformed colors and missing weights");
         cfg.Active = 2;
         cfg.Profiles[2] = profile;
         settings.Save();

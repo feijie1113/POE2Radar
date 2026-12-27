@@ -2,11 +2,13 @@ namespace POE2Radar.Overlay.Config;
 
 public sealed record WaystoneProfile(string Name, string Block, string Warn, string Prefer)
 {
+    public string Rules { get; init; } = "";
     internal static string[] Terms(string? input) => (input ?? "").Split('\n',
         StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
         .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     internal bool Valid() => !string.IsNullOrWhiteSpace(Name) && Name.Length <= 32 &&
+        StoneScore.Parse(Rules, out _) == null &&
         new[] { Block, Warn, Prefer }.All(s => s != null && s.Length <= 2000 &&
             Terms(s).All(t => t.Length <= 64 && !t.Any(char.IsControl)));
 }

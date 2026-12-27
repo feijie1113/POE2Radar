@@ -23,6 +23,11 @@ public sealed partial class OverlayRenderer
             : w.Block.Length > 0 ? ("不建議開圖", red)
             : w.Warn.Length > 0 ? ("注意風險", amber)
             : w.Prefer.Length > 0 ? ("符合偏好", green) : ("未命中規則", white);
+        if (w.Score is { } score)
+        {
+            verdict = $"偏好分數  {score.Badge}    ·    {verdict}";
+            color = ParseColor(score.Color, 1f);
+        }
         float width = Math.Min(400, ctx.WindowWidth - 48);
         float x = WaystoneCursor.X > ctx.WindowWidth / 2 ? 24 : ctx.WindowWidth - width - 24;
         float y = Math.Clamp(WaystoneCursor.Y - 60, 10, ctx.WindowHeight - 176);
