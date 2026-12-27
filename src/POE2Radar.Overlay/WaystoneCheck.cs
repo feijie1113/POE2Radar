@@ -42,7 +42,12 @@ internal sealed class WaystoneCheck
     private long _pending, _expires;
     private WaystoneReport? _report;
 
-    // No general clipboard watcher. Only read a new game-owned copy following a manual Ctrl+C.
+    // Some game copies have no owner HWND. Never accept a known foreign window
+    // or a failed PID lookup for a non-null window.
+    internal static bool AcceptOwner(nint window, uint owner, int pid) =>
+        window == 0 || (pid > 0 && owner == pid);
+
+    // Only inspect a new copy after a manual Ctrl+C in the foreground game.
     internal WaystoneReport? Poll(bool focused, bool copy, int pid, WaystoneSettings settings, long now)
     {
         bool trigger = copy && !_pressed;
@@ -61,8 +66,7 @@ internal sealed class WaystoneCheck
         }
         if (now < _pending && seq != _sequence)
         {
-            OverlayNative.GetWindowThreadProcessId(GetClipboardOwner(), out uint owner);
-            if (owner == pid && ReadText() is { } text)
+            if (ReadText(pid) is { } text)
             {
                 _pending = 0;
                 _report = Analyze(text, settings.Profiles[settings.Active]);
@@ -73,11 +77,16 @@ internal sealed class WaystoneCheck
         return now < _expires ? _report : null;
     }
 
-    private static string? ReadText()
+    private static string? ReadText(int pid)
     {
         if (!OpenClipboard(0)) return null;
         try
         {
+            // Verify ownership while the clipboard is locked against replacement.
+            var window = GetClipboardOwner();
+            uint owner = 0;
+            if (window != 0) OverlayNative.GetWindowThreadProcessId(window, out owner);
+            if (!AcceptOwner(window, owner, pid)) return null;
             var handle = GetClipboardData(13); // CF_UNICODETEXT
             if (handle == 0) return null;
             long size = (long)GlobalSize(handle);

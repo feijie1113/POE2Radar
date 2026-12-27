@@ -669,7 +669,7 @@ internal static class DashboardHtml
           <div class="ws-top"><h3>地圖石檢查</h3>
             <label><input type="checkbox" id="wsOn"> 遊戲內 Ctrl+C 檢查</label>
             <span id="wsMsg" role="status"></span></div>
-          <p>在遊戲中將游標移到地圖石上，按 Ctrl+C 查看結果。只在遊戲位於前景且按鍵時讀取遊戲複製的文字，不保存剪貼簿內容。</p>
+          <p>在遊戲中將游標移到地圖石上，按 Ctrl+C 查看結果。只在遊戲位於前景按下快捷鍵後檢查新複製的文字，包含未標明來源的內容。排除其他程式視窗，不保存剪貼簿內容。</p>
           <div class="ws-actions">
             <select id="wsPick" aria-label="方案"></select>
             <input id="wsName" maxlength="32" aria-label="方案名稱">

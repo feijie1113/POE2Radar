@@ -52,6 +52,38 @@ internal static class ForkChecks
         var settings = new RadarSettings();
         var cfg = settings.Waystones;
         Check(cfg.Valid() && cfg.Profiles.Length == 4, "Four editable profiles");
+        Check(WaystoneCheck.AcceptOwner(0, 0, 123) && WaystoneCheck.AcceptOwner(1, 123, 123) &&
+              !WaystoneCheck.AcceptOwner(1, 0, 123) && !WaystoneCheck.AcceptOwner(1, 456, 123),
+              "Allow ownerless game copies, reject foreign and unresolved windows");
+        const string liveStone = """
+            物品種類: 換界石
+            稀有度: 稀有
+            神逐秩序
+            換界石（階級 15）
+            --------
+            怪物等級: 79
+            可用的復活數: 3 (augmented)
+            ■ 物品稀有度: +14% (augmented)
+            ■ 怪群大小: +8% (augmented)
+            ■ 怪物效能: +13% (augmented)
+            換界石掉落機率: +40% (augmented)
+            --------
+            物品等級: 79
+            --------
+            { 前綴 "穿孔的"(階層：1) }
+            ■ 怪物有17(15-20)%機率在擊中時引起流血
+            { 後綴 "減慢之"(階層：1) }
+            ■■ 玩家正在持續被時空鎖鏈詛咒 — 無法變動的值
+            { 後綴 "稜鏡之"(階層：1) }
+            ■ +31(30-34)%怪物元素抗性
+            --------
+            可用於地圖裝置以進入地圖。每個換界石只能被使用一次。
+            """;
+        Check(WaystoneCheck.Analyze(liveStone, cfg.Profiles[0]) is
+              { Unknown: false, Prefer: ["怪群大小"] } stone && stone.Title.StartsWith("T15"),
+              "Live Traditional Chinese advanced copy");
+        Check(WaystoneCheck.Analyze(liveStone, new("test", "怪物元素抗性", "引起流血\n時空鎖鏈", "")) is
+              { Block.Length: 1, Warn.Length: 2 }, "Advanced modifier lines");
         var profile = cfg.Profiles[2] with { Prefer = "怪群大小\n物品稀有度", Warn = "更多怪物生命" };
         const string sample = "物品種類: 換界石\r\n稀有度: 稀有\r\n測試\r\n換界石（階級 15）\r\n--------\r\n" +
             "怪群大小: +21%\n--------\n{ 前綴 \"強韌的\" }\n21(20-25)%更多怪物生命\n怪物造成等同於傷害19%的額外閃電傷害";

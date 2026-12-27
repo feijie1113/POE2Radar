@@ -15,7 +15,7 @@ F12 设置可选附近危险（默认）、仅限贴身、关闭。脚边只显�
 ## Features
 
 - **Waystones** — in game, hover a waystone and press Ctrl+C. A seven-second panel lists matching
-  avoid, warning and preferred keywords. This reads only a new game-owned copy after the shortcut.
+  avoid, warning and preferred keywords. Only new copies after the in-game shortcut are checked. Copies with no owner window are accepted, but known foreign windows are rejected.
   Nothing is sent to the game. Open F12 → 地圖石 to edit the four starter profiles or clone one.
   Use one literal substring per line in your client language. Paste item text in the preview to verify
   the wording and press 儲存並套用. Examples are Traditional Chinese and are not exhaustive.
