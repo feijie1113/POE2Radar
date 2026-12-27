@@ -56,6 +56,7 @@ public sealed partial class OverlayRenderer : IDisposable
     private readonly List<(Vortice.RawRectF Rect, string Action)> _legendRowRects = new();
 
     private readonly OverlayWindow _window;
+    internal string RecorderStatus { get; set; } = "";
     private TerrainBitmap? _terrain;
     private AtlasIconCache? _atlasIcons;   // #5: decoded atlas content-icon bitmaps (lazy per render target)
 
@@ -146,6 +147,12 @@ public sealed partial class OverlayRenderer : IDisposable
                 DrawMonolithPanel(rt, ctx);            // nearby-monolith reward list (screen-space)
                 DrawCurrencyExchange(rt, ctx);         // currency-exchange order-book depth panel (top-right, screen-space)
                 DrawBattlefield(rt, ctx);
+            }
+            if (ctx.Active && RecorderStatus.Length > 0)
+            {
+                float x = _window.Width / 2f - 185;
+                rt.FillRectangle(new Rect(x, 48, 370, 28), _bPanel!);
+                rt.DrawText(RecorderStatus, _tf!, new Rect(x + 8, 54, 354, 22), _bText!, DrawTextOptions.Clip);
             }
         }
         finally { rt.EndDraw(); }

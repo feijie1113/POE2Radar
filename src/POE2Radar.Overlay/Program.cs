@@ -3,7 +3,7 @@ using POE2Radar.Overlay;
 using System.Runtime.InteropServices;
 
 ConsoleQuickEdit.Disable();
-Console.WriteLine("POE2Radar — map/radar overlay");
+Console.WriteLine("POE2Radar DIAGNOSTIC - NumPad 0 starts/stops local logging. Flask input disabled.");
 Console.WriteLine("=============================");
 
 var pidIndex = Array.IndexOf(args, "--pid");
@@ -18,7 +18,7 @@ Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 using var window = OverlayWindow.Create();
 bool pinned = pidIndex >= 0;
 int pid = pinned ? int.Parse(args[pidIndex + 1]) : 0;
-bool inputEnabled = !args.Contains("--no-input");
+const bool inputEnabled = false; // diagnostic build: never send flask keys
 Console.WriteLine("Waiting for PoE2. Use tray Exit or Ctrl+C to quit.");
 
 bool Wait(int milliseconds)

@@ -46,6 +46,33 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckRecorder(string folder)
+    {
+        using var rec = new MonsterRecorder(folder);
+        var mob = new POE2Radar.Core.Game.Poe2Live.EntityDot(42, 1234, new Vector2(3, 4), default,
+            POE2Radar.Core.Game.Poe2Live.EntityCategory.Monster, "test", 100, 100, false, 0,
+            POE2Radar.Core.Game.Poe2Live.Rarity.Normal, false);
+        var other = mob with { Id = 99, Address = 5678, Grid = new Vector2(8, 0) };
+        rec.Tick(true, true, 0, true, 1, default, []);
+        Check(!rec.Recording, "No recording without a target");
+        rec.Tick(true, false, 5, true, 1, default, []);
+        rec.Tick(true, true, 10, true, 1, default, [other, mob]);
+        rec.Tick(true, true, 110, true, 1, default, [other]);
+        Check(rec.Recording, "Holding NumPad 0 cannot stop or change target");
+        rec.Tick(true, false, 210, true, 1, default, [mob with { HpCur = 85 }]);
+        rec.Tick(true, true, 240, true, 1, default, [mob]);
+        var rows = File.ReadAllLines(Directory.GetFiles(folder, "monster-*.jsonl").Single())
+            .Select(line => JsonSerializer.Deserialize<JsonElement>(line)).ToArray();
+        Check(!rec.Recording && rows[0].GetProperty("Id").GetUInt32() == 42 &&
+              rows[2].GetProperty("state").GetString() == "missing" &&
+              rows[3].GetProperty("hp").GetInt32() == 85 &&
+              rows[^1].GetProperty("ms").GetInt32() == 230, "Target lock, recovery and manual stop");
+        rec.Tick(true, false, 300, true, 1, default, [other]);
+        rec.Tick(true, true, 310, true, 1, default, [other]);
+        rec.Tick(true, false, 320, true, 2, default, [other]);
+        Check(!rec.Recording, "Never mix zones");
+    }
+
     private static void CheckOutlineFreeze()
     {
         const int multiply = 0x6A, divide = 0x6F;
@@ -153,6 +180,7 @@ internal static class ForkChecks
             loaded.RadarToggleKey = 0x74;
             loaded.AddNearestKey = 0x75;
             loaded.ClearPathsKey = 0x76;
+            CheckRecorder(directory.FullName);
             CheckOutlineFreeze();
             CheckOutline(loaded);
             loaded.Save();
