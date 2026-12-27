@@ -668,7 +668,9 @@ internal static class DashboardHtml
         <div class="card">
           <div class="ws-top"><h3>地圖石檢查</h3>
             <label><input type="checkbox" id="wsOn"> 遊戲內 Ctrl+C 檢查</label>
+            <label><input type="checkbox" id="wsBatch"> 自動標記背包與倉庫</label>
             <span id="wsMsg" role="status"></span></div>
+          <p>開啟背包或倉庫即可查看可見格子。紅色 × 避開，黃色 ! 注意，綠色 + 偏好，灰色 · 未命中，? 未鑑定或讀取不完整。批量比對支援常用繁中關鍵字及英文詞綴，無法涵蓋所有自訂文字。綠色不保證安全。</p>
           <p>在遊戲中將游標移到地圖石上，按 Ctrl+C 查看結果。只在遊戲位於前景按下快捷鍵後檢查新複製的文字，包含未標明來源的內容。排除其他程式視窗，不保存剪貼簿內容。</p>
           <div class="ws-actions">
             <select id="wsPick" aria-label="方案"></select>
@@ -1074,6 +1076,7 @@ let wsConfig=null, wsLoading=false;
 function wsShow(){
   const s=wsConfig,p=s.profiles[s.active];
   $('#wsOn').checked=s.enabled;
+  $('#wsBatch').checked=s.batch;
   $('#wsPick').replaceChildren(...s.profiles.map((v,i)=>new Option(v.name,String(i))));
   $('#wsPick').value=String(s.active);
   $('#wsNew').disabled=s.profiles.length>=24;
@@ -1106,6 +1109,7 @@ async function loadWaystones(){
     wsConfig=(await getJSON('/api/settings')).waystones;
     wsShow();
     const dirty=()=>$('#wsMsg').textContent='尚未儲存';
+    $('#wsBatch').onchange=e=>{wsConfig.batch=e.target.checked;dirty();};
     $('#wsOn').onchange=e=>{wsConfig.enabled=e.target.checked;dirty();};
     $('#wsPick').onchange=e=>{wsConfig.active=+e.target.value;wsShow();dirty();};
     for(const k of ['Name','Block','Warn','Prefer']) $('#ws'+k).oninput=e=>{

@@ -1373,7 +1373,7 @@ public sealed class RadarApp : IDisposable
             BattlefieldPlan: worldFresh && _battlefieldRender is { } battlefield && battlefield.AreaHash == _areaHash
                 && _settings.BattlefieldAdvisorEnabled ? battlefield.Plan : null,
             Expedition: expOverlay,
-            ItemHighlights: worldFresh && !ar.Open ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight) : null,
+            ItemHighlights: worldFresh && !ar.Open ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight, _settings.Waystones) : null,
             StashValue: _itemPanels.VisibleValues(_liveRender, worldFresh && !ar.Open ? areaInstance : 0,
                 _window.Width, _window.Height, _settings.StashValue), StashValueConfig: _settings.StashValue,
             AutoRadar: _settings.AutoRadar,
@@ -1438,7 +1438,7 @@ public sealed class RadarApp : IDisposable
         if (_settings.ShowDecay)
             _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
-            _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity);
+            _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity, _settings.Waystones);
         // Read encounter observations before display filtering, so hidden markers remain usable by the planner.
         // Pricing published by the previous world tick is sufficient for its optional monolith targets.
         try { UpdateExpedition(inGameState, areaInstance, areaCode, areaHash); }

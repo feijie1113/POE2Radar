@@ -84,6 +84,18 @@ internal static class ForkChecks
               "Live Traditional Chinese advanced copy");
         Check(WaystoneCheck.Analyze(liveStone, new("test", "怪物元素抗性", "引起流血\n時空鎖鏈", "")) is
               { Block.Length: 1, Warn.Length: 2 }, "Advanced modifier lines");
+        Check(cfg.Batch && Live.IsWaystone("Metadata/Items/Maps/Test", "換界石（階級 15）") &&
+              !Live.IsWaystone("Metadata/Items/Rings/Test", "Opal Ring"), "Recognize only waystones");
+        Check(POE2Radar.Core.Game.UiItemPanelClassifier.Classify(["背包"], 1300, 900, 900, 300, 15,
+              2560, 1920, true) == POE2Radar.Core.Game.UiItemPanelKind.Inventory, "Traditional Chinese backpack");
+        var backpack = new Live.ItemDetails(1, Live.Rarity.Rare, true, "Metadata/Items/Maps/Test", "換界石", 0,
+            [new("MapMonsterBleeding1", [17], []), new("MapPlayerTemporalChains1", [1], []),
+             new("MapMonsterElementalResistances1", [31], [])]);
+        Check(WaystoneCheck.BatchMark(backpack, cfg.Profiles[0]).Badge == "+" &&
+              WaystoneCheck.BatchMark(backpack, new("test", "怪物元素抗性", "流血", "怪群大小")).Badge == "X" &&
+              WaystoneCheck.BatchMark(backpack, new("test", "", "時空鎖鏈", "怪群大小")).Badge == "!" &&
+              WaystoneCheck.BatchMark(backpack with { Mods = [] }, cfg.Profiles[0]).Badge == "?",
+              "Batch uses secondary rewards, respects priority and flags missing data");
         var profile = cfg.Profiles[2] with { Prefer = "怪群大小\n物品稀有度", Warn = "更多怪物生命" };
         const string sample = "物品種類: 換界石\r\n稀有度: 稀有\r\n測試\r\n換界石（階級 15）\r\n--------\r\n" +
             "怪群大小: +21%\n--------\n{ 前綴 \"強韌的\" }\n21(20-25)%更多怪物生命\n怪物造成等同於傷害19%的額外閃電傷害";

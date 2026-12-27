@@ -13,6 +13,7 @@ public sealed record WaystoneProfile(string Name, string Block, string Warn, str
 
 public sealed class WaystoneSettings
 {
+    public bool Batch { get; set; } = true;
     public bool Enabled { get; set; } = true;
     public int Active { get; set; }
     public WaystoneProfile[] Profiles { get; set; } =

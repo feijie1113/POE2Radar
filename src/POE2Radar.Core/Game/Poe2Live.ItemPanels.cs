@@ -8,6 +8,17 @@ public sealed partial class Poe2Live
     public readonly record struct ItemDetails(nint ItemAddr, Rarity Rarity, bool Identified, string Metadata,
         string? BaseName, int Sockets, IReadOnlyList<ItemModInfo> Mods, string? Art = null, int Stack = 1);
     public readonly record struct UiItemSlot(UiItemPanelKind Panel, nint Element, ItemDetails Item, float X, float Y, float W, float H, bool InViewport = true);
+    public static bool IsWaystone(string metadata, string? name)
+    {
+        if (!metadata.StartsWith("Metadata/Items/", StringComparison.OrdinalIgnoreCase)) return false;
+        if (metadata.StartsWith("Metadata/Items/Maps/MapWorlds", StringComparison.OrdinalIgnoreCase) ||
+            metadata.StartsWith("Metadata/Items/Maps/Waystone", StringComparison.OrdinalIgnoreCase) ||
+            metadata.StartsWith("Metadata/Items/Waystones/", StringComparison.OrdinalIgnoreCase)) return true;
+        if (name == null) return false;
+        int i = name.IndexOfAny(['(', '（']);
+        return (i < 0 ? name : name[..i]).Trim() is "換界石" or "换界石" or "引路石" or "地图石" or "地圖石" or "Waystone";
+    }
+
     public sealed record ItemPanelScan(IReadOnlyList<UiItemSlot> Slots, bool Complete);
 
     // Reuse the shared current item-slot offsets and inspection reader (PR #17).
@@ -15,7 +26,7 @@ public sealed partial class Poe2Live
         => ScanOpenItemPanels(inGameState, winW, winH, false, false, true, ct).Slots;
 
     public ItemPanelScan ScanOpenItemPanels(nint inGameState, float winW, float winH, bool valuation,
-        bool includeInventory, bool inspectMods, CancellationToken ct = default)
+        bool includeInventory, bool inspectMods, CancellationToken ct = default, bool inspectWaystones = false)
     {
         var root = Ptr(inGameState + Poe2.InGameState.UiRoot);
         if (root == 0 || winW <= 0 || winH <= 0) return new([], false);
@@ -106,7 +117,7 @@ public sealed partial class Poe2Live
             foreach (var r in rects)
             {
                 if (ct.IsCancellationRequested || watch.ElapsedMilliseconds >= 400 || result.Count >= maxSlots) { complete = false; break; }
-                var inViewport = !valuation || kind == UiItemPanelKind.Npc ||
+                var inViewport = (!valuation && !inspectWaystones) || kind == UiItemPanelKind.Npc ||
                     SlotCenterVisible(r.Element, root, r.X + r.W / 2f, r.Y + r.H / 2f, r.W * r.H, winW, winH, viewportCache);
                 if (!inViewport && !inspectMods) continue;
                 if (!itemCache.TryGetValue(r.Item, out var details))
@@ -114,7 +125,10 @@ public sealed partial class Poe2Live
                     var metadata = ReadMetadata(r.Item);
                     if (!metadata.StartsWith("Metadata/Items/", StringComparison.Ordinal)) continue;
                     var (rarity, art, identified, name) = ReadIdentityFromItem(r.Item);
-                    var inspection = inspectMods && kind != UiItemPanelKind.Inventory ? InspectItem(r.Item, identified) : null;
+                    var stone = inspectWaystones && kind != UiItemPanelKind.Npc && IsWaystone(metadata, name);
+                    if (!stone && !valuation && !inspectMods) continue;
+                    var inspection = stone || (inspectMods && kind != UiItemPanelKind.Inventory)
+                        ? InspectItem(r.Item, identified) : null;
                     var mods = inspection?.Affixes.Select(a => new ItemModInfo(a.Id, a.Values,
                         ItemModTranslator.Shared.RenderMod(a.Id, a.Values))).ToArray() ?? [];
                     var stack = 1;

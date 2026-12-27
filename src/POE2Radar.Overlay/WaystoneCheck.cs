@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using POE2Radar.Core.Game;
 using POE2Radar.Overlay.Config;
 using POE2Radar.Overlay.Native;
 
@@ -35,6 +36,50 @@ internal sealed class WaystoneCheck
         string[] Hits(string terms) => WaystoneProfile.Terms(terms)
             .Where(t => mods.Any(l => l.Contains(t, StringComparison.OrdinalIgnoreCase))).ToArray();
         return new(title, Hits(profile.Block), Hits(profile.Warn), Hits(profile.Prefer), false);
+    }
+
+    // InspectItem yields internal IDs and English lines. Secondary stats carry
+    // rewards (pack size, rarity) even when the primary modifier is a curse.
+    private static string? Alias(string stat) => stat switch
+    {
+        "map_monsters_ailment_threshold_+%" => "異常狀態門檻",
+        "map_monsters_elemental_ailment_chance_+%" => "元素異常狀態施加",
+        "map_monsters_life_+%" => "更多怪物生命",
+        "map_monsters_%_all_damage_to_gain_as_fire" => "額外火焰傷害",
+        "map_monsters_%_all_damage_to_gain_as_cold" => "額外冰冷傷害",
+        "map_monsters_%_all_damage_to_gain_as_lightning" => "額外閃電傷害",
+        "map_monsters_%_all_damage_to_gain_as_chaos" => "額外混沌傷害",
+        "map_monster_attack_cast_and_movement_speed_+%" => "攻擊速度 施放速度 移動速度",
+        "map_base_ground_fire_damage_to_deal_per_10_seconds" => "點燃地面 燃燒地面",
+        "map_ground_ice_base_magnitude" => "冰緩地面",
+        "map_ground_lightning" => "感電地面",
+        "map_monsters_chance_to_inflict_bleeding_%" => "引起流血",
+        "map_temporal_chains_curse_zones" => "時空鎖鏈",
+        "map_monsters_additional_elemental_resistance" => "怪物元素抗性",
+        "map_monsters_chance_to_poison_on_hit_%" => "造成中毒",
+        "map_pack_size_+%" or "map_pack_size_+%_final_from_map" => "怪群大小",
+        "map_item_drop_rarity_+%" or "map_item_drop_rarity_+%_final_from_map" => "物品稀有度",
+        _ => null
+    };
+
+    internal static (string Badge, string Color) BatchMark(Poe2Live.ItemDetails item, WaystoneProfile profile)
+    {
+        var lines = new List<string>();
+        bool incomplete = !item.Identified || item.Mods.Count == 0;
+        foreach (var mod in item.Mods)
+        {
+            lines.AddRange(mod.TranslatedLines);
+            var stats = ItemModTranslator.Shared.StatIdsFor(mod.ModId);
+            if (stats == null) { incomplete = true; continue; }
+            foreach (var stat in stats)
+                if (Alias(stat) is { } text) lines.Add(text);
+        }
+        bool Match(string terms) => WaystoneProfile.Terms(terms).Any(t =>
+            lines.Any(l => l.Contains(t, StringComparison.OrdinalIgnoreCase)));
+        if (Match(profile.Block)) return ("X", "#FF6262");
+        if (Match(profile.Warn)) return ("!", "#FFD35C");
+        if (incomplete) return ("?", "#D0D5DD");
+        return Match(profile.Prefer) ? ("+", "#65ED9C") : (".", "#D0D5DD");
     }
 
     private uint _sequence = GetClipboardSequenceNumber();

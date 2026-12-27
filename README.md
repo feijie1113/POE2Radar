@@ -14,6 +14,10 @@ F12 设置可选附近危险（默认）、仅限贴身、关闭。脚边只显�
 
 ## Features
 
+- **Waystone batch check** — visible backpack and stash slots are marked automatically using the active
+  F12 → 地圖石 profile. Red X takes priority over amber ! and green +. Gray . means no match and ?
+  means unreadable or unidentified. Checks use English mod lines and common Traditional Chinese
+  keywords. Custom text may not match, and a preferred roll does not imply safety.
 - **Waystones** — in game, hover a waystone and press Ctrl+C. A seven-second panel lists matching
   avoid, warning and preferred keywords. Only new copies after the in-game shortcut are checked. Copies with no owner window are accepted, but known foreign windows are rejected.
   Nothing is sent to the game. Open F12 → 地圖石 to edit the four starter profiles or clone one.

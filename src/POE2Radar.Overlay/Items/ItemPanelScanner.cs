@@ -8,7 +8,7 @@ namespace POE2Radar.Overlay.Items;
 /// <summary>Optional, independent UI reader. The ordinary radar world and render loops never wait for a scan.</summary>
 internal sealed class ItemPanelScanner : IDisposable
 {
-    private sealed record Frame(nint Area, ItemHighlightSettings Settings, long ReadAt, float Width, float Height,
+    private sealed record Frame(nint Area, ItemHighlightSettings Settings, WaystoneSettings Stones, long ReadAt, float Width, float Height,
         IReadOnlyList<ItemSlotHighlight> Marks, StashValueSettings ValuationSettings, IReadOnlyList<StashValuation.PanelResult> Values);
 
     private readonly Poe2Live _reader;
@@ -28,11 +28,11 @@ internal sealed class ItemPanelScanner : IDisposable
 
     // World thread. Single flight; a slow UI scan cannot stack up pending work.
     public void Update(nint area, float width, float height, ItemHighlightSettings settings,
-        StashValueSettings valuation, PriceBook prices, int minQuantity)
+        StashValueSettings valuation, PriceBook prices, int minQuantity, WaystoneSettings stones)
     {
         var highlight = settings.Enabled && (settings.HighlightNpc || settings.HighlightStash);
         var value = valuation.Enabled && prices.IsLoaded;
-        if (!highlight && !value) { _frame = null; return; }
+        if (!highlight && !value && !stones.Batch) { _frame = null; return; }
         var now = Environment.TickCount64;
         if (now < _nextScan || _scan is { IsCompleted: false }) return;
         _nextScan = now + 800;
@@ -42,20 +42,31 @@ internal sealed class ItemPanelScanner : IDisposable
             try
             {
                 if (ct.IsCancellationRequested || !_reader.TryResolve(out var state, out var currentArea, out _) || currentArea != area) return;
-                var scan = _reader.ScanOpenItemPanels(state, width, height, value, value && valuation.IncludeInventory, highlight, ct);
+                var scan = _reader.ScanOpenItemPanels(state, width, height, value,
+                    stones.Batch || (value && valuation.IncludeInventory), highlight, ct, stones.Batch);
                 var marks = new List<ItemSlotHighlight>();
+                int ordinary = 0;
                 foreach (var slot in scan.Slots)
                 {
-                    if (!highlight || slot.Panel == UiItemPanelKind.Inventory) continue;
+                    if (stones.Batch && slot.Panel is UiItemPanelKind.Inventory or UiItemPanelKind.Stash &&
+                        Poe2Live.IsWaystone(slot.Item.Metadata, slot.Item.BaseName))
+                    {
+                        if (!slot.InViewport) continue;
+                        var marker = WaystoneCheck.BatchMark(slot.Item, stones.Profiles[stones.Active]);
+                        marks.Add(new(slot.Element, slot.Item.ItemAddr, slot.X, slot.Y, slot.W, slot.H,
+                            marker.Badge, marker.Color, CornerOnly: true));
+                        continue;
+                    }
+                    if (!highlight || ordinary >= 64 || slot.Panel == UiItemPanelKind.Inventory) continue;
                     if (ItemHighlightEvaluator.Evaluate(slot.Item, slot.Panel, settings) is not { } match) continue;
                     marks.Add(new(slot.Element, slot.Item.ItemAddr, slot.X, slot.Y, slot.W, slot.H, match.Badge, match.Color));
-                    if (marks.Count >= 64) break;
+                    ordinary++;
                 }
                 var values = value ? StashValuation.Build(scan, valuation,
                     item => item.Rarity == Poe2Live.Rarity.Unique ? prices.TryByArt(item.Art, item.BaseName) :
                         item.BaseName is { Length: > 0 } name ? prices.TryByName(name) : null,
                     prices.Format, minQuantity) : [];
-                if (!ct.IsCancellationRequested) _frame = new(area, settings, Environment.TickCount64, width, height, marks, valuation, values);
+                if (!ct.IsCancellationRequested) _frame = new(area, settings, stones, Environment.TickCount64, width, height, marks, valuation, values);
             }
             catch (Exception ex) { _frame = null; Console.Error.WriteLine($"Item panel read failed: {ex.Message}"); }
         });
@@ -86,11 +97,12 @@ internal sealed class ItemPanelScanner : IDisposable
         ? _visibleValues : StashValueSnapshot.Empty;
 
     // Render thread. Validate cached slots and their current screen geometry at a limited cadence.
-    public IReadOnlyList<ItemSlotHighlight> Visible(Poe2Live renderReader, nint area, float width, float height, ItemHighlightSettings settings)
+    public IReadOnlyList<ItemSlotHighlight> Visible(Poe2Live renderReader, nint area, float width, float height, ItemHighlightSettings settings, WaystoneSettings stones)
     {
         var frame = _frame;
         var now = Environment.TickCount64;
-        if (!settings.Enabled || frame == null || frame.Area != area || !ReferenceEquals(frame.Settings, settings) ||
+        if ((!settings.Enabled && !stones.Batch) || frame == null || frame.Area != area ||
+            !ReferenceEquals(frame.Settings, settings) || !ReferenceEquals(frame.Stones, stones) ||
             now - frame.ReadAt > 1500 || frame.Width != width || frame.Height != height) return [];
         if (ReferenceEquals(frame, _renderFrame) && now < _nextValidation) return _visible;
         _renderFrame = frame;
@@ -100,7 +112,8 @@ internal sealed class ItemPanelScanner : IDisposable
             if (renderReader.ItemSlotStillVisible(mark.Element, mark.Item) &&
                 renderReader.TryUiElementRect(mark.Element, width, height, out var x, out var y, out var w, out var h) &&
                 float.IsFinite(w) && float.IsFinite(h) && w > 2 && h > 2 && x >= 0 && y >= 0 && x + w <= width && y + h <= height)
-                visible.Add(mark with { X = x, Y = y, W = w, H = h });
+                if (!mark.CornerOnly || (MathF.Abs(x - mark.X) < 2 && MathF.Abs(y - mark.Y) < 2))
+                    visible.Add(mark with { X = x, Y = y, W = w, H = h });
         return _visible = visible;
     }
 
