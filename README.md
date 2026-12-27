@@ -8,10 +8,6 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 > ⚠️ Reading game memory carries account risk. This build does not send gameplay inputs.
 > See the [third-party policy](https://www.pathofexile.com/developer/docs).
 
-## 危险预警
-
-F12 设置可选附近危险（默认）、仅限贴身、关闭。脚边只显示一个提示，橙色弧线朝向危险来源，红色表示非常接近，重叠时显示小圈。仅根据雷达已看到的部分死亡爆炸、追踪爆炸物和溺水球估算距离，无法预测所有攻击、伤害范围或引爆时间。没有提示也可能有危险。不会自动操作角色。
-
 ## Features
 
 - **Waystone batch check** — visible backpack and stash slots are marked automatically using the active

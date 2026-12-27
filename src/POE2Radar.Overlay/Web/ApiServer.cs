@@ -567,7 +567,6 @@ public sealed class ApiServer : IDisposable
         sekhemasProfile = _settings.SekhemasProfile,
         showTerrain = _settings.ShowTerrain,
         waystones = _settings.Waystones,
-        hazardMode = _settings.HazardMode,
         showDecay = _settings.ShowDecay,
         showPlayerBlip = _settings.ShowPlayerBlip,
         fpsCap = _settings.FpsCap,
@@ -683,11 +682,6 @@ public sealed class ApiServer : IDisposable
                         _settings.Waystones = waystones;
                         applied.Add(p.Name);
                     }
-                    break;
-                case "hazardMode" when p.Value.ValueKind == JsonValueKind.String &&
-                    p.Value.GetString() is "Nearby" or "Close" or "Off":
-                    _settings.HazardMode = p.Value.GetString()!;
-                    applied.Add(p.Name);
                     break;
                 case "showDecay" when TryBool(p.Value, out var b): _settings.ShowDecay = b; applied.Add(p.Name); break;
                 case "showTerrain" when TryBool(p.Value, out var b): _settings.ShowTerrain = b; applied.Add(p.Name); break;

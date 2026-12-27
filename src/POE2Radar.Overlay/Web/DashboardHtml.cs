@@ -709,12 +709,6 @@ internal static class DashboardHtml
           </div>
           <div class="card">
             <h3>Radar Display</h3>
-            <div class="row"><div class="rl">Hazard warning<small>Arc faces the threat. Red means very close. Distances are approximate.</small></div>
-              <select class="numin selin" data-set="hazardMode">
-                <option value="Nearby">Nearby hazards</option>
-                <option value="Close">Very close only</option>
-                <option value="Off">Warnings off</option>
-              </select></div>
             <div class="row"><div class="rl">Highest Decay<small>Mark the visible enemy with the most Decay. Display only.</small></div>
               <label class="sw"><input type="checkbox" data-set="showDecay"><span class="track"></span><span class="knob"></span></label></div>
             <div class="row"><div class="rl">Show terrain<small>walkable-terrain bitmap</small></div>

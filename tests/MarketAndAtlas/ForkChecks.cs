@@ -154,27 +154,6 @@ internal static class ForkChecks
         Check(s.Terrain.RainbowOutline && Poll(5100) == 900, "Returning with multiply always animates");
     }
 
-    private static void CheckHazards()
-    {
-        var tracker = new HazardTracker();
-        var fire = new Live.EntityDot(7, 0, new Vector2(20, 0), default, Live.EntityCategory.Monster,
-            "Metadata/Monsters/MonsterMods/OnDeathFireExplosion", 0, 0, false, 0, Live.Rarity.Normal, false);
-        var close = fire with { Id = 9, Grid = new Vector2(12, 0) };
-        Check(tracker.Pick([fire], default, 1, "Nearby") is { Urgent: false }, "nearby explosion");
-        Check(tracker.Pick([fire], default, 1, "Close") == null, "quiet mode");
-        Check(tracker.Pick([close, fire], default, 1, "Close") is { Id: 9, Urgent: true }, "urgent hazard");
-        var edge = close with { Grid = new Vector2(15, 0) };
-        Check(tracker.Pick([edge], default, 1, "Close") != null, "stable near threshold");
-        Check(tracker.Pick([edge], default, 2, "Close") == null, "reset on area change");
-        Check(tracker.Pick([close], default, 2, "Off") == null, "disabled hazard");
-        Check(tracker.Pick([fire with { Reaction = 1 }, fire with { Metadata = fire.Metadata + "Parent" },
-            fire with { Grid = new Vector2(30, 0) }, close with { Grid = new Vector2(float.NaN, 0) },
-            close with { World = new WorldPoint { X = float.NaN } }], default, 2, "Nearby") == null,
-            "exclude allies, spawners, distant and invalid hazards");
-        Check(tracker.Pick([fire, close], default, 2, "Nearby") is { Id: 9 }, "prioritize closest threat");
-        Check(tracker.Pick([], default, 2, "Nearby") == null, "clear removed hazard");
-    }
-
     private static void CheckDecay()
     {
         Check(typeof(RadarSettings).Assembly.GetType("POE2Radar.Overlay.Input.SendInputNative") == null,
@@ -283,7 +262,6 @@ internal static class ForkChecks
         }
         finally { directory.Delete(recursive: true); }
 
-        CheckHazards();
         CheckDecay();
         CheckSessionLoop();
         CheckPositionRecovery();
