@@ -1,5 +1,5 @@
 using System.Text;
-using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace POE2Radar.Overlay;
 
@@ -17,21 +17,23 @@ public sealed record IconDef(string Name, float VbX, float VbY, float VbW, float
 /// — the same convention <see cref="Config.RadarSettings"/> uses for <c>config/</c>. Any <c>*.svg</c>
 /// file in that folder is loaded too; a file whose name matches a built-in overrides it, so users can
 /// restyle existing icons or add brand-new ones by dropping in standard single-or-multi-<c>&lt;path&gt;</c>
-/// SVGs. Lookups are case-insensitive. Loaded once on first access.
+/// SVGs. Lookups are case-insensitive. Updated by the configuration timer.
 /// </summary>
 public static class IconLibrary
 {
     /// <summary>Resource directory: an "icons" folder next to the executable (sibling of "config").</summary>
     public static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "icons");
 
-    private static readonly Lazy<(IReadOnlyList<IconDef> Ordered, IReadOnlyDictionary<string, IconDef> Map)> _lib =
-        new(Load);
+    internal sealed record Snapshot(IReadOnlyList<IconDef> Ordered, IReadOnlyDictionary<string, IconDef> Map, long Version);
+    private static readonly Lazy<Catalog> Library = new(() => new Catalog(Directory));
+    internal static Snapshot Current => Library.Value.Current;
+    internal static void Refresh() => Library.Value.Refresh();
 
     /// <summary>All icons in display order (built-ins first as authored, then user-only icons by name).</summary>
-    public static IReadOnlyList<IconDef> Ordered => _lib.Value.Ordered;
+    public static IReadOnlyList<IconDef> Ordered => Current.Ordered;
 
     /// <summary>Case-insensitive name → icon map.</summary>
-    public static IReadOnlyDictionary<string, IconDef> Map => _lib.Value.Map;
+    public static IReadOnlyDictionary<string, IconDef> Map => Current.Map;
 
     /// <summary>True if an icon with this name exists (case-insensitive).</summary>
     public static bool Contains(string? name) => !string.IsNullOrEmpty(name) && Map.ContainsKey(name);
@@ -40,35 +42,68 @@ public static class IconLibrary
     public static string? Canonical(string? name)
         => !string.IsNullOrEmpty(name) && Map.TryGetValue(name, out var d) ? d.Name : null;
 
-    private static (IReadOnlyList<IconDef>, IReadOnlyDictionary<string, IconDef>) Load()
+    internal sealed class Catalog
     {
-        var builtins = BuiltIns();
+        private readonly string _directory;
+        private readonly List<IconDef> _builtins = BuiltIns();
+        private readonly Dictionary<string, (long Time, long Length, IconDef? Def)> _cache = new(StringComparer.OrdinalIgnoreCase);
+        private volatile Snapshot _current;
+        internal Snapshot Current => _current;
 
-        // First run: materialize built-ins to disk so they're discoverable/editable (like config/).
-        try
+        internal Catalog(string directory)
         {
-            if (!System.IO.Directory.Exists(Directory))
+            _directory = directory;
+            _current = Merge(_builtins, new(StringComparer.OrdinalIgnoreCase), 0);
+            // First run: materialize built-ins to disk so they're discoverable/editable (like config/).
+            try
             {
-                System.IO.Directory.CreateDirectory(Directory);
-                foreach (var b in builtins)
-                    File.WriteAllText(Path.Combine(Directory, b.Name + ".svg"), ToSvg(b));
-            }
-        }
-        catch (Exception ex) { Console.Error.WriteLine($"Icon library materialize failed: {ex.Message}"); }
-
-        // Load any on-disk svgs (these override built-ins of the same name and add new ones).
-        var disk = new Dictionary<string, IconDef>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            if (System.IO.Directory.Exists(Directory))
-                foreach (var path in System.IO.Directory.EnumerateFiles(Directory, "*.svg"))
+                if (!System.IO.Directory.Exists(directory))
                 {
-                    var def = TryParseSvgFile(path);
-                    if (def is not null) disk[def.Name] = def;
+                    System.IO.Directory.CreateDirectory(directory);
+                    foreach (var b in _builtins)
+                        File.WriteAllText(Path.Combine(directory, b.Name + ".svg"), ToSvg(b));
                 }
-        }
-        catch (Exception ex) { Console.Error.WriteLine($"Icon library load failed: {ex.Message}"); }
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"Icon library materialize failed: {ex.Message}"); }
 
+            Refresh();
+        }
+
+        internal void Refresh()
+        {
+            try
+            {
+                var files = new DirectoryInfo(_directory).GetFiles("*.svg");
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                bool changed = false;
+                foreach (var file in files)
+                {
+                    var key = Path.GetFileNameWithoutExtension(file.Name);
+                    seen.Add(key);
+                    var time = file.LastWriteTimeUtc.Ticks;
+                    var length = file.Length;
+                    if (_cache.TryGetValue(key, out var old) && old.Time == time && old.Length == length) continue;
+                    IconDef? def;
+                    try { def = length <= 262144 ? TryParseSvgFile(file.FullName) : null; }
+                    catch (IOException) { continue; } // retry a locked file on the next tick
+                    catch (UnauthorizedAccessException) { continue; }
+                    _cache[key] = (time, length, def ?? old.Def);
+                    changed |= def != null;
+                }
+                foreach (var key in _cache.Keys.Where(k => !seen.Contains(k)).ToArray())
+                    changed |= _cache.Remove(key);
+                if (!changed) return;
+
+                var disk = _cache.Where(x => x.Value.Def != null)
+                    .ToDictionary(x => x.Key, x => x.Value.Def!, StringComparer.OrdinalIgnoreCase);
+                _current = Merge(_builtins, disk, _current.Version + 1);
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"Icon refresh failed: {ex.Message}"); }
+        }
+    }
+
+    private static Snapshot Merge(List<IconDef> builtins, Dictionary<string, IconDef> disk, long version)
+    {
         // Merge: built-ins in authored order (disk content wins), then remaining disk-only icons by name.
         var ordered = new List<IconDef>();
         var map = new Dictionary<string, IconDef>(StringComparer.OrdinalIgnoreCase);
@@ -82,42 +117,32 @@ public static class IconLibrary
         {
             ordered.Add(d); map[d.Name] = d;
         }
-        return (ordered, map);
+        return new(ordered, map, version);
     }
 
-    private static readonly Regex RxViewBox = new("viewBox\\s*=\\s*\"([^\"]*)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase);
-    private static readonly Regex RxPathD = new("<path\\b[^>]*?\\bd\\s*=\\s*\"([^\"]*)\"", RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.Singleline);
-
-    /// <summary>Parse a single .svg file into an <see cref="IconDef"/> (name = filename). Returns null
-    /// for files with no &lt;path d="…"&gt; (e.g. icons drawn with &lt;circle&gt;/&lt;polygon&gt;, unsupported).</summary>
     private static IconDef? TryParseSvgFile(string path)
     {
+        var name = Path.GetFileNameWithoutExtension(path);
+        if (string.IsNullOrWhiteSpace(name)) return null;
+        using var stream = File.OpenRead(path);
         try
         {
-            var name = Path.GetFileNameWithoutExtension(path);
-            if (string.IsNullOrWhiteSpace(name)) return null;
-            var text = File.ReadAllText(path);
-
-            float vx = 0, vy = 0, vw = 24, vh = 24;
-            var vb = RxViewBox.Match(text);
-            if (vb.Success)
-            {
-                var p = vb.Groups[1].Value.Split(new[] { ' ', ',', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-                if (p.Length == 4 &&
-                    float.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) &&
-                    float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var b) &&
-                    float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var c) &&
-                    float.TryParse(p[3], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var dd) &&
-                    c > 0 && dd > 0)
-                { vx = a; vy = b; vw = c; vh = dd; }
-            }
-
-            var paths = new List<string>();
-            foreach (Match m in RxPathD.Matches(text))
-                if (!string.IsNullOrWhiteSpace(m.Groups[1].Value)) paths.Add(m.Groups[1].Value.Trim());
-            return paths.Count == 0 ? null : new IconDef(name, vx, vy, vw, vh, paths);
+            using var reader = System.Xml.XmlReader.Create(stream, new() { MaxCharactersInDocument = 262144 });
+            var svg = XElement.Load(reader);
+            if (svg.Name.LocalName != "svg") return null;
+            var box = ((string?)svg.Attribute("viewBox") ?? "0 0 24 24")
+                .Split(new[] { ' ', ',', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
+            if (box.Length != 4 || !box.All(float.IsFinite) || box[2] < .001f || box[3] < .001f) return null;
+            var paths = svg.Descendants().Where(x => x.Name.LocalName == "path")
+                .Select(x => ((string?)x.Attribute("d"))?.Trim() ?? "").ToArray();
+            if (paths.Length == 0 || paths.Any(d => !SvgPath.Parse(d).Any(f => f.Segs.Count > 0))) return null;
+            return new(name, box[0], box[1], box[2], box[3], paths);
         }
-        catch { return null; }
+        catch (Exception ex) when (ex is not IOException && ex is not UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static string ToSvg(IconDef d)
@@ -142,6 +167,10 @@ public static class IconLibrary
         return new List<IconDef>
         {
             One("Circle",       "M12 0 C18.627 0 24 5.373 24 12 C24 18.627 18.627 24 12 24 C5.373 24 0 18.627 0 12 C0 5.373 5.373 0 12 0 Z"),
+            new("Bomb", 0, 0, 32, 32, [
+                "M15 9 L17 6 L23 11 L20 14 C24 22 18 31 11 31 C5 31 1 26 1 20 C1 13 8 7 15 9 Z M5 20 C5 16 8 13 12 13 L12 16 C10 16 8 18 8 20 Z",
+                "M19 8 C21 4 23 5 25 6 L24 8 C23 7 22 7 21 10 Z",
+                "M26 0 L27.5 4.5 L32 3 L29 6.5 L32 10 L27.5 8 L26 13 L25 8 L22 6.5 L25 5 Z"]),
             One("Square",       "M1.2 1.2 L22.8 1.2 L22.8 22.8 L1.2 22.8 Z"),
             One("Triangle",     "M12 0 L22.392 18 L1.608 18 Z"),
             One("Diamond",      "M12 0 L24 12 L12 24 L0 12 Z"),

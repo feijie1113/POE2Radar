@@ -156,6 +156,7 @@ internal sealed class LiveConfig : IDisposable
         lock (Gate)
         {
             if (_disposed) return;
+            IconLibrary.Refresh();
             var generation = (_settings.SaveVersion, _rules.Generation);
             foreach (var (name, f) in _files) Sync(name, f, generation != _generation);
             _generation = generation;

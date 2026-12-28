@@ -146,5 +146,9 @@ const mapPreview=(()=>{
   for(const id of ['cfgLabels','cfgFit'])$('#'+id).onchange=()=>draw(performance.now());
   $('#cfgLight').onchange=e=>canvas.classList.toggle('day',e.target.checked);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)draw(performance.now());});
-  return {refresh,redraw:()=>draw(performance.now())};
+  return {refresh,redraw:()=>draw(performance.now()),reloadIcons(){
+    paths.clear();
+    draw(performance.now());
+    if(activeTab==='livecfg')refresh();
+  }};
 })();

@@ -8,6 +8,12 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 > ⚠️ Reading game memory carries account risk. This build does not send gameplay inputs.
 > See the [third-party policy](https://www.pathofexile.com/developer/docs).
 
+## 自訂圖示
+
+將 SVG 放進雷達旁的 icons 資料夾，F12 選擇器和預覽會在約兩秒內更新。標記規則的 shape 使用檔名（不含副檔名）。同名檔案可覆寫內建圖示，刪除後恢復內建版本。刪除自訂圖示前，先改掉引用它的規則。換目錄安裝請一併帶走自訂 SVG。炸彈 Bomb 已內建。
+
+使用單色填滿路徑（svg 的 viewBox 和 path 的 d，檔案上限 256 KiB）。顏色與大小由標記規則控制。請先將文字、描邊和變形轉換成路徑。讀取失敗時會保留記憶體中最後有效的圖示。
+
 ## F12 配置編輯
 
 開啟雷達後按 F12，選「配置編輯」，從清單選檔。直接修改 JSON，按「校驗」檢查，按 Ctrl+S 或「儲存並套用」生效。「還原上一版」只復原選中的檔案。按「重新載入」可讀取外部修改。不要刪除其他欄位。

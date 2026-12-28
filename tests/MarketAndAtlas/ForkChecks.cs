@@ -47,6 +47,36 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckIcons(string root)
+    {
+        var dir = Path.Combine(root, "icons-test");
+        var catalog = new IconLibrary.Catalog(dir);
+        var original = catalog.Current;
+        Check(original.Map.ContainsKey("Bomb") && original.Map.Values.All(icon =>
+            icon.Paths.All(path => SvgPath.Parse(path).Count > 0)), "Built-in radar icons parse");
+        catalog.Refresh();
+        Check(ReferenceEquals(original, catalog.Current), "Idle icons reuse snapshot");
+        var custom = Path.Combine(dir, "Custom.svg");
+        var bomb = Path.Combine(dir, "Bomb.svg");
+        const string triangle = "<svg viewBox='0 0 10 10'><path d='M0 0 L10 0 L5 10 Z'/></svg>";
+        File.WriteAllText(custom, triangle);
+        File.WriteAllText(bomb, triangle);
+        catalog.Refresh();
+        Check(catalog.Current.Map["custom"].VbW == 10 && catalog.Current.Map["bomb"].VbW == 10,
+            "New icons and overrides are live");
+        File.WriteAllText(custom, "<svg><path d='M0 0 L3 5 Z 9'/></svg>");
+        catalog.Refresh();
+        Check(catalog.Current.Map["custom"].VbW == 10, "Broken path keeps last icon");
+        File.WriteAllText(custom, triangle.Replace("10", "200"));
+        catalog.Refresh();
+        Check(catalog.Current.Map["custom"].VbW == 200, "Replacement refreshes geometry");
+        File.Delete(custom);
+        File.Delete(bomb);
+        catalog.Refresh();
+        Check(!catalog.Current.Map.ContainsKey("custom") && catalog.Current.Map["Bomb"].VbW == 32,
+            "Removing icons restores built-ins");
+    }
+
     private static void CheckLiveConfig(string root)
     {
         var dir = Path.Combine(root, "sections");
@@ -75,6 +105,10 @@ internal static class ForkChecks
             {
                 api.Start();
                 using var client = new HttpClient { BaseAddress = new Uri(api.DashboardUrl!), Timeout = TimeSpan.FromSeconds(6) };
+                using var icons = JsonDocument.Parse(client.GetStringAsync("/api/icons?since=-1").GetAwaiter().GetResult());
+                var version = icons.RootElement.GetProperty("version").GetInt64();
+                Check(icons.RootElement.GetProperty("icons").GetArrayLength() > 0 &&
+                    client.GetStringAsync("/api/icons?since=" + version).GetAwaiter().GetResult() == "null", "Icon changes API");
                 var page = client.GetStringAsync("/").GetAwaiter().GetResult();
                 Check(page.Contains("cfgFile") && page.Contains("配置編輯"), "Editor served in dashboard");
                 JsonElement Post(object arg)
@@ -436,6 +470,7 @@ internal static class ForkChecks
                     Check(response.GetAwaiter().GetResult() == "ok", "Fallback dashboard can serve localhost");
                 }
             }
+            CheckIcons(directory.FullName);
             CheckLiveConfig(directory.FullName);
             CheckPins();
             CheckWaystones();

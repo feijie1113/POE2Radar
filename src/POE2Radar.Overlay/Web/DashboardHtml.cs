@@ -1627,17 +1627,32 @@ const esc=s=>(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&g
 const pct=o=>Math.round((o==null?1:o)*100);
 
 /* ── SVG icon library (served by /api/icons): drives both the in-page previews and the picker grid. ── */
-let ICONS=[]; const ICONMAP={};
+let ICONS=[], iconVersion=-1, loadingIcons=false;
+const ICONMAP=Object.create(null);
 async function loadIcons(){
-  try{ ICONS=await getJSON('/api/icons')||[]; }catch(e){ ICONS=[]; }
-  for(const k in ICONMAP) delete ICONMAP[k];
-  ICONS.forEach(d=>ICONMAP[(d.name||'').toLowerCase()]=d);
+  if(loadingIcons)return;
+  loadingIcons=true;
+  try{
+    const data=await getJSON('/api/icons?since='+iconVersion);
+    if(!data)return;
+    ICONS=data.icons;
+    for(const k in ICONMAP)delete ICONMAP[k];
+    ICONS.forEach(d=>ICONMAP[d.name.toLowerCase()]=d);
+    document.querySelectorAll('svg[data-radar-icon]').forEach(svg=>{
+      svg.outerHTML=iconSvg(svg.dataset.radarIcon);
+    });
+    if(_iconPop?.classList.contains('open')&&_refreshPop)_refreshPop();
+    mapPreview.reloadIcons();
+    iconVersion=data.version;
+  }catch{ /* Keep the last library during reconnect. */ }
+  finally{loadingIcons=false;}
 }
+setInterval(()=>{if(!document.hidden)loadIcons();},1200);
 const iconDef=name=>ICONMAP[(name||'').toLowerCase()]||null;
 function iconSvg(name,color){
-  const d=iconDef(name); if(!d) return '';
+  const d=iconDef(name)||iconDef('Circle'); if(!d) return '';
   const c=color||'currentColor';
-  return `<svg viewBox="${d.viewBox}" preserveAspectRatio="xMidYMid meet">`
+  return `<svg data-radar-icon="${esc(name||'Circle')}" viewBox="${d.viewBox}" preserveAspectRatio="xMidYMid meet">`
     + (d.paths||[]).map(p=>`<path d="${esc(p)}" fill="${c}"/>`).join('') + `</svg>`;
 }
 function pickerHtml(name,color){
@@ -1651,7 +1666,7 @@ function refreshPicker(pk,name,color){
   const pv=pk.querySelector('.ipreview'); pv.style.color=color||'var(--ink)'; pv.innerHTML=iconSvg(nm,color);
   pk.querySelector('.ipname').textContent=nm;
 }
-let _iconPop=null;
+let _iconPop=null,_refreshPop=null;
 function ensureIconPop(){
   if(_iconPop) return _iconPop;
   _iconPop=document.createElement('div'); _iconPop.id='iconPop'; document.body.appendChild(_iconPop);
@@ -1661,6 +1676,7 @@ function ensureIconPop(){
   return _iconPop;
 }
 function openIconPicker(anchor,current,cb){
+  _refreshPop=()=>openIconPicker(anchor,current,cb);
   const pop=ensureIconPop();
   pop.innerHTML='<div class="ipop-grid">'+ICONS.map(d=>
     `<div class="ipop-cell${d.name.toLowerCase()===(current||'').toLowerCase()?' sel':''}" data-n="${esc(d.name)}" title="${esc(d.name)}">`

@@ -93,6 +93,13 @@ public sealed partial class OverlayRenderer : IDisposable
 
     public void Render(RenderContext ctx)
     {
+        var icons = IconLibrary.Current;
+        if (!ReferenceEquals(icons, _icons))
+        {
+            // Only release Direct2D resources between frames on the render thread.
+            ClearIconCache();
+            _icons = icons;
+        }
         if (!_window.IsValid) return;
         EnsureResources();
         var rt = _window.RenderTarget;
@@ -1273,6 +1280,14 @@ public sealed partial class OverlayRenderer : IDisposable
     /// the unit space the old hardcoded geometries used, so <see cref="DrawIcon"/> can stamp it with the
     /// same scale+translate transform. Unknown/unparseable names fall back to "Circle".
     /// </summary>
+    private IconLibrary.Snapshot _icons = IconLibrary.Current;
+
+    private void ClearIconCache()
+    {
+        foreach (var geo in _geoCache.Values.Where(g => g is not null).Distinct()) geo!.Dispose();
+        _geoCache.Clear();
+    }
+
     private ID2D1PathGeometry? GetGeometry(string? name)
     {
         name ??= "Circle";
@@ -1287,7 +1302,7 @@ public sealed partial class OverlayRenderer : IDisposable
 
     private ID2D1PathGeometry? BuildGeometry(string name)
     {
-        if (!IconLibrary.Map.TryGetValue(name, out var def)) return null;
+        if (!_icons.Map.TryGetValue(name, out var def)) return null;
 
         // viewBox → unit space: center on the viewBox, uniform-scale so the larger half-extent maps to 1
         // (aspect-preserving; a square 0 0 24 24 box puts an edge point at ±1, matching the old shapes).
@@ -1795,8 +1810,7 @@ public sealed partial class OverlayRenderer : IDisposable
     {
         _bPlayer?.Dispose(); _bOther?.Dispose(); _bText?.Dispose(); _bPanel?.Dispose(); _bLandmark?.Dispose();
         _bPath?.Dispose(); _bStyle?.Dispose();
-        foreach (var geo in _geoCache.Values.Where(g => g is not null).Distinct()) geo!.Dispose();
-        _geoCache.Clear();
+        ClearIconCache();
         _mapText?.Dispose();
         _tf?.Dispose();
         _stoneText?.Dispose();

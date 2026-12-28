@@ -229,8 +229,15 @@ public sealed class ApiServer : IDisposable
             case "/api/icons":
             {
                 // Read-only icon library for the dashboard's icon picker previews (name + viewBox + paths).
-                var icons = IconLibrary.Ordered.Select(d => new { name = d.Name, viewBox = d.ViewBox, paths = d.Paths });
-                Write(ctx, 200, JsonSerializer.Serialize(icons, Json));
+                var library = IconLibrary.Current;
+                if (q["since"] == library.Version.ToString())
+                {
+                    Write(ctx, 200, "null");
+                    break;
+                }
+                var icons = library.Ordered.Select(d => new { name = d.Name, viewBox = d.ViewBox, paths = d.Paths });
+                Write(ctx, 200, q["since"] == null ? JsonSerializer.Serialize(icons, Json)
+                    : JsonSerializer.Serialize(new { library.Version, icons }, Json));
                 break;
             }
 

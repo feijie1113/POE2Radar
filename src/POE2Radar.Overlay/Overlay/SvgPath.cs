@@ -55,7 +55,7 @@ internal static class SvgPath
 
             var c = d[i];
             if (char.IsLetter(c)) { cmd = c; i++; SkipSep(d, ref i); }
-            else if (cmd == '\0') { i++; continue; } // leading garbage
+            else if (cmd == '\0') { return []; }
 
             var up = char.ToUpperInvariant(cmd);
             bool rel = char.IsLower(cmd);
@@ -64,7 +64,7 @@ internal static class SvgPath
             {
                 case 'M':
                 {
-                    if (!ReadPoint(d, ref i, cur, rel, out var p)) { i++; break; }
+                    if (!ReadPoint(d, ref i, cur, rel, out var p)) { return []; }
                     cur = p; start = p;
                     fig = new SvgFigure { Start = cur }; figs.Add(fig);
                     cmd = rel ? 'l' : 'L'; // subsequent implicit pairs are line-to
@@ -73,14 +73,14 @@ internal static class SvgPath
                 }
                 case 'L':
                 {
-                    if (!ReadPoint(d, ref i, cur, rel, out var p)) { i++; break; }
+                    if (!ReadPoint(d, ref i, cur, rel, out var p)) { return []; }
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Line, default, default, p));
                     cur = p; hadCubic = hadQuad = false;
                     break;
                 }
                 case 'H':
                 {
-                    if (!TryReadFloat(d, ref i, out var x)) { i++; break; }
+                    if (!TryReadFloat(d, ref i, out var x)) { return []; }
                     var p = new Vector2(rel ? cur.X + x : x, cur.Y);
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Line, default, default, p));
                     cur = p; hadCubic = hadQuad = false;
@@ -88,7 +88,7 @@ internal static class SvgPath
                 }
                 case 'V':
                 {
-                    if (!TryReadFloat(d, ref i, out var y)) { i++; break; }
+                    if (!TryReadFloat(d, ref i, out var y)) { return []; }
                     var p = new Vector2(cur.X, rel ? cur.Y + y : y);
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Line, default, default, p));
                     cur = p; hadCubic = hadQuad = false;
@@ -98,7 +98,7 @@ internal static class SvgPath
                 {
                     if (!ReadPoint(d, ref i, cur, rel, out var c1) ||
                         !ReadPoint(d, ref i, cur, rel, out var c2) ||
-                        !ReadPoint(d, ref i, cur, rel, out var p)) { i++; break; }
+                        !ReadPoint(d, ref i, cur, rel, out var p)) { return []; }
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Cubic, c1, c2, p));
                     prevCubicCtrl = c2; cur = p; hadCubic = true; hadQuad = false;
                     break;
@@ -106,7 +106,7 @@ internal static class SvgPath
                 case 'S':
                 {
                     if (!ReadPoint(d, ref i, cur, rel, out var c2) ||
-                        !ReadPoint(d, ref i, cur, rel, out var p)) { i++; break; }
+                        !ReadPoint(d, ref i, cur, rel, out var p)) { return []; }
                     var c1 = hadCubic ? cur + (cur - prevCubicCtrl) : cur; // reflect previous control
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Cubic, c1, c2, p));
                     prevCubicCtrl = c2; cur = p; hadCubic = true; hadQuad = false;
@@ -115,14 +115,14 @@ internal static class SvgPath
                 case 'Q':
                 {
                     if (!ReadPoint(d, ref i, cur, rel, out var c1) ||
-                        !ReadPoint(d, ref i, cur, rel, out var p)) { i++; break; }
+                        !ReadPoint(d, ref i, cur, rel, out var p)) { return []; }
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Quad, c1, default, p));
                     prevQuadCtrl = c1; cur = p; hadQuad = true; hadCubic = false;
                     break;
                 }
                 case 'T':
                 {
-                    if (!ReadPoint(d, ref i, cur, rel, out var p)) { i++; break; }
+                    if (!ReadPoint(d, ref i, cur, rel, out var p)) { return []; }
                     var c1 = hadQuad ? cur + (cur - prevQuadCtrl) : cur;
                     EnsureFig(); fig!.Segs.Add(new Seg(SegKind.Quad, c1, default, p));
                     prevQuadCtrl = c1; cur = p; hadQuad = true; hadCubic = false;
@@ -133,7 +133,7 @@ internal static class SvgPath
                     if (!TryReadFloat(d, ref i, out var rx) || !TryReadFloat(d, ref i, out var ry) ||
                         !TryReadFloat(d, ref i, out var rot) || !TryReadFloat(d, ref i, out var laf) ||
                         !TryReadFloat(d, ref i, out var sf) || !ReadPoint(d, ref i, cur, rel, out var p))
-                    { i++; break; }
+                    { return []; }
                     EnsureFig();
                     foreach (var seg in ArcToCubics(cur, rx, ry, rot, laf != 0f, sf != 0f, p))
                         fig!.Segs.Add(seg);
@@ -143,12 +143,11 @@ internal static class SvgPath
                 case 'Z':
                 {
                     if (fig is not null) { fig.Closed = true; cur = start; }
-                    fig = null; hadCubic = hadQuad = false;
+                    fig = null; cmd = '\0'; hadCubic = hadQuad = false;
                     break;
                 }
                 default:
-                    i++; // unknown command — skip a char and continue
-                    break;
+                    return [];
             }
         }
         return figs;
