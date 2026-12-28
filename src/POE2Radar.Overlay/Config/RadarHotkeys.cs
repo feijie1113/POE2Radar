@@ -42,6 +42,9 @@ internal static class RadarHotkeys
 
     private static bool Valid(int key) => key is >= 1 and <= 255 && !RadarAdjustments.Reserved(key);
 
+    internal static bool FreeForSample(RadarSettings s) =>
+        ExpeditionKey(s) != 0x60 && Bindings.All(b => b.Get(s) != 0x60);
+
     private static int ExpeditionKey(RadarSettings s) =>
         ExpeditionSettings.CalculateHotkeyVk(s.Expedition.CalculateHotkey);
 

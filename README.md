@@ -8,6 +8,12 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 > ⚠️ Reading game memory carries account risk. This build does not send gameplay inputs.
 > See the [third-party policy](https://www.pathofexile.com/developer/docs).
 
+## 點燃診斷（預設關閉）
+
+遊戲在前景時按小鍵盤 0（Num Lock 開啟，按鍵未另行綁定）開始，再按一次結束。畫面上方顯示 FIRE REC，切換區域或錄滿 90 秒自動結束。只記錄附近最多 40 隻存活敵人的狀態變化。每次取樣相隔至少 45 毫秒，短暫出現的狀態可能漏掉。
+
+記錄位於 %LOCALAPPDATA%/POE2Radar/diagnostics/ignite-*.jsonl。Dynamic 和 Item 分別記錄兩份屬性表，請勿相加。BaseFire、Chaos、Combined 為候選點燃數值，Dot、ExtraDot 為持續傷害對照。空值表示未讀到，非零值也需實測確認。資料不含血量、角色名稱或記憶體位址，不上傳。
+
 ## 自訂圖示
 
 將 SVG 放進雷達旁的 icons 資料夾，F12 選擇器和預覽會在約兩秒內更新。標記規則的 shape 使用檔名（不含副檔名）。同名檔案可覆寫內建圖示，刪除後恢復內建版本。刪除自訂圖示前，先改掉引用它的規則。換目錄安裝請一併帶走自訂 SVG。炸彈 Bomb 已內建。

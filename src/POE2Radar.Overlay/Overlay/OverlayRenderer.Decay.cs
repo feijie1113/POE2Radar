@@ -41,6 +41,12 @@ public sealed partial class OverlayRenderer
 
     private void DrawDecay(ID2D1RenderTarget rt, RenderContext ctx)
     {
+        if (ctx.IgniteStatus is { } status)
+        {
+            float center = ctx.WindowWidth / 2f;
+            rt.FillRectangle(new Vortice.RawRectF(center - 100, 38, center + 100, 62), _bPanel!);
+            rt.DrawText(status, _tf!, new Rect(center - 94, 41, 188, 20), _bText!, DrawTextOptions.Clip);
+        }
         if (!ctx.ShowDecay || ctx.WindowWidth < 160 || ctx.WindowHeight < 80) return;
         var (amount, pixel) = HighestDecay(ctx.Entities, ctx.CameraMatrix, ctx.WindowWidth, ctx.WindowHeight);
         if (amount == 0) return;

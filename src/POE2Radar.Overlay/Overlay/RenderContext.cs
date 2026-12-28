@@ -214,6 +214,7 @@ public sealed record RenderContext(
     // track moving mobs smoothly. Null/empty → none. Replaces the old per-frame resolve over all entities.
     IReadOnlyList<HpBarTarget>? HpBarTargets,
     bool ShowDecay,
+    string? IgniteStatus,
     // Walkable-terrain bitmap colors/transparency (mirrored from RadarSettings).
     TerrainSettings TerrainStyle,
     long OutlineTimeMs,

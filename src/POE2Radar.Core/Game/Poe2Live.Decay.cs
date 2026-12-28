@@ -45,15 +45,17 @@ public sealed partial class Poe2Live
         return ReadTable(Ptr(stats + ItemStats)) ?? current;
     }
 
-    private int? ReadTable(nint table)
+    private int? ReadTable(nint table) => FindDecay(ReadStatPairs(table));
+
+    private ReadOnlySpan<int> ReadStatPairs(nint table)
     {
-        if (table == 0 || !_reader.TryReadStruct<StdVector>(table + StatVector, out var v)) return null;
+        if (table == 0 || !_reader.TryReadStruct<StdVector>(table + StatVector, out var v)) return default;
         long length = (long)v.Last - (long)v.First;
         if (v.First <= 0 || v.Last > v.End || length <= 0 || length > _statBuffer.Length * 4 || length % 8 != 0)
-            return null;
+            return default;
         var pairs = _statBuffer.AsSpan(0, (int)length / 4);
         var bytes = MemoryMarshal.AsBytes(pairs);
-        return _reader.TryReadBytes(v.First, bytes) == bytes.Length ? FindDecay(pairs) : null;
+        return _reader.TryReadBytes(v.First, bytes) == bytes.Length ? pairs : default;
     }
 
     internal static int? FindDecay(ReadOnlySpan<int> pairs)

@@ -1325,6 +1325,7 @@ public sealed class RadarApp : IDisposable
             HpBars: _settings.HpBars,
             HpBarTargets: hpTargets,
             ShowDecay: _settings.ShowDecay,
+            IgniteStatus: _igniteSample.Status,
             MarkerTheme: _settings.Markers, MapFontSize: _settings.MapFontSize,
             TerrainStyle: _settings.Terrain,
             OutlineTimeMs: _adjustments.OutlineTimeMs,
@@ -1447,6 +1448,7 @@ public sealed class RadarApp : IDisposable
         _entities = _live.Entities(areaInstance, localPlayer);
         if (_settings.ShowDecay)
             _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
+        _igniteSample.Tick(_live, _entities, player, areaHash, Environment.TickCount64);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
             _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity, _settings.Waystones);
         // Read encounter observations before display filtering, so hidden markers remain usable by the planner.
@@ -2252,9 +2254,16 @@ public sealed class RadarApp : IDisposable
 
     /// <summary>Poll configurable overlay hotkeys and fixed NumPad radar adjustments.
     /// Fixed radar adjustments only act while the game window is foreground.</summary>
+    private readonly IgniteSample _igniteSample = new();
+    private bool _sampleDown;
+
     private void HandleHotkeys()
     {
         var focused = _gameHwnd != 0 && GetForegroundWindow() == _gameHwnd;
+        bool sampleDown = Down(0x60);
+        if (focused && sampleDown && !_sampleDown && RadarHotkeys.FreeForSample(_settings))
+            _igniteSample.Toggle();
+        _sampleDown = sampleDown;
         if (_adjustments.Poll(_settings, focused, Down, Environment.TickCount64)) _settings.Save();
 
         // Independent radar-map visibility toggle (F2 by default). This never changes the game's map.
@@ -3548,6 +3557,7 @@ public sealed class RadarApp : IDisposable
         _shutdown = true;
         ClearExpeditionSearch();
         _worldThread?.Join(); // finish using this session before its handle is released
+        _igniteSample.Dispose();
         _itemPanels.Dispose();
         _modCatalog.Flush(); // persist any mods seen since the last debounced write
         _replanner.Dispose();

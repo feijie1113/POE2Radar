@@ -47,6 +47,29 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckIgnite(string root)
+    {
+        var first = Live.FindFireStats([27467, 900, 1787, 0, 3159, 980]);
+        var second = Live.FindFireStats([1787, 1, 7494, 100, 22646, 300, 26158, 400, 18890, 99]);
+        Check(first.Read && first.Decay == 900 && first.Ignited == 0 && first.Combined == null &&
+            first.Dot == 980 && second.BaseFire == 100 && second.Chaos == 300 && second.Combined == 400 &&
+            second.ExtraDot == 99 && !Live.FindFireStats([1787]).Read, "Separate fire fields and absent values");
+        var dir = Path.Combine(root, "ignite");
+        using var capture = new IgniteSample(dir);
+        Check(!capture.Update(1, 100) && !Directory.Exists(dir), "Off by default");
+        capture.Toggle();
+        Check(capture.Update(1, 200), "Manual start");
+        capture.Record(200, 1, default, (first, default));
+        capture.Record(255, 1, default, (first, default));
+        capture.Record(300, 1, default, (second, first));
+        capture.Record(300, 2, default, (second, default));
+        capture.Toggle();
+        Check(!capture.Update(1, 400), "Manual stop");
+        var rows = File.ReadAllLines(Directory.GetFiles(dir).Single());
+        Check(rows.Length == 4 && rows[2].Contains("\"Combined\":400") &&
+            rows[3].Contains("\"id\":2"), "Record transitions per monster without duplicate samples");
+    }
+
     private static void CheckIcons(string root)
     {
         var dir = Path.Combine(root, "icons-test");
@@ -472,6 +495,7 @@ internal static class ForkChecks
             }
             Check(!new HiddenEntities(Path.Combine(directory.FullName, "new-hidden.json"))
                 .IsHidden("Metadata/MiscellaneousObjects/Abyss/AbyssCrack"), "Fresh install honors Abyss markers");
+            CheckIgnite(directory.FullName);
             CheckIcons(directory.FullName);
             CheckLiveConfig(directory.FullName);
             CheckPins();
