@@ -674,8 +674,8 @@ internal static class DashboardHtml
             <label><input type="checkbox" id="wsOn"> 遊戲內 Ctrl+C 檢查</label>
             <label><input type="checkbox" id="wsBatch"> 自動標記背包與倉庫</label>
             <span id="wsMsg" role="status"></span></div>
-          <label><input id="wsYield" type="checkbox"> 僅標記高收益換界石</label>
-          <p id="wsYieldInfo">只看掉落收益，不扣難度。背包和倉庫只顯示 40 分以上（含）的分數。Ctrl+C 可查任何一張。取消勾選後恢復個人方案。</p>
+          <label><input id="wsYield" type="checkbox"> 使用純收益評分</label>
+          <p id="wsYieldInfo">只看掉落收益，不扣難度。所有已識別的換界石均顯示分數，低於 20 分為灰色，20 分起為藍色。未鑑定或資料不完整顯示 ?。Ctrl+C 可查任何一張。取消勾選後恢復個人方案。</p>
           <p id="wsLegacy">開啟背包或倉庫即可查看可見格子。紅色 × 避開，黃色 ! 注意，綠色 + 偏好，灰色 · 未命中，? 未鑑定或讀取不完整。批量比對支援常用繁中關鍵字及英文詞綴，無法涵蓋所有自訂文字。綠色不保證安全。</p>
           <p>在遊戲中將游標移到地圖石上，按 Ctrl+C 查看結果。只在遊戲位於前景按下快捷鍵後檢查新複製的文字，包含未標明來源的內容。排除其他程式視窗，不保存剪貼簿內容。</p>
           <div class="ws-actions">

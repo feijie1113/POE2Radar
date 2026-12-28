@@ -11,6 +11,9 @@ public sealed partial class Poe2Live
     public static bool IsWaystone(string metadata, string? name)
     {
         if (!metadata.StartsWith("Metadata/Items/", StringComparison.OrdinalIgnoreCase)) return false;
+        const string key = "Metadata/Items/Maps/MapKeyTier";
+        if (metadata.StartsWith(key, StringComparison.OrdinalIgnoreCase) &&
+            metadata.Length > key.Length && char.IsAsciiDigit(metadata[key.Length])) return true;
         if (metadata.StartsWith("Metadata/Items/Maps/MapWorlds", StringComparison.OrdinalIgnoreCase) ||
             metadata.StartsWith("Metadata/Items/Maps/Waystone", StringComparison.OrdinalIgnoreCase) ||
             metadata.StartsWith("Metadata/Items/Waystones/", StringComparison.OrdinalIgnoreCase)) return true;

@@ -658,7 +658,7 @@ public sealed class RadarApp : IDisposable
                              _hidden, _displayRules, _landmarkStore, CurrentTilePaths, () => _modCatalog.All, PricesJson, AtlasJson, SetAtlasSelection,
                              SetAtlasHighlight, VersionJson, _settings.ApiPort, ExpeditionJson, HandleExpeditionAction,
                              () => _itemPanels.CurrentValues);
-        try { _api.Start(); Console.WriteLine($"API on http://localhost:{_settings.ApiPort} (dashboard at /)"); }
+        try { _api.Start(); Console.WriteLine($"API on {_api.DashboardUrl}"); }
         catch (Exception ex) { Console.Error.WriteLine($"API server disabled: {ex.Message}"); }
         Console.WriteLine("Hotkeys: configurable in the dashboard; accepted changes apply immediately.");
         Console.WriteLine("         NumPad 8/4/6/2 moves the radar; 7/9 adjusts opacity; 1/3 adjusts zoom while the game is focused.");
@@ -3448,7 +3448,12 @@ public sealed class RadarApp : IDisposable
     /// nothing is sent to the game.</summary>
     private void OpenDashboard()
     {
-        var url = $"http://localhost:{_settings.ApiPort}/";
+        if (_api.DashboardUrl == null)
+        {
+            try { _api.Start(); }
+            catch (Exception ex) { Console.Error.WriteLine($"Dashboard unavailable: {ex.Message}"); return; }
+        }
+        if (_api.DashboardUrl is not { } url) return;
         try
         {
             Console.WriteLine($"F12 — opening {url}");

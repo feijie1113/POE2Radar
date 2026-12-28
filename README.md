@@ -10,8 +10,8 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 ## Features
 
-- **High yield only** (default) — show 40+ in green, 50+ in purple and 60+ in gold.
-  Ctrl+C shows the score even below 40. No difficulty penalties. Turn off 僅標記高收益換界石
+- **Yield scores** (default) — show 0–19 in gray, 20–39 in blue, 40+ in green, 50+ in purple and 60+ in gold.
+  Ctrl+C shows the score even below 40. No difficulty penalties. Turn off 使用純收益評分
   to restore the saved custom profile. These are selection points, not measured profit.
   One vote per attribute recommended for waystones in each strategy, counting up to three
   priorities per strategy. A typical roll earns 2.5 points per vote, normalized to 10 for four votes.
@@ -110,7 +110,7 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
   and [GameHelper2](https://github.com/Gordin/GameHelper2/tree/245f747b13bcdae81408d6308bb6602005e54609)
   field definitions. Neither package is required. Recheck stat compatibility after client patches.
 - Automatic flasks are disabled in this build, including for previously enabled profiles.
-- **Web dashboard** (`http://localhost:7777`, or **F12** in-game) — a local control panel: a
+- **Web dashboard** (**F12** opens the active local port, normally 7777 with automatic fallback) — a local control panel: a
   searchable list of every entity/landmark you can click to navigate to, plus settings tabs (radar
   display + icon styling, monster HP bars, atlas tracking, loot-value pricing/league, monster-mod
   rules, Decay marker). Served same-origin only; setting/navigation writes are loopback-gated.

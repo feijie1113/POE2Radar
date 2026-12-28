@@ -37,7 +37,10 @@ namespace POE2Radar.Overlay.Web;
 /// </summary>
 public sealed class ApiServer : IDisposable
 {
-    private readonly HttpListener _listener = new();
+    private HttpListener? _listener;
+    private readonly int _preferredPort;
+    public int Port { get; private set; }
+    public string? DashboardUrl => _listener?.IsListening == true ? $"http://localhost:{Port}/" : null;
     private readonly Func<RadarState> _state;
     private readonly RadarSettings _settings;
     // Navigation selection controller, supplied by RadarApp. These only mutate the draw-only path
@@ -110,12 +113,36 @@ public sealed class ApiServer : IDisposable
         _tiles = tilesProvider;
         _knownMods = knownModsProvider;
         _prices = pricesProvider;
-        _listener.Prefixes.Add($"http://localhost:{port}/");
+        _preferredPort = port;
+    }
+
+    // Windows can reserve whole port ranges between boots. Retry on separated
+    // ports with fresh listeners, keeping the user's configured port unchanged.
+    internal static (HttpListener Listener, int Port) Bind(int preferred)
+    {
+        HttpListenerException? last = null;
+        foreach (int port in new[] { preferred, 17777, 27777, 37777, 47777, 7777 }.Distinct())
+        {
+            if (port is < 1 or > 65535) continue;
+            var listener = new HttpListener();
+            try
+            {
+                listener.Prefixes.Add($"http://localhost:{port}/");
+                listener.Start();
+                return (listener, port);
+            }
+            catch (HttpListenerException ex)
+            {
+                listener.Close();
+                last = ex;
+            }
+        }
+        throw new InvalidOperationException("No local dashboard port available", last);
     }
 
     public void Start()
     {
-        _listener.Start();
+        (_listener, Port) = Bind(_preferredPort);
         _running = true;
         var t = new Thread(Loop) { IsBackground = true, Name = "POE2Radar.Api" };
         t.Start();
@@ -126,7 +153,7 @@ public sealed class ApiServer : IDisposable
         while (_running)
         {
             HttpListenerContext ctx;
-            try { ctx = _listener.GetContext(); }
+            try { ctx = _listener!.GetContext(); }
             catch { return; } // listener stopped
             try { Handle(ctx); }
             catch (Exception ex) { TryWrite(ctx, 500, JsonSerializer.Serialize(new { error = ex.Message }, Json)); }
@@ -609,7 +636,7 @@ public sealed class ApiServer : IDisposable
         manaCooldownMs = _settings.ManaCooldownMs,
         lifeKey = _settings.LifeKey,
         manaKey = _settings.ManaKey,
-        apiPort = _settings.ApiPort, // display only — changing it needs a restart
+        apiPort = Port, // display only — changing it needs a restart
         styles = _settings.Styles,   // per-item icon shapes/colors/sizes + mechanic overrides
         hpBars = _settings.HpBars,   // monster HP-bar geometry (width/height/offset)
         terrain = _settings.Terrain, // walkable-terrain bitmap colors/transparency
@@ -1338,8 +1365,8 @@ public sealed class ApiServer : IDisposable
     public void Dispose()
     {
         _running = false;
-        try { _listener.Stop(); } catch { }
-        _listener.Close();
+        try { _listener?.Stop(); } catch { }
+        _listener?.Close();
     }
 }
 

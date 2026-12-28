@@ -17,7 +17,6 @@ public sealed class WaystoneSettings
 {
     // Opt out to use existing personal scoring profiles. Never rewrite user text.
     public bool YieldOnly { get; set; } = true;
-    internal const int High = 40;
     // See README for the five strategy votes, typical rolls and rounding.
     internal const string YieldTemplate = """
         怪群大小=0.313
@@ -26,13 +25,13 @@ public sealed class WaystoneSettings
         怪物稀有度=0.526
         換界石掉落機率=0
         顏色 0=#C9D1DD
+        顏色 20=#67C8FF
         顏色 40=#56E69B
         顏色 50=#D594FF
         顏色 60=#FFD454
         """;
     internal static readonly WaystoneProfile YieldProfile = new("刷寶收益", "", "", "") { Rules = YieldTemplate };
     internal WaystoneProfile Selected => YieldOnly ? YieldProfile : Profiles[Active];
-    internal bool ShowBadge(string badge) => !YieldOnly || (int.TryParse(badge, out int n) && n >= High);
 
     public bool Batch { get; set; } = true;
     public bool Enabled { get; set; } = true;

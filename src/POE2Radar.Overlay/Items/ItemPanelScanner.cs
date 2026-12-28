@@ -55,7 +55,6 @@ internal sealed class ItemPanelScanner : IDisposable
                     {
                         if (!slot.InViewport) continue;
                         var marker = WaystoneCheck.BatchMark(slot.Item, profile, rules);
-                        if (!stones.ShowBadge(marker.Badge)) continue;
                         marks.Add(new(slot.Element, slot.Item.ItemAddr, slot.X, slot.Y, slot.W, slot.H,
                             marker.Badge, marker.Color, CornerOnly: true));
                         continue;

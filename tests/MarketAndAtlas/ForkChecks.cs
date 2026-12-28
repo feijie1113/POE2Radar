@@ -163,10 +163,15 @@ internal static class ForkChecks
         Check(yieldRules!.Adjust.Count == 0 && WaystoneCheck.BatchMark(rolled, cfg.Selected, yieldRules).Badge == "20"
             && WaystoneCheck.Analyze(liveStone, cfg.Selected) is { YieldOnly: true, Score: ("20", _) },
             "No curse penalty and no waystone sustain bonus");
-        Check(!cfg.ShowBadge("39") && !cfg.ShowBadge("?") && cfg.ShowBadge("40") &&
-            yieldRules.Rate([0, 56, 0, 0, 120], ["異常狀態門檻"]) == ("40", "#56E69B"), "High yield filter and colors");
+        Check(Live.IsWaystone("Metadata/Items/Maps/MapKeyTier15", null) &&
+              !Live.IsWaystone("Metadata/Items/Maps/MapKeyTierBonus", null), "T15 even without a localized base name");
+        Check(WaystoneCheck.BatchMark(rolled, cfg.Selected, yieldRules) == ("20", "#67C8FF") &&
+            yieldRules.Rate([0, 0, 0, 0, 40], []) == ("0", "#C9D1DD") &&
+            yieldRules.Rate([0, 55, 0, 0, 40], []) == ("39", "#67C8FF") &&
+            WaystoneCheck.BatchMark(backpack, cfg.Selected, yieldRules).Badge == "?" &&
+            yieldRules.Rate([0, 56, 0, 0, 120], ["異常狀態門檻"]) == ("40", "#56E69B"), "All yield score bands and unknown data");
         cfg.YieldOnly = false;
-        Check(cfg.ShowBadge("20") && cfg.Selected == cfg.Profiles[0], "Custom scores still available");
+        Check(cfg.Selected == cfg.Profiles[0], "Custom scores still available");
         cfg.Active = 2;
         cfg.Profiles[2] = profile;
         settings.Save();
@@ -311,6 +316,21 @@ internal static class ForkChecks
             loaded.RadarToggleKey = 0x74;
             loaded.AddNearestKey = 0x75;
             loaded.ClearPathsKey = 0x76;
+            var first = ApiServer.Bind(7777);
+            using (first.Listener)
+            {
+                var second = ApiServer.Bind(first.Port);
+                using (second.Listener)
+                {
+                    Check(second.Port != first.Port && second.Listener.IsListening, "Dashboard falls back on collision");
+                    using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+                    var accept = second.Listener.GetContextAsync();
+                    var response = client.GetStringAsync($"http://localhost:{second.Port}/");
+                    var ctx = accept.WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                    ctx.Response.Close("ok"u8.ToArray(), false);
+                    Check(response.GetAwaiter().GetResult() == "ok", "Fallback dashboard can serve localhost");
+                }
+            }
             CheckPins();
             CheckWaystones();
             CheckOutlineFreeze();
