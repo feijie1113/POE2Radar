@@ -286,6 +286,29 @@ public sealed class ApiServer : IDisposable
                 break;
             }
 
+            case "/api/live-config":
+            {
+                var request = ctx.Request;
+                if (Config == null || !IsLoopbackHost(request) || request.RemoteEndPoint is not { } remote ||
+                    !System.Net.IPAddress.IsLoopback(remote.Address) || request.HttpMethod != "POST" ||
+                    request.Headers["X-Radar-Editor"] != "1" || request.ContentLength64 is < 1 or > 4194304)
+                {
+                    Write(ctx, 403, "{}");
+                    break;
+                }
+                try
+                {
+                    using var payload = JsonDocument.Parse(ReadBody(ctx));
+                    var input = payload.RootElement;
+                    var result = Config.Editor(input.GetProperty("file").GetString()!,
+                        input.GetProperty("action").GetString()!,
+                        input.TryGetProperty("revision", out var version) ? version.GetInt64() : -1,
+                        input.TryGetProperty("text", out var text) ? text.GetString() : null);
+                    Write(ctx, 200, JsonSerializer.Serialize(result, Json));
+                }
+                catch (Exception ex) { Write(ctx, 400, JsonSerializer.Serialize(new { error = ex.Message }, Json)); }
+                break;
+            }
             case "/api/waystone-rules":
             {
                 if (ctx.Request.HttpMethod != "POST" || !IsLoopbackHost(ctx.Request) ||
@@ -563,7 +586,7 @@ public sealed class ApiServer : IDisposable
                         Write(ctx, 403, JsonSerializer.Serialize(new { error = "forbidden host" }, Json));
                         break;
                     }
-                    ApplyDisplayRules(ReadBody(ctx));
+                    lock (_settingsWriteGate) ApplyDisplayRules(ReadBody(ctx));
                     Write(ctx, 200, JsonSerializer.Serialize(new { ok = true, rules = _displayRules.All }, Json));
                 }
                 else
@@ -606,7 +629,7 @@ public sealed class ApiServer : IDisposable
         sekhemasAdvisorEnabled = _settings.SekhemasAdvisorEnabled,
         sekhemasProfile = _settings.SekhemasProfile,
         showTerrain = _settings.ShowTerrain,
-        waystoneYield = WaystoneSettings.YieldTemplate,
+        waystoneYield = _settings.Waystones.YieldRules,
         waystones = _settings.Waystones,
         showDecay = _settings.ShowDecay,
         showPlayerBlip = _settings.ShowPlayerBlip,
@@ -658,7 +681,8 @@ public sealed class ApiServer : IDisposable
         atlasGroups = _settings.AtlasGroups,
     };
 
-    private readonly object _settingsWriteGate = new();
+    internal LiveConfig? Config { get; set; }
+    private object _settingsWriteGate => Config?.Gate ?? _settings;
 
     /// <summary>Apply only whitelisted radar/visual keys from a posted JSON object; persists on change.</summary>
     private string[] ApplySettings(string body)

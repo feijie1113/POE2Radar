@@ -234,6 +234,8 @@ public sealed class RadarSettings
     public HpBarSettings HpBars { get; set; } = new();
 
     // ── Walkable-terrain bitmap colors/transparency. Defaults reproduce the old hardcoded wash. ──
+    public MarkerTheme Markers { get; set; } = new();
+    public float MapFontSize { get; set; } = 12;
     public TerrainSettings Terrain { get; set; } = new();
 
     // ── Ground-item value overlay (unique drops): name + price over the loot icon, border if above value. ──
@@ -287,6 +289,9 @@ public sealed class RadarSettings
             var json = File.ReadAllText(FilePath);
             var loaded = JsonSerializer.Deserialize<RadarSettings>(json, Json) ?? new RadarSettings();
             if (loaded.Waystones?.Valid() != true) loaded.Waystones = new();
+            loaded.Markers ??= new();
+            if (!loaded.Markers.Valid()) loaded.Markers = new();
+            if (loaded.MapFontSize is < 8 or > 36) loaded.MapFontSize = 12;
             loaded.Terrain ??= new TerrainSettings();
             loaded.Expedition ??= new ExpeditionSettings();
             loaded.AutoRadar ??= new AutoRadarSettings();
@@ -368,6 +373,9 @@ public sealed class RadarSettings
     }
 
     /// <summary>Persist current settings to disk. Never throws on IO error — logs and continues.</summary>
+    private int _saveVersion;
+    internal int SaveVersion => Volatile.Read(ref _saveVersion);
+
     public void Save()
     {
         lock (_settingsGate)
@@ -379,6 +387,7 @@ public sealed class RadarSettings
                 var temp = FilePath + ".tmp";
                 File.WriteAllText(temp, JsonSerializer.Serialize(this, Json));
                 File.Move(temp, FilePath, overwrite: true);
+                Interlocked.Increment(ref _saveVersion);
             }
             catch (Exception ex) { Console.Error.WriteLine($"Settings save failed: {ex.Message}"); }
         }
@@ -482,6 +491,7 @@ public sealed class TerrainSettings
     public string EdgeColor { get; set; } = "#3CDCFF";
     // Keep the user's dashboard color as the first stop, including after a restart.
     public int OutlinePreset { get; set; }
+    public int RainbowStepMs { get; set => field = Math.Clamp(value, 250, 10000); } = 1000;
     internal RainbowPalette Palette { get; private set; } = RainbowPalette.Default;
     public string[] RainbowColors
     {

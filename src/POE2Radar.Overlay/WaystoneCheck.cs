@@ -31,7 +31,7 @@ internal sealed class WaystoneCheck
             !l.StartsWith("可用於") && !l.StartsWith("可用于")).ToArray();
         bool unknown = !lines.Any(l => l.StartsWith("--------")) || mods.Length == 0 || mods.Any(l => l.Equals("Unidentified", StringComparison.OrdinalIgnoreCase)
             || l is "未鑑定" or "未鑒定" or "未鉴定" or "未辨識");
-        bool yieldOnly = ReferenceEquals(profile, WaystoneSettings.YieldProfile);
+        bool yieldOnly = profile.IsYield;
         if (unknown) return new(title, [], [], [], true, YieldOnly: yieldOnly);
 
         string[] Hits(string terms) => WaystoneProfile.Terms(terms)

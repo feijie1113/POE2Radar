@@ -58,6 +58,7 @@ internal sealed class RadarAdjustments
         {
             _held = false;
             _lastFrame = null;
+            _fraction = 0;
             OutlineTimeMs = 0;
             return;
         }
@@ -67,10 +68,19 @@ internal sealed class RadarAdjustments
             // Poll runs before drawing. A toggle keeps the previous frame's exact blend,
             // including when the key arrives just across a color boundary.
             if (pressed) _held = !_held;
-            else if (!_held) OutlineTimeMs += now - previous;
+            else if (!_held)
+            {
+                // Keep the current phase when changing speed, including while frozen.
+                _fraction += (now - previous) * 1000d / settings.Terrain.RainbowStepMs;
+                long elapsed = (long)_fraction;
+                OutlineTimeMs += elapsed;
+                _fraction -= elapsed;
+            }
         }
         _lastFrame = now;
     }
+
+    private double _fraction;
 
     internal bool Flush()
     {

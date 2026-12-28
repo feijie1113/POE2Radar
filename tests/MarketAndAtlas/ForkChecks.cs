@@ -47,6 +47,71 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckLiveConfig(string root)
+    {
+        var dir = Path.Combine(root, "sections");
+        var archive = Path.Combine(root, "archive");
+        var s = new RadarSettings { OffX = 45, HotkeyLayoutVersion = 1 };
+        var rules = new DisplayRules(Path.Combine(root, "rules.json"));
+        rules.Replace(DisplayRules.BuildDefault(s.Styles, true, []));
+        void Reject(Action run)
+        {
+            try { run(); }
+            catch (Exception ex) when (ex is InvalidDataException or JsonException or InvalidOperationException) { return; }
+            throw new Exception("Bad live config accepted");
+        }
+        using (var live = new LiveConfig(s, rules, dir, watch: false, archive: archive))
+        {
+            foreach (string file in LiveSections.Names)
+            {
+                var current = live.Editor(file);
+                Check(current.Error == null && current.Text.Length > 0, "Generated " + file + " " + current.Error);
+                live.Editor(file, "validate", current.Revision, current.Text);
+            }
+            Reject(() => live.Editor("../settings"));
+            var display = live.Editor("display");
+            var update = display.Text.Replace("\"offX\": 45", "\"offX\": 56");
+            live.Editor("display", "validate", display.Revision, update);
+            Check(s.OffX == 45, "Validation has no side effects");
+            var saved = live.Editor("display", "save", display.Revision, update);
+            Check(s.OffX == 56 && saved.Backup && RadarSettings.Load().OffX == 56, "Save and apply");
+            Reject(() => live.Editor("display", "save", display.Revision, display.Text));
+            live.Editor("display", "restore", saved.Revision);
+            Check(s.OffX == 45, "Restore last good");
+            var path = Path.Combine(dir, "display.json");
+            File.WriteAllText(path, "{");
+            live.Poll();
+            Check(live.Editor("display").Error != null && s.OffX == 45 && File.ReadAllText(path) == "{", "Keep invalid draft");
+            File.WriteAllText(path, update);
+            live.Poll();
+            Check(s.OffX == 56 && live.Editor("display").Error == null, "Recover after external edit");
+            s.OffX = 72;
+            s.Save();
+            live.Poll();
+            Check(File.ReadAllText(path).Contains("\"offX\": 72"), "Mirror native changes");
+            var keys = live.Editor("hotkeys");
+            Reject(() => live.Editor("hotkeys", "save", keys.Revision, keys.Text.Replace("113,", "114,")));
+            Check(s.RadarToggleKey == 113, "Conflicting hotkey rejected");
+            live.Editor("hotkeys", "save", keys.Revision, keys.Text.Replace("113,", "118,"));
+            Check(s.RadarToggleKey == 118, "Hotkey updated");
+            var terrain = live.Editor("terrain");
+            Reject(() => live.Editor("terrain", "save", terrain.Revision, terrain.Text.Replace("#3CDCFF", "#XYZ")));
+            live.Editor("terrain", "save", terrain.Revision, terrain.Text.Replace("1000", "1500"));
+            Check(s.Terrain.RainbowStepMs == 1500, "Rainbow timing");
+            var pins = live.Editor("markers");
+            live.Editor("markers", "save", pins.Revision, pins.Text.Replace("#FFD54A", "#ABCDEF"));
+            Check(s.Markers.SummoningCircle.ActiveColor == "#ABCDEF", "Pin theme changed");
+            var stones = live.Editor("waystones");
+            live.Editor("waystones", "save", stones.Revision, stones.Text.Replace("0.714", "0.625"));
+            Check(s.Waystones.Selected.Rules.Contains("0.625"), "Change yield weights");
+        }
+        var restored = new RadarSettings();
+        using var next = new LiveConfig(restored, rules, Path.Combine(root, "upgrade"), false, archive, true);
+        Check(restored.OffX == 72 && restored.RadarToggleKey == 118 && restored.Terrain.RainbowStepMs == 1500 &&
+            restored.Markers.SummoningCircle.ActiveColor == "#ABCDEF" && restored.Waystones.Selected.Rules.Contains("0.625"),
+            "Fresh upgrade imports all five profiles");
+    }
+
     private static void CheckPins()
     {
         var memory = new CheckpointMemory();
@@ -344,6 +409,7 @@ internal static class ForkChecks
                     Check(response.GetAwaiter().GetResult() == "ok", "Fallback dashboard can serve localhost");
                 }
             }
+            CheckLiveConfig(directory.FullName);
             CheckPins();
             CheckWaystones();
             CheckOutlineFreeze();

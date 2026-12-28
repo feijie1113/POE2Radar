@@ -2,6 +2,7 @@ namespace POE2Radar.Overlay.Config;
 
 public sealed record WaystoneProfile(string Name, string Block, string Warn, string Prefer)
 {
+    internal bool IsYield { get; init; }
     public string Rules { get; init; } = "";
     internal static string[] Terms(string? input) => (input ?? "").Split('\n',
         StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -30,8 +31,9 @@ public sealed class WaystoneSettings
         顏色 50=#D594FF
         顏色 60=#FFD454
         """;
-    internal static readonly WaystoneProfile YieldProfile = new("刷寶收益", "", "", "") { Rules = YieldTemplate };
-    internal WaystoneProfile Selected => YieldOnly ? YieldProfile : Profiles[Active];
+    internal static readonly WaystoneProfile YieldProfile = new("刷寶收益", "", "", "") { Rules = YieldTemplate, IsYield = true };
+    public string YieldRules { get; init; } = YieldTemplate;
+    internal WaystoneProfile Selected => YieldOnly ? YieldProfile with { Rules = YieldRules } : Profiles[Active];
 
     public bool Batch { get; set; } = true;
     public bool Enabled { get; set; } = true;
@@ -44,6 +46,7 @@ public sealed class WaystoneSettings
         new("首領", "更多怪物生命", "額外閃電傷害\n額外火焰傷害", "物品稀有度")
     ];
 
-    internal bool Valid() => Profiles is { Length: > 0 and <= 24 } && Active >= 0 && Active < Profiles.Length &&
+    internal bool Valid() => StoneScore.Parse(YieldRules, out var score) == null &&
+        score is not null && score.Adjust.Count == 0 && Profiles is { Length: > 0 and <= 24 } && Active >= 0 && Active < Profiles.Length &&
         Profiles.All(profile => profile?.Valid() == true);
 }

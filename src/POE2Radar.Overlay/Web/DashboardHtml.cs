@@ -116,6 +116,16 @@ internal static class DashboardHtml
   /* ── tabs ── */
   #ws .ws-top,#ws .ws-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   #ws .ws-top{margin-bottom:18px}
+  #livecfg .tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  #livecfg :is(button,select,textarea){background:#121519;color:var(--ink);border:1px solid var(--line);padding:9px 12px;border-radius:5px}
+  #livecfg :is(button,select){cursor:pointer}
+  #livecfg button:not(:disabled):hover,#livecfg :focus-visible{outline:1px solid var(--gold-bright)}
+  #livecfg #cfgSave{background:var(--gold-bright);color:#201808;font-weight:bold}
+  #livecfg :disabled{opacity:.55;cursor:default}
+  #livecfg textarea{display:block;width:100%;min-height:300px;height:50vh;resize:vertical;font:14px/1.55 Consolas,monospace;tab-size:2;margin:12px 0;white-space:pre;overflow:auto}
+  #livecfg p{line-height:1.6;color:var(--ink-dim)}
+  #cfgState{color:var(--gold-bright);overflow-wrap:anywhere}
+  #cfgState.bad{color:#ff9483}
   #ws .ws-actions{margin:12px 0}
   #ws #wsRules{min-height:21em;font:14px/1.55 Consolas,monospace}
   #ws .ws-chip{display:inline-block;padding:3px 10px;border-radius:5px;font-weight:700}
@@ -449,6 +459,7 @@ internal static class DashboardHtml
         <button class="tab" data-tab="value">Item Value</button>
         <button class="tab" data-tab="waystones">地圖石</button>
         <button class="tab" data-tab="settings">Settings</button>
+        <button class="tab" data-tab="livecfg">配置編輯</button>
       </div>
 
       <section class="view" data-view="filters">
@@ -719,6 +730,28 @@ internal static class DashboardHtml
           <textarea id="wsPaste" placeholder="在此貼上物品文字"></textarea>
           <div id="wsScore" aria-live="polite"></div>
           <p id="wsPreview" aria-live="polite"></p>
+        </div>
+      </section>
+      <section class="view" id="livecfg" data-view="livecfg" hidden>
+        <div class="card">
+          <h3>配置編輯</h3>
+          <div class="tools">
+            <select id="cfgFile" aria-label="選擇設定檔">
+              <option value="markers">地圖標記 · markers.json</option>
+              <option value="waystones">換界石 · waystones.json</option>
+              <option value="terrain">地形與輪廓 · terrain.json</option>
+              <option value="hotkeys">快捷鍵 · hotkeys.json</option>
+              <option value="display">顯示 · display.json</option>
+            </select>
+            <button id="cfgReload">重新載入</button><button id="cfgUndo">還原上一版</button>
+          </div>
+          <p id="cfgHelp"></p>
+          <textarea id="cfgText" aria-label="JSON 設定內容" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="tools">
+            <button id="cfgSave">儲存並套用</button><button id="cfgCheck">校驗</button>
+            <span id="cfgState" role="status" aria-live="polite"></span>
+          </div>
+          <p>Ctrl+S 儲存。外部修改會自動套用，內容有誤時保留上一次有效設定。還原僅影響目前檔案。</p>
         </div>
       </section>
       <section class="view" data-view="settings" hidden>
@@ -1010,6 +1043,56 @@ internal static class DashboardHtml
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 let state=null, zone=null;
+// Only these five profiles are exposed. The server never accepts a path.
+const cfgHelp={
+  markers:'summoningCircle 是召喚法陣，checkpoint 是記錄點。size 控制大小，activeColor / usedColor 控制兩種顏色，keepAfterUse 決定使用後是否保留。rules 按順序比對，第一條命中生效。',
+  waystones:'yieldOnly 開啟純收益模式，yieldRules 控制權重及顏色。active 從 0 起算。多行文字用 \n 分隔，也可前往「地圖石」編輯個人方案。',
+  terrain:'outlinePreset 為 0 自訂、1 深色、2 亮黃、3 跑馬燈。rainbowStepMs 是每色毫秒數（250–10000）。顏色使用 #RRGGBB。',
+  hotkeys:'bindings 使用 Windows 虛擬鍵碼，例如 F2 為 113，F12 為 123。不可重複或使用已保留的小鍵盤按鍵。expedition 使用 Numpad5 等按鍵名稱。',
+  display:'offX / offY 為像素偏移。scaleMul 為 0.05–5，radarMapOpacity 為 0–1，mapFontSize 為地圖文字大小（8–36）。'
+};
+const cfgSelect=$('#cfgFile'),cfgArea=$('#cfgText'),cfgStatus=$('#cfgState');
+let cfgDirty=false,cfgBusy=false,cfgBackup=false,cfgVersion=-1,cfgName=cfgSelect.value;
+function cfgMessage(message,bad=false){
+  cfgStatus.textContent=message; cfgStatus.classList.toggle('bad',bad);
+}
+function cfgControls(){
+  cfgSelect.disabled=$('#cfgReload').disabled=cfgBusy;
+  cfgArea.readOnly=cfgBusy||cfgVersion<0;
+  $('#cfgUndo').disabled=cfgBusy||!cfgBackup;
+  $('#cfgSave').disabled=$('#cfgCheck').disabled=cfgArea.readOnly;
+}
+async function cfgRequest(action){
+  if(cfgBusy)return;
+  if(action==='restore'&&!confirm('還原目前檔案？將取代尚未儲存的編輯。'))return;
+  if(action==='read'&&cfgDirty&&!confirm('捨棄尚未儲存的編輯？')){cfgSelect.value=cfgName;return;}
+  if(action==='read'&&cfgName!==cfgSelect.value){
+    cfgName=cfgSelect.value;cfgVersion=-1;cfgArea.value='';cfgBackup=cfgDirty=false;
+  }
+  $('#cfgHelp').textContent=cfgHelp[cfgName];
+  cfgBusy=true;cfgControls();cfgMessage('處理中…');
+  try{
+    const body={file:cfgName,action,revision:cfgVersion};
+    if(action==='save'||action==='validate')body.text=cfgArea.value;
+    const response=await fetch('/api/live-config',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8','X-Radar-Editor':'1'},body:JSON.stringify(body)});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error||'操作失敗');
+    if(action==='validate'){cfgMessage('校驗通過，尚未寫入');return;}
+    cfgArea.value=data.text;cfgVersion=data.revision;cfgBackup=data.backup;cfgDirty=false;
+    if(cfgName==='waystones'&&action!=='read')wsConfig=null;
+    cfgMessage(data.error||({read:'已載入',save:'已儲存並套用',restore:'已還原並套用'})[action],!!data.error);
+  }catch(e){cfgMessage(e.message||'讀取失敗',true);}
+  finally{cfgBusy=false;cfgControls();}
+}
+cfgSelect.onchange=$('#cfgReload').onclick=()=>cfgRequest('read');
+$('#cfgUndo').onclick=()=>cfgRequest('restore');
+$('#cfgCheck').onclick=()=>cfgRequest('validate');
+$('#cfgSave').onclick=()=>cfgRequest('save');
+cfgArea.oninput=()=>{cfgDirty=true;cfgMessage('尚未儲存');};
+cfgArea.onkeydown=e=>{if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();if(!cfgArea.readOnly)cfgRequest('save');}};
+window.addEventListener('beforeunload',e=>{if(cfgDirty){e.preventDefault();e.returnValue='';}});
+cfgControls();
+
 let activeTab='filters';
 let atlasData=null, atlasView='region', atlasSel=new Set(), atlasHl=null, atlasNav=null, atlasArrow=null, atlasHlSelOnly=false, atlasGroup='all';
 
@@ -1018,6 +1101,7 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   activeTab=t.dataset.tab;
   $$('.tab').forEach(x=>x.classList.toggle('on',x===t));
   $$('.view').forEach(v=>v.hidden = v.dataset.view!==activeTab);
+  if(activeTab==='livecfg'&&!cfgDirty) cfgRequest('read');
   if(activeTab==='settings') loadSettings();
   if(activeTab==='waystones') loadWaystones();
   if(activeTab==='value'){ loadSettings(); pollPrices(); }

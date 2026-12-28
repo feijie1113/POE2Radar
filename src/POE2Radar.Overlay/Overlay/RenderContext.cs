@@ -294,6 +294,8 @@ public sealed record RenderContext(
     AutoRadarSettings? AutoRadar = null,
     IReadOnlyList<Poe2Live.EntityDot>? Checkpoints = null,
     IReadOnlyList<Poe2Live.EntityDot>? Circles = null,
+    MarkerTheme? MarkerTheme = null,
+    float MapFontSize = 12,
     CampaignMapMarkers? CampaignMarkers = null,
     POE2Radar.Overlay.Items.StashValueSnapshot? StashValue = null,
     StashValueSettings? StashValueConfig = null,

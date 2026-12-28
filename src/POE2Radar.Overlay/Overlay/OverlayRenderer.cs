@@ -68,6 +68,9 @@ public sealed partial class OverlayRenderer : IDisposable
     private ID2D1SolidColorBrush? _bPath;  // recolored per route via SetColor
     private ID2D1SolidColorBrush? _bStyle; // scratch brush for config-driven icons / HP bars (recolored per draw)
     private IDWriteTextFormat? _tf;
+    private IDWriteTextFormat? _mapText;
+    private float _mapFontSize;
+    private static readonly MarkerTheme DefaultMarkers = new();
     private bool _ready;
 
     public OverlayRenderer(OverlayWindow window) { _window = window; }
@@ -1348,22 +1351,30 @@ public sealed partial class OverlayRenderer : IDisposable
     private static byte ToByte(float f) => (byte)Math.Clamp((int)MathF.Round(f * 255f), 0, 255);
 
     // Three rune nodes joined around a central diamond, with a dark keyline.
-    private void DrawSummoningCircle(ID2D1RenderTarget rt, NumVec2 center, bool used)
+    private void DrawSummoningCircle(ID2D1RenderTarget rt, NumVec2 center, bool used, PinStyle style)
     {
-        ReadOnlySpan<NumVec2> nodes = [center + new NumVec2(0, -10),
-            center + new NumVec2(9, 6), center + new NumVec2(-9, 6)];
-        var ink = used ? ColorFromU(0xFFAD9BFF) : ColorFromU(0xFFFFD54A);
+        if (used && !style.KeepAfterUse) return;
+        var ink = ParseColor(used ? style.UsedColor : style.ActiveColor, 1);
+        if (style.Shape != "Triad")
+        {
+            _bStyle!.Color = ink;
+            DrawIcon(rt, style.Shape, center, style.Size, _bStyle, true);
+            return;
+        }
+        float k = style.Size / 10;
+        ReadOnlySpan<NumVec2> nodes = [center + new NumVec2(0, -10)*k,
+            center + new NumVec2(9, 6)*k, center + new NumVec2(-9, 6)*k];
         for (int pass = 0; pass < 2; pass++)
         {
             bool outline = pass == 0;
             _bStyle!.Color = outline ? ColorFromU(0xFF120F20) : ink;
             for (int i = 0; i < nodes.Length; i++)
             {
-                rt.DrawLine(nodes[i], nodes[(i+1)%3], _bStyle, outline ? 5f : 2f);
-                float r = outline ? 5f : 3.5f;
+                rt.DrawLine(nodes[i], nodes[(i+1)%3], _bStyle, (outline ? 5f : 2f)*k);
+                float r = (outline ? 5f : 3.5f)*k;
                 rt.FillEllipse(new Ellipse(nodes[i], r, r), _bStyle);
             }
-            DrawIcon(rt, "diamond", center, outline ? 4.5f : 3f, _bStyle, filled: true);
+            DrawIcon(rt, "diamond", center, (outline ? 4.5f : 3f)*k, _bStyle, filled: true);
         }
     }
 
@@ -1409,6 +1420,16 @@ public sealed partial class OverlayRenderer : IDisposable
 
     private void DrawMap(ID2D1RenderTarget rt, RenderContext ctx)
     {
+        var theme = ctx.MarkerTheme ?? DefaultMarkers;
+        var checkpoint = theme.Checkpoint;
+        if (_mapText == null || _mapFontSize != ctx.MapFontSize)
+        {
+            var next = _window.DWriteFactory.CreateTextFormat("Consolas", null, FontWeight.Normal,
+                FontStyle.Normal, FontStretch.Normal, ctx.MapFontSize, "en-us");
+            _mapText?.Dispose();
+            _mapText = next;
+            _mapFontSize = ctx.MapFontSize;
+        }
         var center = ctx.Radar.Center;
         var scale = ctx.Radar.Scale;
         var player = ctx.PlayerGrid;
@@ -1467,6 +1488,12 @@ public sealed partial class OverlayRenderer : IDisposable
             _bStyle!.Color = ParseColor(rule?.Color ?? fallback.Color, rule?.Opacity ?? fallback.Opacity);
             var shape = rule?.Shape ?? fallback.Shape;
             var size = rule?.Size ?? fallback.Size;
+            if (RadarPoint.Checkpoint(e.Metadata))
+            {
+                if (checkpoint.Shape != "rule") shape = checkpoint.Shape;
+                if (checkpoint.ActiveColor != "rule") _bStyle.Color = ParseColor(checkpoint.ActiveColor, 1);
+                size = checkpoint.Size;
+            }
             if (e.Category is Poe2Live.EntityCategory.Object or Poe2Live.EntityCategory.Other && !e.IconComplete)
             {
                 bool breach = rule?.Name == "Breach" && RadarPoint.Breach(e.Metadata);
@@ -1486,7 +1513,7 @@ public sealed partial class OverlayRenderer : IDisposable
             DrawIcon(rt, shape, p, size, _bStyle, filled: true);
             var label = string.IsNullOrEmpty(rule?.Label) ? objective : rule.Label;
             if (!string.IsNullOrEmpty(label))
-                rt.DrawText(label, _tf!, new Rect(p.X + 7, p.Y - 7, p.X + 240, p.Y + 9), _bStyle, DrawTextOptions.Clip);
+                rt.DrawText(label, _mapText, new Rect(p.X + size + 3, p.Y - _mapFontSize*.65f, 360, _mapFontSize*1.5f), _bStyle, DrawTextOptions.Clip);
         }
 
         if (ctx.SekhemasPlan == null && ctx.SekhemasRoute is { Count: > 1 } trialRoute &&
@@ -1543,11 +1570,11 @@ public sealed partial class OverlayRenderer : IDisposable
                 // Rule label wins; else curated friendly label (if enabled); else the derived name.
                 var label = tr?.Label is { Length: > 0 } rl ? rl
                           : (ctx.UseCuratedLandmarks && lm.CuratedName is { } c ? c : lm.Name);
-                rt.DrawText(label, _tf!, new Rect(p.X + 7, p.Y - 7, p.X + 240, p.Y + 9), _bStyle, DrawTextOptions.Clip);
+                rt.DrawText(label, _mapText, new Rect(p.X + size + 3, p.Y - _mapFontSize*.65f, 360, _mapFontSize*1.5f), _bStyle, DrawTextOptions.Clip);
             }
         }
 
-        if (ctx.Checkpoints is { Count: > 0 } pins)
+        if (checkpoint.KeepAfterUse && ctx.Checkpoints is { Count: > 0 } pins)
         {
             var edge = ctx.TerrainStyle.RainbowOutline
                 ? TerrainBitmap.RainbowColor(ctx.OutlineTimeMs, 1f, ctx.TerrainStyle.Palette)
@@ -1560,11 +1587,14 @@ public sealed partial class OverlayRenderer : IDisposable
                     rule = ctx.Resolve?.Invoke(e with { IconComplete = false });
                 if (rule == null || rule.Hide) continue;
                 var point = Project(e.Grid, player, center, scale);
-                var color = CheckpointInk(edge, ParseColor(rule.Color, 1f));
+                var active = checkpoint.ActiveColor == "rule" ? rule.Color : checkpoint.ActiveColor;
+                var color = checkpoint.UsedColor == "contrast" ? CheckpointInk(edge, ParseColor(active, 1f))
+                    : ParseColor(checkpoint.UsedColor, 1);
+                var shape = checkpoint.Shape == "rule" ? rule.Shape : checkpoint.Shape;
                 _bStyle!.Color = new Color4(.025f, .025f, .04f, 1f);
-                DrawIcon(rt, rule.Shape, point, rule.Size + 1.5f, _bStyle, true);
+                DrawIcon(rt, shape, point, checkpoint.Size + 1.5f, _bStyle, true);
                 _bStyle.Color = color;
-                DrawIcon(rt, rule.Shape, point, rule.Size, _bStyle, true);
+                DrawIcon(rt, shape, point, checkpoint.Size, _bStyle, true);
             }
         }
 
@@ -1576,7 +1606,7 @@ public sealed partial class OverlayRenderer : IDisposable
                 if (circle.IconComplete && rule is { Hide: true, Name: "Hide completed encounters" })
                     rule = ctx.Resolve?.Invoke(circle with { IconComplete = false });
                 if (rule?.Hide == true) continue;
-                DrawSummoningCircle(rt, Project(circle.Grid, player, center, scale), circle.IconComplete);
+                DrawSummoningCircle(rt, Project(circle.Grid, player, center, scale), circle.IconComplete, theme.SummoningCircle);
             }
 
         // Draw-only guidance routes: one full smoothed A* polyline per selected landmark, each in its
@@ -1767,6 +1797,7 @@ public sealed partial class OverlayRenderer : IDisposable
         _bPath?.Dispose(); _bStyle?.Dispose();
         foreach (var geo in _geoCache.Values.Where(g => g is not null).Distinct()) geo!.Dispose();
         _geoCache.Clear();
+        _mapText?.Dispose();
         _tf?.Dispose();
         _stoneText?.Dispose();
         DisposeTrialText();

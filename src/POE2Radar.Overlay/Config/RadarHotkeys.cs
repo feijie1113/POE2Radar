@@ -21,6 +21,25 @@ internal static class RadarHotkeys
         Layer
     ];
 
+    internal static Dictionary<string, int> Export(RadarSettings s) =>
+        Bindings.ToDictionary(b => b.Name, b => b.Get(s));
+
+    internal static Action Prepare(RadarSettings s, Dictionary<string, int> keys, string expedition)
+    {
+        int planner = ExpeditionSettings.CalculateHotkeyVk(expedition);
+        if (keys.Count != Bindings.Length || Bindings.Any(b => !keys.ContainsKey(b.Name)) ||
+            keys.Values.Any(k => !Valid(k)) || keys.Values.Distinct().Count() != keys.Count ||
+            (!string.Equals(expedition, "None", StringComparison.OrdinalIgnoreCase) &&
+             (planner == 0 || !Valid(planner) || keys.ContainsValue(planner))))
+            throw new InvalidDataException("快捷鍵缺失、重複或已保留");
+        return () =>
+        {
+            foreach (var b in Bindings) b.Set(s, keys[b.Name]);
+            if (s.Expedition.CalculateHotkey != expedition)
+                s.Expedition = s.Expedition with { CalculateHotkey = expedition };
+        };
+    }
+
     private static bool Valid(int key) => key is >= 1 and <= 255 && !RadarAdjustments.Reserved(key);
 
     private static int ExpeditionKey(RadarSettings s) =>

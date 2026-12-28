@@ -40,6 +40,7 @@ public sealed class RadarApp : IDisposable
     private readonly OverlayWindow _window;
     private readonly OverlayRenderer _renderer;
     private readonly ApiServer _api;
+    private readonly LiveConfig _config;
     private readonly RadarSettings _settings;
     private readonly HiddenEntities _hidden;
     private readonly WatchedEntities _watched;
@@ -316,6 +317,8 @@ public sealed class RadarApp : IDisposable
     {
         _process = process;
         _reader = reader;
+        bool freshConfig = !Directory.Exists(ConfigDir) || !File.Exists(RadarSettings.FilePath) &&
+            !File.Exists(Path.Combine(ConfigDir, "display_rules.json"));
         _settings = RadarSettings.Load();
         Console.WriteLine($"Settings: {RadarSettings.FilePath}");
         Console.WriteLine($"Entity names: {EntityNameResolver.Shared.Count} mappings; zones: {ZoneGuide.Shared.Count}");
@@ -646,6 +649,9 @@ public sealed class RadarApp : IDisposable
             _settings.IconSizesV1 = true; _settings.Save();
             Console.WriteLine($"Display rules: bumped {n} monster icon size(s) for glyph legibility.");
         }
+        string? archive = Environment.GetEnvironmentVariable("POE2RADAR_CONFIG_DIR") == null
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "POE2Radar", "profiles") : null;
+        _config = new LiveConfig(_settings, _displayRules, ConfigDir, archive: archive, import: freshConfig);
         _displayRulesGen = _displayRules.Generation;
         // User-editable overlay on the baked curated landmark table (the "Landmarks" tab). Inject its
         // lookup so the landmark scan honors user edits on top of the shipped community data.
@@ -660,6 +666,7 @@ public sealed class RadarApp : IDisposable
                              _hidden, _displayRules, _landmarkStore, CurrentTilePaths, () => _modCatalog.All, PricesJson, AtlasJson, SetAtlasSelection,
                              SetAtlasHighlight, VersionJson, _settings.ApiPort, ExpeditionJson, HandleExpeditionAction,
                              () => _itemPanels.CurrentValues);
+        _api.Config = _config;
         try { _api.Start(); Console.WriteLine($"API on {_api.DashboardUrl}"); }
         catch (Exception ex) { Console.Error.WriteLine($"API server disabled: {ex.Message}"); }
         Console.WriteLine("Hotkeys: configurable in the dashboard; accepted changes apply immediately.");
@@ -1318,6 +1325,7 @@ public sealed class RadarApp : IDisposable
             HpBars: _settings.HpBars,
             HpBarTargets: hpTargets,
             ShowDecay: _settings.ShowDecay,
+            MarkerTheme: _settings.Markers, MapFontSize: _settings.MapFontSize,
             TerrainStyle: _settings.Terrain,
             OutlineTimeMs: _adjustments.OutlineTimeMs,
             ItemLabels: itemLabels,
@@ -3545,6 +3553,7 @@ public sealed class RadarApp : IDisposable
         _replanner.Dispose();
         _api.Dispose();
         if (_adjustments.Flush()) _settings.Save();
+        _config.Dispose();
         _renderer.Dispose();
         _window.Standby();
     }
