@@ -1346,6 +1346,22 @@ public sealed partial class OverlayRenderer : IDisposable
     /// <summary>Clamp a 0..1 channel to a 0..255 byte (rounded).</summary>
     private static byte ToByte(float f) => (byte)Math.Clamp((int)MathF.Round(f * 255f), 0, 255);
 
+    internal static Color4 CheckpointInk(Color4 edge, Color4 inactive)
+    {
+        static float Distance(Color4 a, Color4 b) =>
+            (a.R-b.R)*(a.R-b.R) + (a.G-b.G)*(a.G-b.G) + (a.B-b.B)*(a.B-b.B);
+        ReadOnlySpan<Color4> palette = [new(1f,.65f,.12f,1f), new(1f,.35f,.72f,1f),
+            new(.42f,1f,.27f,1f), new(1f,1f,1f,1f), new(.53f,.46f,1f,1f)];
+        float best = -1;
+        var result = palette[0];
+        foreach (var c in palette)
+        {
+            float score = Math.Min(Distance(edge, c), Distance(inactive, c));
+            if (score > best) { result = c; best = score; }
+        }
+        return result;
+    }
+
     private void DrawRadar(ID2D1RenderTarget rt, RenderContext ctx)
     {
         var opacity = ctx.Radar.Opacity;
@@ -1414,6 +1430,8 @@ public sealed partial class OverlayRenderer : IDisposable
             if (ctx.SekhemasMarkers?.ContainsKey(e.Id) == true) continue;
             if (e.Category == Poe2Live.EntityCategory.Monster && !e.IsAlive) continue;
             if (ctx.HideJunk && JunkFilter.IsJunk(e.Metadata)) continue;
+            if (ctx.Checkpoints is { Count: > 0 } && RadarPoint.Checkpoint(e.Metadata) &&
+                CheckpointMemory.Contains(ctx.Checkpoints, e.Grid)) continue;
             if (ctx.CampaignMarkers?.SuppressedDuplicates.Contains(e.Id) == true) continue;
             if (!ctx.Radar.Shows(e.Grid.X, e.Grid.Y)) continue;
 
@@ -1425,7 +1443,25 @@ public sealed partial class OverlayRenderer : IDisposable
 
             var p = Project(new NumVec2(e.Grid.X, e.Grid.Y), player, center, scale);
             _bStyle!.Color = ParseColor(rule?.Color ?? fallback.Color, rule?.Opacity ?? fallback.Opacity);
-            DrawIcon(rt, rule?.Shape ?? fallback.Shape, p, rule?.Size ?? fallback.Size, _bStyle, filled: true);
+            var shape = rule?.Shape ?? fallback.Shape;
+            var size = rule?.Size ?? fallback.Size;
+            if (e.Category is Poe2Live.EntityCategory.Object or Poe2Live.EntityCategory.Other && !e.IconComplete)
+            {
+                bool breach = rule?.Name == "Breach" && RadarPoint.Breach(e.Metadata);
+                bool small = rule?.Name is "Essence" or "Abyss Crack" ||
+                    e.Metadata.EndsWith("/Abyss/AbyssCrack", StringComparison.OrdinalIgnoreCase) ||
+                    e.Metadata.EndsWith("/DeliriumMirror", StringComparison.OrdinalIgnoreCase);
+                if (breach || small)
+                {
+                    size = Math.Max(size, breach ? 10f : 8f);
+                    var ink = _bStyle.Color;
+                    _bStyle.Color = new Color4(.02f, .02f, .04f, .95f);
+                    DrawIcon(rt, shape, p, size, _bStyle, filled: false);
+                    _bStyle.Color = breach && rule?.Color.Equals("#A64DFF", StringComparison.OrdinalIgnoreCase) == true
+                        ? new Color4(.91f, .55f, 1f, ink.A) : ink;
+                }
+            }
+            DrawIcon(rt, shape, p, size, _bStyle, filled: true);
             var label = string.IsNullOrEmpty(rule?.Label) ? objective : rule.Label;
             if (!string.IsNullOrEmpty(label))
                 rt.DrawText(label, _tf!, new Rect(p.X + 7, p.Y - 7, p.X + 240, p.Y + 9), _bStyle, DrawTextOptions.Clip);
@@ -1469,6 +1505,10 @@ public sealed partial class OverlayRenderer : IDisposable
             foreach (var lm in ctx.Landmarks)
             {
                 if (!ctx.Radar.Shows(lm.Center.X, lm.Center.Y)) continue;
+                if (ctx.Checkpoints is { Count: > 0 } &&
+                    (lm.Path.Contains("checkpoint", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(lm.CuratedName ?? lm.Name, "Checkpoint", StringComparison.OrdinalIgnoreCase)) &&
+                    CheckpointMemory.Contains(ctx.Checkpoints, lm.Center, 32)) continue;
                 var tr = ctx.ResolveTile?.Invoke(lm.Path);
                 if (tr is { Hide: true }) continue;                 // a tile rule hides this landmark
                 if (tr is null && !lmStyle.Enabled) continue;       // no rule + default layer off → skip
@@ -1482,6 +1522,27 @@ public sealed partial class OverlayRenderer : IDisposable
                 var label = tr?.Label is { Length: > 0 } rl ? rl
                           : (ctx.UseCuratedLandmarks && lm.CuratedName is { } c ? c : lm.Name);
                 rt.DrawText(label, _tf!, new Rect(p.X + 7, p.Y - 7, p.X + 240, p.Y + 9), _bStyle, DrawTextOptions.Clip);
+            }
+        }
+
+        if (ctx.Checkpoints is { Count: > 0 } pins)
+        {
+            var edge = ctx.TerrainStyle.RainbowOutline
+                ? TerrainBitmap.RainbowColor(ctx.OutlineTimeMs, 1f, ctx.TerrainStyle.Palette)
+                : ParseColor(ctx.TerrainStyle.OutlineColor, 1f);
+            foreach (var e in pins)
+            {
+                if (!ctx.Radar.Shows(e.Grid.X, e.Grid.Y)) continue;
+                var rule = ctx.Resolve?.Invoke(e);
+                if (rule is { Hide: true, Name: "Hide completed encounters" })
+                    rule = ctx.Resolve?.Invoke(e with { IconComplete = false });
+                if (rule == null || rule.Hide) continue;
+                var point = Project(e.Grid, player, center, scale);
+                var color = CheckpointInk(edge, ParseColor(rule.Color, 1f));
+                _bStyle!.Color = new Color4(.025f, .025f, .04f, 1f);
+                DrawIcon(rt, rule.Shape, point, rule.Size + 1.5f, _bStyle, true);
+                _bStyle.Color = color;
+                DrawIcon(rt, rule.Shape, point, rule.Size, _bStyle, true);
             }
         }
 

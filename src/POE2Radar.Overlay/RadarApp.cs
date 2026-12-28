@@ -34,6 +34,7 @@ public sealed class RadarApp : IDisposable
     private readonly Poe2CurrencyExchange _exchange; // world thread (reads the currency-exchange order book)
     private readonly Poe2Expedition _expedition;     // world thread (reads classic Expedition / Logbook encounters)
     private readonly ItemPanelScanner _itemPanels;
+    private readonly CheckpointMemory _checkpoints = new();
     private readonly AbyssMarkerMemory _abyssMarkers = new();
     private readonly OverlayWindow _window;
     private readonly OverlayRenderer _renderer;
@@ -228,7 +229,8 @@ public sealed class RadarApp : IDisposable
         IReadOnlyList<LegendEntry> Legend,
         IReadOnlyList<string> SelectedSnapshot,
         CampaignMapMarkers? CampaignMarkers = null,
-        RadarLayer? Layer = null)
+        RadarLayer? Layer = null,
+        Poe2Live.EntityDot[]? Checkpoints = null)
     {
         public static readonly WorldSnapshot Empty = new(
             false, 0, 0, "", 0, Array.Empty<Poe2Live.EntityDot>(), Array.Empty<Poe2Live.Landmark>(), null,
@@ -1374,6 +1376,7 @@ public sealed class RadarApp : IDisposable
             StashValue: _itemPanels.VisibleValues(_liveRender, worldFresh && !ar.Open ? areaInstance : 0,
                 _window.Width, _window.Height, _settings.StashValue), StashValueConfig: _settings.StashValue,
             AutoRadar: _settings.AutoRadar,
+            Checkpoints: worldFresh ? snap.Checkpoints : null,
             CampaignMarkers: worldFresh ? snap.CampaignMarkers : null,
             SekhemasPlan: trial?.Plan, SekhemasMarkers: trial?.Markers, SekhemasRoute: trial?.Route);
         // The overlay is only visible while PoE2 is foreground (Render draws nothing otherwise). Skip
@@ -1575,7 +1578,8 @@ public sealed class RadarApp : IDisposable
 
         // Publish the whole immutable world snapshot atomically for the render thread.
         _world = new WorldSnapshot(true, areaHash, areaLevel, areaCode, _charLevel,
-            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer);
+            _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer,
+            _checkpoints.Update(areaInstance, areaHash, _entities));
     }
 
     /// <summary>

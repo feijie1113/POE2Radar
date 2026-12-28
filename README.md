@@ -10,6 +10,20 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 ## Features
 
+- **High yield only** (default) — show 40+ in green, 50+ in purple and 60+ in gold.
+  Ctrl+C shows the score even below 40. No difficulty penalties. Turn off 僅標記高收益換界石
+  to restore the saved custom profile. These are selection points, not measured profit.
+  One vote per attribute recommended for waystones in each strategy, counting up to three
+  priorities per strategy. A typical roll earns 2.5 points per vote, normalized to 10 for four votes.
+  The 40-point threshold corresponds to four typical top-priority rolls.
+  - [General crafting and roll sizes](https://guides.craftman.dev/poe2/1.0/knowledge/waystone-and-tablet-crafting/) — item rarity, monster rarity, effectiveness.
+  - [Expedition](https://exilesbase.com/poe2/atlas/fubgun-full-expedition-juicing-yWVl8pUwjv) — effectiveness, monster rarity, item rarity.
+  - [Abyss](https://exilesbase.com/blog/poe2-abyss-farm-1-0) — monster rarity.
+  - [Abyss 170-map report](https://poexile.com/news/2026-12-27-misoxshiru-abyss-170-maps/) — effectiveness and item rarity.
+  - [Breach farming](https://exilesbase.com/blog/poe2-breach-farm-1-0) — effectiveness, pack size and monster rarity.
+  - Base rolls use medians from the crafting table, excluding the separate additional rare modifier.
+    Per percentage point, effectiveness 10/14, monster rarity 10/19, item rarity 7.5/13,
+    pack size 2.5/8. Waystone sustain is excluded from general loot scoring.
 - **Waystone scoring** — F12 → 地圖石 → 複製方案 → 載入黑武僧範例 → 儲存並套用.
   Edit the five weights per percentage point, optional one-time keyword adjustments and color
   thresholds. Scores round to 0–999. Blank text restores keyword badges. The F12 preview and Ctrl+C

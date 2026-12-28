@@ -674,7 +674,9 @@ internal static class DashboardHtml
             <label><input type="checkbox" id="wsOn"> 遊戲內 Ctrl+C 檢查</label>
             <label><input type="checkbox" id="wsBatch"> 自動標記背包與倉庫</label>
             <span id="wsMsg" role="status"></span></div>
-          <p>開啟背包或倉庫即可查看可見格子。紅色 × 避開，黃色 ! 注意，綠色 + 偏好，灰色 · 未命中，? 未鑑定或讀取不完整。批量比對支援常用繁中關鍵字及英文詞綴，無法涵蓋所有自訂文字。綠色不保證安全。</p>
+          <label><input id="wsYield" type="checkbox"> 僅標記高收益換界石</label>
+          <p id="wsYieldInfo">只看掉落收益，不扣難度。背包和倉庫只顯示 40 分以上（含）的分數。Ctrl+C 可查任何一張。取消勾選後恢復個人方案。</p>
+          <p id="wsLegacy">開啟背包或倉庫即可查看可見格子。紅色 × 避開，黃色 ! 注意，綠色 + 偏好，灰色 · 未命中，? 未鑑定或讀取不完整。批量比對支援常用繁中關鍵字及英文詞綴，無法涵蓋所有自訂文字。綠色不保證安全。</p>
           <p>在遊戲中將游標移到地圖石上，按 Ctrl+C 查看結果。只在遊戲位於前景按下快捷鍵後檢查新複製的文字，包含未標明來源的內容。排除其他程式視窗，不保存剪貼簿內容。</p>
           <div class="ws-actions">
             <select id="wsPick" aria-label="方案"></select>
@@ -688,21 +690,22 @@ internal static class DashboardHtml
               <textarea id="wsRules" spellcheck="false" maxlength="4000" placeholder="貼上評分文字，留空沿用原本的關鍵字角標"></textarea>
             </div>
             <div>
-              <div class="ws-actions"><button id="wsExample">載入黑武僧範例</button><button data-wscopy="wsRules">複製評分文字</button></div>
+              <p id="wsReason">以一般刷寶、深淵、裂痕及探險攻略的推薦頻率，按每條詞綴的典型加成換算。這是選圖參考分數，並非實際掉落率。</p>
+              <div id="wsCustomHelp"><div class="ws-actions"><button id="wsExample">載入黑武僧範例</button><button data-wscopy="wsRules">複製評分文字</button></div>
               <p>五項權重都要填，不計分填 0。每 1% 乘以權重，再加減命中的詞綴分數，每個關鍵字只計一次。建議使用繁中短詞，批量檢查僅支援已知對照及英文詞綴。</p>
               <p>顏色使用 #RRGGBB，數字為該顏色的最低分，須包含 0。總分四捨五入至 0–999。以 # 開頭的行是註解。</p>
-              <div id="wsBands"></div><p id="wsError" role="alert"></p>
-              <p>啟用評分後，背包與倉庫角標改為彩色分數。下方關鍵字仍用於單張提醒與搜尋，不影響分數。</p>
+              </div><div id="wsBands"></div><p id="wsError" role="alert"></p>
+              <p id="wsCustomNote">啟用評分後，背包與倉庫角標改為彩色分數。下方關鍵字仍用於單張提醒與搜尋，不影響分數。</p>
             </div>
           </div>
-          <p>每行一個關鍵字，使用遊戲實際文字，不含變動數字。未命中不代表安全。預設為繁中範例，可改成簡中或英文。切換方案後按儲存才會生效。</p>
+          <div id="wsKeywords"><p>每行一個關鍵字，使用遊戲實際文字，不含變動數字。未命中不代表安全。預設為繁中範例，可改成簡中或英文。切換方案後按儲存才會生效。</p>
           <div class="ws-cols">
             <label style="color:#ff9283">避開 · 命中任一條即警告<textarea id="wsBlock" maxlength="2000"></textarea></label>
             <label style="color:#ffd073">注意 · 只提醒，不排除<textarea id="wsWarn" maxlength="2000"></textarea></label>
             <label style="color:#90e6b5">偏好 · 想要的詞綴<textarea id="wsPrefer" maxlength="2000"></textarea></label>
-          </div>
+          </div></div>
         </div>
-        <div class="card" style="margin-top:16px">
+        <div id="wsSearch" class="card" style="margin-top:16px">
           <h3>倉庫批量篩選</h3>
           <p>在地圖石倉庫貼上搜尋式。第一行排除禁用詞，第二行另需符合偏好。若超過遊戲搜尋欄長度，請縮短關鍵字。</p>
           <label><input type="checkbox" id="wsAll"> 必須符合全部偏好（預設任一）</label>
@@ -1137,7 +1140,12 @@ function wsValidate(){
 }
 function wsShow(){
   const s=wsConfig,p=s.profiles[s.active];
-  $('#wsRules').value=p.rules||'';wsValidate();
+  $('#wsYield').checked=s.yieldOnly;
+  for(const id of ['wsKeywords','wsSearch','wsLegacy','wsCustomHelp','wsCustomNote','wsPick','wsName','wsNew','wsDelete'])
+    $('#'+id).style.display=s.yieldOnly?'none':'';
+  for(const id of ['wsYieldInfo','wsReason'])$('#'+id).hidden=!s.yieldOnly;
+  $('#wsRules').readOnly=s.yieldOnly;
+  $('#wsRules').value=s.yieldOnly?wsYieldText:p.rules||'';wsValidate();
   $('#wsOn').checked=s.enabled;
   $('#wsBatch').checked=s.batch;
   $('#wsPick').replaceChildren(...s.profiles.map((v,i)=>new Option(v.name,String(i))));
@@ -1163,6 +1171,7 @@ function wsPreview(){
     if(result)out.append(wsChip(result[0]+' 分',result[1]));
     else out.textContent='無法評分，請貼上完整已鑑定換界石';
   }
+  if(wsConfig.yieldOnly){$('#wsPreview').textContent='';return;}
   const raw=$('#wsPaste').value.toLowerCase().split(/[\r\n]+/);
   const text=raw.slice(Math.max(0,raw.findIndex(l=>l.startsWith('--------'))+1))
     .map(l=>l.trim()).filter(l=>!/^(\{|Can be used|可用於|可用于)/i.test(l));
@@ -1172,11 +1181,14 @@ function wsPreview(){
       return label+' · '+(hits.join('、')||'—');
     }).join('　');
 }
+let wsYieldText;
 async function loadWaystones(){
   if(wsConfig||wsLoading)return;
   wsLoading=true;
   try{
-    wsConfig=(await getJSON('/api/settings')).waystones;
+    const saved=await getJSON('/api/settings');
+    wsYieldText=saved.waystoneYield;
+    wsConfig=saved.waystones;
     wsShow();
     const dirty=()=>$('#wsMsg').textContent='尚未儲存';
     $('#wsRules').oninput=e=>{wsConfig.profiles[wsConfig.active].rules=e.target.value;wsValidate();dirty();};
@@ -1185,6 +1197,7 @@ async function loadWaystones(){
       if(field.value.trim()&&!confirm('以黑武僧範例取代目前的評分文字？'))return;
       field.value=wsExample;field.dispatchEvent(new Event('input'));
     };
+    $('#wsYield').onchange=e=>{wsConfig.yieldOnly=e.target.checked;wsShow();dirty();};
     $('#wsBatch').onchange=e=>{wsConfig.batch=e.target.checked;dirty();};
     $('#wsOn').onchange=e=>{wsConfig.enabled=e.target.checked;dirty();};
     $('#wsPick').onchange=e=>{wsConfig.active=+e.target.value;wsShow();dirty();};

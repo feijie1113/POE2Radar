@@ -6,7 +6,7 @@ using POE2Radar.Overlay.Native;
 
 namespace POE2Radar.Overlay;
 
-internal sealed record WaystoneReport(string Title, string[] Block, string[] Warn, string[] Prefer, bool Unknown, (string Badge, string Color)? Score = null);
+internal sealed record WaystoneReport(string Title, string[] Block, string[] Warn, string[] Prefer, bool Unknown, (string Badge, string Color)? Score = null, bool YieldOnly = false);
 
 internal sealed class WaystoneCheck
 {
@@ -31,12 +31,14 @@ internal sealed class WaystoneCheck
             !l.StartsWith("可用於") && !l.StartsWith("可用于")).ToArray();
         bool unknown = !lines.Any(l => l.StartsWith("--------")) || mods.Length == 0 || mods.Any(l => l.Equals("Unidentified", StringComparison.OrdinalIgnoreCase)
             || l is "未鑑定" or "未鑒定" or "未鉴定" or "未辨識");
-        if (unknown) return new(title, [], [], [], true);
+        bool yieldOnly = ReferenceEquals(profile, WaystoneSettings.YieldProfile);
+        if (unknown) return new(title, [], [], [], true, YieldOnly: yieldOnly);
 
         string[] Hits(string terms) => WaystoneProfile.Terms(terms)
             .Where(t => mods.Any(l => l.Contains(t, StringComparison.OrdinalIgnoreCase))).ToArray();
         StoneScore.Parse(profile.Rules, out var rules);
         var score = rules?.FromCopy(mods);
+        if (yieldOnly) return new(title, [], [], [], score == null, score, true);
         return new(title, Hits(profile.Block), Hits(profile.Warn), Hits(profile.Prefer), false, score);
     }
 
@@ -133,7 +135,7 @@ internal sealed class WaystoneCheck
             if (ReadText(pid) is { } text)
             {
                 _pending = 0;
-                _report = Analyze(text, settings.Profiles[settings.Active]);
+                _report = Analyze(text, settings.Selected);
                 _expires = now + 7000;
             }
         }

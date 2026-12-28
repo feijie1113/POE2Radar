@@ -579,6 +579,7 @@ public sealed class ApiServer : IDisposable
         sekhemasAdvisorEnabled = _settings.SekhemasAdvisorEnabled,
         sekhemasProfile = _settings.SekhemasProfile,
         showTerrain = _settings.ShowTerrain,
+        waystoneYield = WaystoneSettings.YieldTemplate,
         waystones = _settings.Waystones,
         showDecay = _settings.ShowDecay,
         showPlayerBlip = _settings.ShowPlayerBlip,

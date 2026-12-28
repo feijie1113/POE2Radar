@@ -25,13 +25,13 @@ public sealed partial class OverlayRenderer
             : w.Prefer.Length > 0 ? ("符合偏好", green) : ("未命中規則", white);
         if (w.Score is { } score)
         {
-            verdict = $"偏好分數  {score.Badge}    ·    {verdict}";
+            verdict = w.YieldOnly ? $"收益分數  {score.Badge}" : $"偏好分數  {score.Badge}    ·    {verdict}";
             color = ParseColor(score.Color, 1f);
         }
         float width = Math.Min(400, ctx.WindowWidth - 48);
         float x = WaystoneCursor.X > ctx.WindowWidth / 2 ? 24 : ctx.WindowWidth - width - 24;
         float y = Math.Clamp(WaystoneCursor.Y - 60, 10, ctx.WindowHeight - 176);
-        var panel = new Vortice.RawRectF(x,y,x+width,y+154);
+        var panel = new Vortice.RawRectF(x,y,x+width,y+(w.YieldOnly ? 70 : 154));
         _bStyle!.Color = new Color4(.035f,.031f,.028f,.96f);
         rt.FillRectangle(panel,_bStyle);
         _bStyle.Color = color;
@@ -43,6 +43,7 @@ public sealed partial class OverlayRenderer
         }
         Line(w.Title, white, 0);
         Line(verdict, color, 1);
+        if (w.YieldOnly) return;
         void Group(string name, string[] terms, Color4 ink, int row)
         {
             string matches = terms.Length == 0 ? "—" : string.Join("、", terms);

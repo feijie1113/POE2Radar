@@ -47,6 +47,26 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckPins()
+    {
+        var memory = new CheckpointMemory();
+        var dot = new Live.EntityDot(7, 0, new Vector2(20, 30), default, Live.EntityCategory.Object,
+            "Metadata/MiscellaneousObjects/Checkpoints/Checkpoint_Endgame", 0, 0, true, 0, Live.Rarity.Normal, false);
+        Check(memory.Update(1, 1, [dot]).Length == 0, "Do not recolor inactive checkpoints");
+        var done = dot with { IconComplete = true };
+        var pins = memory.Update(1, 1, [done, done with { Id = 42 }, done with { Metadata = "Metadata/Shrines/Shrine" }]);
+        Check(pins.Length == 1 && memory.Update(1, 1, []).Length == 1 &&
+            CheckpointMemory.Contains(pins, dot.Grid) && memory.Update(1, 2, []).Length == 0, "Keep only same-area completed checkpoints");
+        var cyan = new Vortice.Mathematics.Color4(0f, .8f, 1f, 1f);
+        var activated = OverlayRenderer.CheckpointInk(cyan, cyan);
+        Check(!activated.Equals(cyan) && !OverlayRenderer.CheckpointInk(activated, cyan).Equals(activated),
+            "Contrast the current outline and inactive color");
+        Check(POE2Radar.Core.Game.RadarPoint.Breach("Metadata/MiscellaneousObjects/Breach/UnstableBreach") &&
+            !POE2Radar.Core.Game.RadarPoint.Breach("Metadata/Monsters/LeagueBreach/Monster") &&
+            !POE2Radar.Core.Game.RadarPoint.Breach("Metadata/MiscellaneousObjects/StashSkins/BreachStashAdditive"),
+            "Breach marker excludes monsters and decorations");
+    }
+
     private static void CheckWaystones()
     {
         var settings = new RadarSettings();
@@ -138,6 +158,15 @@ internal static class ForkChecks
         Check(StoneScore.Parse(scoring + "\n怪群大小=2", out _) != null &&
               StoneScore.Parse(scoring.Replace("#67C8FF", "bad"), out _) != null &&
               StoneScore.Parse("怪群大小=1", out _) != null, "Reject duplicates, malformed colors and missing weights");
+        Check(cfg.YieldOnly && StoneScore.Parse(cfg.Selected.Rules, out _) == null, "Yield only by default");
+        StoneScore.Parse(cfg.Selected.Rules, out var yieldRules);
+        Check(yieldRules!.Adjust.Count == 0 && WaystoneCheck.BatchMark(rolled, cfg.Selected, yieldRules).Badge == "20"
+            && WaystoneCheck.Analyze(liveStone, cfg.Selected) is { YieldOnly: true, Score: ("20", _) },
+            "No curse penalty and no waystone sustain bonus");
+        Check(!cfg.ShowBadge("39") && !cfg.ShowBadge("?") && cfg.ShowBadge("40") &&
+            yieldRules.Rate([0, 56, 0, 0, 120], ["異常狀態門檻"]) == ("40", "#56E69B"), "High yield filter and colors");
+        cfg.YieldOnly = false;
+        Check(cfg.ShowBadge("20") && cfg.Selected == cfg.Profiles[0], "Custom scores still available");
         cfg.Active = 2;
         cfg.Profiles[2] = profile;
         settings.Save();
@@ -282,6 +311,7 @@ internal static class ForkChecks
             loaded.RadarToggleKey = 0x74;
             loaded.AddNearestKey = 0x75;
             loaded.ClearPathsKey = 0x76;
+            CheckPins();
             CheckWaystones();
             CheckOutlineFreeze();
             CheckOutline(loaded);
