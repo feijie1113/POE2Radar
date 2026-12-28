@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const read = name => fs.readFileSync('src/POE2Radar.Overlay/Web/' + name, 'utf8');
 const source = read('DashboardLocalization.js');
-const page = read('DashboardHtml.cs').replace('/*__LOCALIZATION__*/', () => source).replace('/*__MAP_PREVIEW__*/', () => read('MapPreview.js'));
+const notes=vm.runInNewContext(read('ConfigNotes.js')+'\ncfgNotes');
+const page = read('DashboardHtml.cs').replace('/*__CONFIG_NOTES__*/',()=>read('ConfigNotes.js')).replace('/*__LOCALIZATION__*/', () => source).replace('/*__MAP_PREVIEW__*/', () => read('MapPreview.js'));
 for (const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
 
 const dict = JSON.parse(read('DashboardTranslations.zh-TW.json'));
@@ -136,7 +137,7 @@ console.log('Waystone score preview passed.');
       ({kind,used:i===1||i===3,title:'p'+i,rule:kind==='circle'?null:rule}))
   };
   let run;
-  const sandbox={ $,window:{},document:{addEventListener:noop},activeTab:'livecfg',cfgDirty:true,
+  const sandbox={ $,cfgNotes:notes,window:{},document:{addEventListener:noop},activeTab:'livecfg',cfgDirty:true,
     cfgName:'markers',cfgArea:{value:'draft'},cancelAnimationFrame:noop,performance,AbortController,
     Path2D:class{rect(){} moveTo(){} lineTo(){}},iconDef:name=>({name,paths:['M0 0'],viewBox:'0 0 24 24'}),
     clearTimeout:noop,setTimeout:fn=>{run=fn;},fetch:async(url,init)=>{
@@ -163,3 +164,19 @@ console.log('Waystone score preview passed.');
   assert.deepEqual(calls,['preview','preview']);
   console.log('Map preview, used markers and invalid drafts passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+for(const [file,data,labels] of [
+  ['markers',{rules:['Ritual','Abyss Pit','Strongbox','Custom'].map(name=>({name,label:'http://site//中文',size:2}))},['祭坛','祭壇','深渊','深淵','保险箱','保險箱','Strongbox']],
+  ['display',{showDecay:true},['夏乌拉','夏烏拉']],
+  ['terrain',{outlinePreset:0},['轮廓','輪廓']],
+  ['hotkeys',{bindings:{dashboardKey:123}},['打开设置','開啟設定']],
+  ['waystones',{profiles:[{rules:'one\n//two'}]},['自定义评分','自訂評分']]
+]){
+  const raw=JSON.stringify(data,null,2);
+  const shown=notes.show(file,raw);
+  for(const name of labels)assert.ok(shown.includes(name),name);
+  assert.equal(notes.strip(shown),raw);
+  assert.equal(notes.show(file,shown),shown);
+  assert.deepEqual(JSON.parse(notes.strip(shown.replace('"size": 2','"size": 4'))),
+    JSON.parse(raw.replace('"size": 2','"size": 4')));
+}

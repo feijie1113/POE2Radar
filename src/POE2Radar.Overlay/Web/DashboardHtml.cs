@@ -754,6 +754,7 @@ internal static class DashboardHtml
             <button id="cfgReload">重新載入</button><button id="cfgUndo">還原上一版</button>
           </div>
           <p id="cfgHelp"></p>
+          <p>Ctrl+F 搜尋簡中、繁中或英文，例如「祭坛」「深淵」「Strongbox」。// 說明只供閱讀，儲存時自動移除。</p>
           <div class="workspace">
           <div>
           <textarea id="cfgText" aria-label="JSON 設定內容" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
@@ -1074,6 +1075,7 @@ const cfgHelp={
   hotkeys:'bindings 使用 Windows 虛擬鍵碼，例如 F2 為 113，F12 為 123。不可重複或使用已保留的小鍵盤按鍵。expedition 使用 Numpad5 等按鍵名稱。',
   display:'offX / offY 為像素偏移。scaleMul 為 0.05–5，radarMapOpacity 為 0–1，mapFontSize 為地圖文字大小（8–36）。'
 };
+/*__CONFIG_NOTES__*/
 const cfgSelect=$('#cfgFile'),cfgArea=$('#cfgText'),cfgStatus=$('#cfgState');
 let cfgDirty=false,cfgBusy=false,cfgBackup=false,cfgVersion=-1,cfgName=cfgSelect.value;
 function cfgMessage(message,bad=false){
@@ -1098,12 +1100,14 @@ async function cfgRequest(action){
   cfgBusy=true;cfgControls();cfgMessage('處理中…');
   try{
     const body={file:cfgName,action,revision:cfgVersion};
-    if(action==='save'||action==='validate')body.text=cfgArea.value;
+    if(action==='save'||action==='validate')body.text=cfgNotes.strip(cfgArea.value);
     const response=await fetch('/api/live-config',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8','X-Radar-Editor':'1'},body:JSON.stringify(body)});
     const data=await response.json();
     if(!response.ok)throw Error(data.error||'操作失敗');
     if(action==='validate'){cfgMessage('校驗通過，尚未寫入');return;}
-    cfgArea.value=data.text;cfgVersion=data.revision;cfgBackup=data.backup;cfgDirty=false;
+    const annotated=cfgNotes.show(cfgName,data.text);
+    if(cfgArea.value!==annotated)cfgArea.value=annotated;
+    cfgVersion=data.revision;cfgBackup=data.backup;cfgDirty=false;
     mapPreview.refresh();
     if(cfgName==='waystones'&&action!=='read'){wsConfig=null;wsDirty=false;}
     cfgMessage(data.error||({read:'已載入',save:'已儲存並套用',restore:'已還原並套用'})[action],!!data.error);
@@ -2673,5 +2677,6 @@ tick(); setInterval(tick, 1000);
 </body>
 </html>
 """.Replace("/*__LOCALIZATION__*/", DashboardLocalization.Script)
+   .Replace("/*__CONFIG_NOTES__*/", DashboardLocalization.ConfigNotes)
    .Replace("/*__MAP_PREVIEW__*/", DashboardLocalization.MapPreview);
 }

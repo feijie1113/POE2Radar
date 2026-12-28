@@ -110,7 +110,7 @@ internal static class ForkChecks
                 Check(icons.RootElement.GetProperty("icons").GetArrayLength() > 0 &&
                     client.GetStringAsync("/api/icons?since=" + version).GetAwaiter().GetResult() == "null", "Icon changes API");
                 var page = client.GetStringAsync("/").GetAwaiter().GetResult();
-                Check(page.Contains("cfgFile") && page.Contains("配置編輯"), "Editor served in dashboard");
+                Check(page.Contains("cfgFile") && page.Contains("配置編輯") && page.Contains("保险箱、宝箱"), "Editor served in dashboard");
                 JsonElement Post(object arg)
                 {
                     using var data = new StringContent(JsonSerializer.Serialize(arg), System.Text.Encoding.UTF8, "application/json");

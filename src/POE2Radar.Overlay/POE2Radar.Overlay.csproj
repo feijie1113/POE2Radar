@@ -26,7 +26,7 @@
 
   <PropertyGroup>
     <!-- Keep the upstream base intact. Only the fork revision changes between upstream releases. -->
-    <ForkRevision>18</ForkRevision>
+    <ForkRevision>19</ForkRevision>
     <Version>$(Version).$(ForkRevision)</Version>
   </PropertyGroup>
 
@@ -36,6 +36,7 @@
     <Compile Remove="Input/SendInputNative.cs" />
     <EmbeddedResource Include="Web\DashboardLocalization.js" />
     <EmbeddedResource Include="Web\MapPreview.js" />
+    <EmbeddedResource Include="Web\ConfigNotes.js" />
     <EmbeddedResource Include="Web\default_watched.json" />
     <EmbeddedResource Include="Web\DashboardTranslations.zh-TW.json" LogicalName="POE2Radar.Overlay.Web.DashboardTranslations.zh-TW.json" WithCulture="false" />
     <EmbeddedResource Include="Pricing\build_profiles.json" />

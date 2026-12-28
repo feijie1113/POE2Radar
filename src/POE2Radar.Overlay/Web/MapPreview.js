@@ -120,7 +120,7 @@ const mapPreview=(()=>{
     if(now-last>=50){last=now;draw(now);}else anim=requestAnimationFrame(tick);
   }
   function refresh(){
-    const id=++revision,file=cfgName,text=cfgArea.value;
+    const id=++revision,file=cfgName,text=cfgNotes.strip(cfgArea.value);
     clearTimeout(timer);controller?.abort();
     if(!text.trim()){note.textContent='等待有效的 JSON';return;}
     timer=setTimeout(async()=>{
