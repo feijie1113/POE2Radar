@@ -75,10 +75,30 @@ internal static class ForkChecks
         capture.Record(350, 2, default, (second, default),
             new Live.EffectSample("ok", 1, 1, [new("ignited", 3, 4, 3, 1, 0, 11)]));
         capture.RecordGround(350, 3, default, "Metadata/Effects/OilGrenade", (oil, default), true);
+        var tables = new Live.FireTables();
+        int[] pairs = [1787, 1, 300, 0, 26001, 98765];
+        tables.Update(true, pairs, pairs);
+        capture.RecordTables(350, 2, "monster", tables);
+        tables.Update(true, pairs, pairs);
+        Check(!tables.Changed, "Reuse unchanged numeric snapshots");
+        capture.RecordTables(360, 2, "monster", tables);
+        pairs[5]++;
+        Check(tables.Dynamic[5] == 98765, "Retain values independently of scratch buffers");
+        tables.Update(true, pairs, [1787, 1]);
+        capture.RecordTables(370, 2, "monster", tables);
+        tables.Update(false, [], []);
+        capture.RecordTables(380, 2, "monster", tables);
         capture.Toggle();
         Check(!capture.Update(1, 400), "Manual stop");
         var rows = File.ReadAllLines(Directory.GetFiles(dir).Single());
-        Check(rows.Length == 6 && rows[4].Contains("ignited") && rows[5].Contains("OilGrenade") &&
+        using var firstTable = JsonDocument.Parse(rows[6]);
+        using var nextTable = JsonDocument.Parse(rows[7]);
+        Check(firstTable.RootElement.GetProperty("same").GetBoolean() &&
+            firstTable.RootElement.GetProperty("dynamicPairs")[5].GetInt32() == 98765 &&
+            nextTable.RootElement.GetProperty("itemPairs").GetArrayLength() == 2 &&
+            rows[8].Contains("\"Present\":false") && rows[9].Contains("manual"),
+            "Replay deduplicated, divergent and missing stat tables");
+        Check(rows.Length == 10 && rows[4].Contains("ignited") && rows[5].Contains("OilGrenade") &&
             rows[2].Contains("\"Combined\":400") &&
             rows[3].Contains("\"id\":2"), "Record transitions per monster without duplicate samples");
     }

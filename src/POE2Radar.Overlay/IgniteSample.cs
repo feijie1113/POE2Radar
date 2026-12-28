@@ -21,53 +21,121 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
     internal string? Status => _status;
     internal void Toggle() => Interlocked.Increment(ref _toggles);
 
-    internal void Tick(Poe2Live game, List<Poe2Live.EntityDot> enemies, Point player, uint area, long now)
+    private readonly Dictionary<uint, Poe2Live.FireTables> _tables = new();
+    private readonly Dictionary<uint, long> _statusDue = new();
+    private readonly HashSet<uint> _visibleGround = new();
+    private readonly HashSet<uint> _dead = new();
+    private readonly HashSet<uint> _known = new();
+    private long _reportAt, _bytes;
+    private int _ticks, _fires, _groundCount, _statusCount, _skipped;
+    private const long Limit = 32L * 1024 * 1024;
+
+    internal void Tick(Poe2Live game, List<Poe2Live.EntityDot> enemies, Point player, uint area, long now,
+        nint localPlayer)
     {
         if (!Update(area, now)) return;
         try
         {
-            int count = 0, effectsBudget = 10;
+            _ticks++;
+            var ms = now - _start;
+            uint playerId = enemies.FirstOrDefault(e => e.Address == localPlayer).Id;
+            var nearby = enemies.Where(e => e.Address != 0 && e.Address != localPlayer &&
+                e.Category != Poe2Live.EntityCategory.Player && Point.DistanceSquared(e.Grid, player) <= 200 * 200)
+                .OrderBy(e => Point.DistanceSquared(e.Grid, player)).ToArray();
+            int count = 0, hot = 10, baseline = 4, final = 6;
             _sources.Clear();
-            foreach (var e in enemies.Where(e => e.Category == Poe2Live.EntityCategory.Monster &&
-                         !e.IsFriendly && e.Address != 0 && Point.DistanceSquared(e.Grid, player) <= 180 * 180)
-                     .OrderBy(e => Point.DistanceSquared(e.Grid, player)))
+            foreach (var e in nearby)
             {
+                if (e.Category != Poe2Live.EntityCategory.Monster || e.IsFriendly || GroundCandidate(e.Metadata))
+                    continue;
                 if (!e.IsAlive)
                 {
-                    if (_last.Remove(e.Id)) Write(new { ms = now - _start, id = e.Id, dead = true });
+                    if (!_last.ContainsKey(e.Id) || !_dead.Add(e.Id)) continue;
+                    // A kill can occur between two samples. Keep the final observable state separate.
+                    if (final-- > 0)
+                    {
+                        var terminal = Observe(game, now, e, "terminal");
+                        var effects = game.ReadFireEffects(e, true);
+                        Write(new { type = "terminal", ms, id = e.Id, terminal.Dynamic, terminal.Item, effects });
+                    }
+                    Write(new { type = "dead", ms, id = e.Id, dead = true });
+                    _last.Remove(e.Id);
+                    _tables.Remove(e.Id);
+                    _statusDue.Remove(e.Id);
                     continue;
                 }
-                if (count++ >= 40) continue;
-                var sample = game.SampleFire(e);
-                Poe2Live.EffectSample? effects = null;
+                if (count++ >= 40) { _skipped++; continue; }
+                _dead.Remove(e.Id);
+                var sample = Observe(game, now, e, "monster");
                 bool lit = sample.Dynamic.HasFire || sample.Item.HasFire;
-                bool wasLit = _last.TryGetValue(e.Id, out var old) && (old.Dynamic.HasFire || old.Item.HasFire);
-                // Sample even when the aggregate doesn't change: the timer or source can change.
-                bool consumed = (old.Dynamic.Decay > 0 || old.Item.Decay > 0) &&
-                    (sample.Dynamic.Read || sample.Item.Read) &&
-                    !(sample.Dynamic.Decay > 0 || sample.Item.Decay > 0);
-                if ((lit || wasLit || consumed) && effectsBudget > 0)
+                bool known = _last.TryGetValue(e.Id, out var old);
+                bool wasLit = known && (old.Dynamic.HasFire || old.Item.HasFire);
+                var before = old.Dynamic.Decay ?? old.Item.Decay ?? 0;
+                var after = sample.Dynamic.Decay ?? sample.Item.Decay ?? 0;
+                bool drop = before > after && (sample.Dynamic.Read || sample.Item.Read);
+                if (drop || lit != wasLit)
+                    Write(new { type = "transition", ms, id = e.Id, before, after, lit, wasLit,
+                        x = (int)e.Grid.X, y = (int)e.Grid.Y });
+                if (lit && !wasLit) _fires++;
+                Poe2Live.EffectSample? effects = null;
+                if ((lit || wasLit || drop) ? hot-- > 0 :
+                    now >= _statusDue.GetValueOrDefault(e.Id) && baseline-- > 0)
                 {
-                    effectsBudget--;
-                    effects = game.ReadFireEffects(e);
+                    // Independent controls even when every candidate is absent.
+                    _statusDue[e.Id] = now + 500;
+                    effects = game.ReadFireEffects(e, true);
+                    _statusCount++;
                     foreach (var effect in effects.Effects)
-                        if (effect.SourceId != 0) _sources.Add(effect.SourceId);
+                        if (Poe2Live.FireEffectName(effect.Kind) && effect.SourceId != 0)
+                            _sources.Add(effect.SourceId);
                 }
                 Record(now, e.Id, e.Grid, sample, effects);
             }
-            if (now >= _nextGround || _sources.Count != 0)
+
+            // Source relationships are observations, not proof of which patch inflicted an ignite.
+            foreach (var source in _sources)
+                Write(new { type = "source", ms, id = source, player = source == playerId,
+                    visible = enemies.Any(e => e.Id == source) });
+
+            var current = new HashSet<uint>();
+            int groundReads = 0, groundEffects = 0;
+            foreach (var e in nearby)
             {
-                _nextGround = now + 100;
-                int remaining = 16;
-                foreach (var e in enemies)
+                if (!GroundCandidate(e.Metadata)) continue;
+                current.Add(e.Id);
+                bool added = _visibleGround.Add(e.Id);
+                if (added)
                 {
-                    if (e.Address == 0 || e.Category == Poe2Live.EntityCategory.Player ||
-                        Point.DistanceSquared(e.Grid, player) > 200 * 200) continue;
-                    bool source = _sources.Contains(e.Id);
-                    if (!source && !GroundCandidate(e.Metadata)) continue;
-                    if (remaining-- == 0) break;
-                    RecordGround(now, e.Id, e.Grid, e.Metadata, game.SampleFire(e), source);
+                    _groundCount++;
+                    Write(new { type = "groundSeen", ms, id = e.Id, x = (int)e.Grid.X, y = (int)e.Grid.Y,
+                        path = e.Metadata });
                 }
+                if (!added && now < _nextGround && !_sources.Contains(e.Id)) continue;
+                if (groundReads++ >= 16) { _skipped++; continue; }
+                var sample = Observe(game, now, e, "ground");
+                RecordGround(now, e.Id, e.Grid, e.Metadata, sample, _sources.Contains(e.Id));
+                if (now >= _statusDue.GetValueOrDefault(e.Id) && groundEffects++ < 4)
+                {
+                    _statusDue[e.Id] = now + 250;
+                    var effects = game.ReadFireEffects(e, true);
+                    Write(new { type = "groundEffects", ms, id = e.Id, effects });
+                }
+            }
+            if (now >= _nextGround) _nextGround = now + 90;
+            foreach (var id in _visibleGround.Where(id => !current.Contains(id)).ToArray())
+            {
+                Write(new { type = "groundLost", ms, id });
+                _visibleGround.Remove(id);
+                _ground.Remove(id);
+                _tables.Remove(id);
+                _statusDue.Remove(id);
+            }
+            if (now >= _reportAt)
+            {
+                Write(new { type = "coverage", ms, x = (int)player.X, y = (int)player.Y,
+                    enemies = count, ground = current.Count, ticks = _ticks, skipped = _skipped,
+                    statusReads = _statusCount, fireSignals = _fires });
+                _reportAt = now + 500;
             }
             if (now >= _flush)
             {
@@ -78,13 +146,40 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
         catch (Exception ex) { Fail(ex); }
     }
 
+    private (Stats Dynamic, Stats Item) Observe(Poe2Live game, long now, Poe2Live.EntityDot e, string role)
+    {
+        if (_known.Add(e.Id))
+            Write(new { type = "entity", ms = now - _start, id = e.Id, role,
+                rarity = e.Rarity.ToString(), mods = e.ModList.Take(40),
+                path = e.Metadata.StartsWith("Metadata/", StringComparison.Ordinal) ? e.Metadata : null });
+        if (!_tables.TryGetValue(e.Id, out var tables)) _tables[e.Id] = tables = new();
+        var result = game.SampleFire(e, tables);
+        RecordTables(now, e.Id, role, tables);
+        return result;
+    }
+
+    internal void RecordTables(long now, uint id, string role, Poe2Live.FireTables tables)
+    {
+        if (!tables.Changed) return;
+        bool same = tables.Dynamic.AsSpan().SequenceEqual(tables.Item);
+        Write(new { type = "stats", ms = now - _start, id, role, tables.Present, tables.Revision,
+            dynamicPairs = tables.Dynamic, same, itemPairs = same ? null : tables.Item });
+    }
+
     internal bool Update(uint area, long now)
     {
         bool toggle = (Interlocked.Exchange(ref _toggles, 0) & 1) != 0;
-        if (_output != null && (toggle || area != _area || now - _start >= 90000 || _rows >= 20000))
+        if (_output != null && (toggle || area != _area || now - _start >= 90000 || _bytes >= Limit || _rows >= 40000))
         {
             _until = now + 3000;
-            _status = $"FIRE SAVED   {_rows}";
+            _status = $"FIRE SAVED   {_fires} / {_groundCount}";
+            try
+            {
+                Write(new { type = "end", ms = now - _start, ticks = _ticks, fireSignals = _fires,
+                    groundSeen = _groundCount, skipped = _skipped,
+                    reason = toggle ? "manual" : area != _area ? "area" : now - _start >= 90000 ? "time" : "limit" });
+            }
+            catch (Exception ex) { Fail(ex); }
             Dispose();
             return false;
         }
@@ -104,17 +199,25 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                 _output = new StreamWriter(new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.Read));
                 _area = area;
                 _start = _next = _flush = now;
-                _rows = 0;
+                _rows = _ticks = _fires = _groundCount = _statusCount = _skipped = 0;
+                _reportAt = _bytes = 0;
+                _tables.Clear();
+                _statusDue.Clear();
+                _visibleGround.Clear();
+                _known.Clear();
+                _dead.Clear();
                 _last.Clear();
                 _ground.Clear();
                 _nextGround = now;
-                Write(new { type = "ignite-v2", units = "raw per minute candidates, not DPS" });
+                Write(new { type = "ignite-v3", units = "raw stats, not DPS",
+                    schema = "stats: alternating id,value; same means itemPairs equals dynamicPairs",
+                    fields = "300 fireRes,302 chaosRes,468 shocked,1785 frozen,1786 chilled,1787 ignited,2226 damageTakenPct,3159 dot,18890 extraDot,26592 fromOil,27467 decay" });
             }
             catch (Exception ex) { Fail(ex); return false; }
         }
         if (now < _next) return false;
-        _next = now + 45;
-        _status = $"FIRE REC   {(now - _start) / 1000}s   {_rows}";
+        _next = now + 25;
+        _status = $"FIRE REC   {(now - _start) / 1000}s   F{_fires} G{_groundCount}";
         return true;
     }
 
@@ -128,7 +231,12 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
          path.Contains("OilGround", StringComparison.OrdinalIgnoreCase) ||
          path.Contains("GroundOil", StringComparison.OrdinalIgnoreCase) ||
          path.Contains("OilGrenade", StringComparison.OrdinalIgnoreCase) ||
-         path.Contains("GrenadeOil", StringComparison.OrdinalIgnoreCase));
+         path.Contains("GrenadeOil", StringComparison.OrdinalIgnoreCase) ||
+         path.Contains("FirePatch", StringComparison.OrdinalIgnoreCase) ||
+         path.Contains("GroundIgnite", StringComparison.OrdinalIgnoreCase) ||
+         path.Contains("GroundBurn", StringComparison.OrdinalIgnoreCase) ||
+         path.Contains("FlameGround", StringComparison.OrdinalIgnoreCase) ||
+         path.Contains("OilPatch", StringComparison.OrdinalIgnoreCase));
 
     internal void RecordGround(long now, uint id, Point grid, string path, (Stats Dynamic, Stats Item) sample, bool source)
     {
@@ -138,7 +246,6 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
         // Candidate metadata identifies the object type, not proof of a damaging patch.
         Write(new { type = "candidate", ms = now - _start, id, x = (int)grid.X, y = (int)grid.Y,
             path = GroundCandidate(path) ? path : null, source, sample.Dynamic, sample.Item });
-        _rows++;
     }
 
     internal void Record(long now, uint id, Point grid, (Stats Dynamic, Stats Item) sample,
@@ -148,10 +255,15 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
         _last[id] = sample;
         Write(new { type = "monster", ms = now - _start, id, x = (int)grid.X, y = (int)grid.Y,
             sample.Dynamic, sample.Item, effects });
-        _rows++;
     }
 
-    private void Write<T>(T row) => _output!.WriteLine(JsonSerializer.Serialize(row));
+    private void Write<T>(T row)
+    {
+        string line = JsonSerializer.Serialize(row);
+        _output!.WriteLine(line);
+        _bytes += System.Text.Encoding.UTF8.GetByteCount(line) + 2;
+        _rows++;
+    }
 
     private void Fail(Exception ex)
     {

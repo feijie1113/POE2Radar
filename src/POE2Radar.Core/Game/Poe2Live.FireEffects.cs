@@ -37,7 +37,7 @@ public sealed partial class Poe2Live
         return (int)(bytes / 8);
     }
 
-    public EffectSample ReadFireEffects(EntityDot enemy)
+    public EffectSample ReadFireEffects(EntityDot enemy, bool includeOtherStatuses = false)
     {
         static float? Timer(float t) => float.IsFinite(t) ? t : null;
         var buffs = ResolveComponent(enemy.Address, "Buffs");
@@ -60,7 +60,7 @@ public sealed partial class Poe2Live
             var id = _reader.ReadStringUtf16(name, 96);
             if (string.IsNullOrEmpty(id) || !id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) continue;
             named++;
-            if (!FireEffectName(id)) continue;
+            if (!includeOtherStatuses && !FireEffectName(id)) continue;
             effects.Add(new(id, entry.SourceId, Timer(entry.Duration), Timer(entry.Remaining),
                 entry.Stage, entry.Charges, entry.Effectiveness));
         }

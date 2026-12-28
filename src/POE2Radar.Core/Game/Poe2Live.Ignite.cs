@@ -45,13 +45,50 @@ public sealed partial class Poe2Live
             oil, min, max, ground, final, intermediate);
     }
 
-    // World thread only. Consume each table before reusing the normal Decay buffer.
-    public (FireStats Dynamic, FireStats Item) SampleFire(EntityDot enemy)
+    // Same two validated vectors used by Decay. Copy only numeric stat pairs on change,
+    // never the backing component or unrelated process memory.
+    public sealed class FireTables
+    {
+        public int[] Dynamic { get; private set; } = [];
+        public int[] Item { get; private set; } = [];
+        public bool Changed { get; private set; }
+        public bool Present { get; private set; }
+        public uint Revision { get; private set; }
+
+        internal void Update(bool present, ReadOnlySpan<int> dynamic, ReadOnlySpan<int> item)
+        {
+            Changed = Revision == 0 || Present != present;
+            Present = present;
+            if (!dynamic.SequenceEqual(Dynamic))
+            {
+                Dynamic = dynamic.ToArray();
+                Changed = true;
+            }
+            if (!item.SequenceEqual(Item))
+            {
+                Item = item.SequenceEqual(Dynamic) ? Dynamic : item.ToArray();
+                Changed = true;
+            }
+            if (Changed) Revision++;
+        }
+    }
+
+    // World thread only. The two existing readers normally share a scratch buffer.
+    private int[]? _fireBuffer;
+    public (FireStats Dynamic, FireStats Item) SampleFire(EntityDot enemy, FireTables tables)
     {
         var stats = _decayCache.GetValueOrDefault(enemy.Address).Stats;
         if (stats == 0) stats = ResolveComponent(enemy.Address, "Stats");
-        if (stats == 0) return default;
-        return (FindFireStats(ReadStatPairs(Ptr(stats + DynamicStats))),
-                FindFireStats(ReadStatPairs(Ptr(stats + ItemStats))));
+        if (stats == 0)
+        {
+            tables.Update(false, default, default);
+            return default;
+        }
+        var primary = ReadStatPairs(Ptr(stats + DynamicStats));
+        var saved = (_fireBuffer ??= new int[_statBuffer.Length]).AsSpan(0, primary.Length);
+        primary.CopyTo(saved);
+        var item = ReadStatPairs(Ptr(stats + ItemStats));
+        tables.Update(true, saved, item);
+        return (FindFireStats(saved), FindFireStats(item));
     }
 }
