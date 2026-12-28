@@ -39,6 +39,51 @@ internal sealed class LiveSections(RadarSettings s, DisplayRules rules)
     private sealed record Keys(Dictionary<string, int> Bindings, string Expedition);
     private sealed record Markers(PinStyle SummoningCircle, PinStyle Checkpoint, List<DisplayRule> Rules);
 
+    internal object Preview(string name, string text)
+    {
+        // Validate without invoking the returned commit action.
+        Prepare(name, text);
+        T Section<T>(string key) => JsonSerializer.Deserialize<T>(name == key ? text : Export(key), Json)!;
+        var markers = Section<Markers>("markers");
+        var display = Section<Display>("display");
+        var terrain = Section<TerrainSettings>("terrain");
+        var matcher = new DisplayRules(markers.Rules);
+        object Pin(string title, string path, string kind = "normal", bool used = false,
+            Poe2Live.EntityCategory category = Poe2Live.EntityCategory.Object, Poe2Live.Rarity rarity = Poe2Live.Rarity.NonMonster)
+        {
+            var dot = new Poe2Live.EntityDot(1, 0, default, default, category, "Metadata/" + path,
+                100, 100, category != Poe2Live.EntityCategory.Monster, 0, rarity, false, used);
+            var rule = matcher.Resolve(dot);
+            if (used && rule is { Hide: true, Name: "Hide completed encounters" })
+                rule = matcher.Resolve(dot with { IconComplete = false });
+            return new { title, kind, used, rule };
+        }
+        const string checkpoint = "MiscellaneousObjects/Checkpoints/Checkpoint_Endgame";
+        const string circle = "Terrain/Gallows/Leagues/StoneCircle/Objects/RuneRock_Controller";
+        object[] pins =
+        [
+            Pin("記錄點", checkpoint, "checkpoint"), Pin("已啟用", checkpoint, "checkpoint", true),
+            Pin("召喚法陣", circle, "circle"), Pin("已使用", circle, "circle", true),
+            Pin("裂痕", "MiscellaneousObjects/Breach/UnstableBreach", "breach"),
+            Pin("祭祀", "Terrain/Leagues/Ritual/RitualRuneInteractable"),
+            Pin("探險", "MiscellaneousObjects/Expedition2/Expedition2Encounter", category: Poe2Live.EntityCategory.Other),
+            Pin("深淵", "MiscellaneousObjects/Abyss/AbyssCrack"),
+            Pin("精髓", "MiscellaneousObjects/Essence/EssenceMonolith"),
+            Pin("神殿", "Shrines/Shrine_Trigger"),
+            Pin("保險箱", "Chests/StrongBoxes/BasicStrongboxLow", category: Poe2Live.EntityCategory.Chest),
+            Pin("傳送點", "MiscellaneousObjects/Waypoint"),
+            Pin("入口", "MiscellaneousObjects/AreaTransition", category: Poe2Live.EntityCategory.Transition),
+            Pin("回城門", "MiscellaneousObjects/TownPortal"),
+            Pin("稀有怪物", "Monsters/Sample", category: Poe2Live.EntityCategory.Monster, rarity: Poe2Live.Rarity.Rare),
+            Pin("頭目", "Monsters/Boss", category: Poe2Live.EntityCategory.Monster, rarity: Poe2Live.Rarity.Unique)
+        ];
+        var stones = Section<WaystoneSettings>("waystones");
+        StoneScore.Parse(stones.Selected.Rules, out var scoring);
+        int[][] samples = [[8,13,14,0,40], [7,16,12,23,55], [15,30,28,38,100], [23,45,40,46,120]];
+        var badges = scoring == null ? null : samples.Select(v => scoring.Rate(v, [])).Select(x => new { x.Badge, x.Color }).ToArray();
+        return new { markers.SummoningCircle, markers.Checkpoint, pins, display, terrain, badges, s.ShowPlayerBlip };
+    }
+
     internal string Export(string name)
     {
         object value = name switch

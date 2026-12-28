@@ -62,6 +62,14 @@ public sealed class DisplayRules
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, // keep the file tidy (omit "any" fields)
     };
 
+    // A detached matcher for the F12 sample map. No disk access or live mutations.
+    internal DisplayRules(List<DisplayRule> preview)
+    {
+        _filePath = "";
+        _rules = preview;
+        Rebuild();
+    }
+
     public DisplayRules(string filePath)
     {
         _filePath = filePath;

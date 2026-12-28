@@ -162,6 +162,15 @@ internal sealed class LiveConfig : IDisposable
         }
     }
 
+    internal object Preview(string name, string text)
+    {
+        lock (Gate)
+        {
+            if (_disposed || !_files.ContainsKey(name)) throw new InvalidDataException("未知設定檔");
+            return _sections.Preview(name, text);
+        }
+    }
+
     internal View Editor(string name, string action = "read", long revision = -1, string? text = null)
     {
         lock (Gate)

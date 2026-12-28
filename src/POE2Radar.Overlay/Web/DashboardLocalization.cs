@@ -5,6 +5,7 @@ namespace POE2Radar.Overlay.Web;
 internal static class DashboardLocalization
 {
     public static readonly string TraditionalChineseJson = Read("DashboardTranslations.zh-TW.json", "{}");
+    public static readonly string MapPreview = Read("MapPreview.js", "");
     public static readonly string Script = Read("DashboardLocalization.js", "");
 
     private static string Read(string file, string fallback)

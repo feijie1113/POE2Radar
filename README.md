@@ -12,6 +12,8 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 開啟雷達後按 F12，選「配置編輯」，從清單選檔。直接修改 JSON，按「校驗」檢查，按 Ctrl+S 或「儲存並套用」生效。「還原上一版」只復原選中的檔案。按「重新載入」可讀取外部修改。不要刪除其他欄位。
 
+右側方形示例地圖會隨輸入更新，使用目前的標記規則和圖示。可切換亮背景、關閉示例名稱看實際標籤、取消自動置中查看縮放與位移。編輯換界石時另有範例分數。草稿未儲存前不影響雷達，格式錯誤時保留上次有效預覽。
+
 | 檔案 | 調整內容 |
 | --- | --- |
 | markers.json | summoningCircle 為召喚法陣，checkpoint 為記錄點。size 控制大小，activeColor 與 usedColor 控制顏色。rules 由上往下比對，新增玩法可沿用現有規則，須有雷達能讀到的實體。 |

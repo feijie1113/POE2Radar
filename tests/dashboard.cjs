@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const read = name => fs.readFileSync('src/POE2Radar.Overlay/Web/' + name, 'utf8');
 const source = read('DashboardLocalization.js');
-const page = read('DashboardHtml.cs').replace('/*__LOCALIZATION__*/', () => source);
+const page = read('DashboardHtml.cs').replace('/*__LOCALIZATION__*/', () => source).replace('/*__MAP_PREVIEW__*/', () => read('MapPreview.js'));
 for (const match of page.matchAll(/<script>([\s\S]*?)<\/script>/g)) new vm.Script(match[1]);
 
 const dict = JSON.parse(read('DashboardTranslations.zh-TW.json'));
@@ -84,7 +84,7 @@ console.log('Waystone score preview passed.');
   const $ = id => fields[id] ||= { value:'', classList:{toggle(){} } };
   $('#cfgFile').value='markers';
   const calls = [];
-  const sandbox = { $, window:{addEventListener(){}}, confirm:()=>false, wsConfig:null, wsDirty:false,
+  const sandbox = { $, mapPreview:{refresh(){}}, window:{addEventListener(){}}, confirm:()=>false, wsConfig:null, wsDirty:false,
     fetch:async (url,opts)=>{
       assert.equal(url,'/api/live-config');
       assert.equal(opts.headers['X-Radar-Editor'],'1');
@@ -118,4 +118,39 @@ console.log('Waystone score preview passed.');
     assert.equal(field.value,name);
   }
   console.log('Live editor switching, validation, drafts and saves passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});
+
+(async()=>{
+  const elements={},labels=[],calls=[];
+  const $=id=>elements[id]??={checked:true};
+  const noop=()=>{};
+  const ctx=new Proxy({fillText:s=>labels.push(s)}, {get:(o,k)=>o[k]??noop});
+  $('#cfgCanvas').getContext=()=>ctx;
+  const rule={color:'#2288FF',opacity:1,size:6,shape:'MapPin',label:'Label'};
+  const model={
+    display:{showTerrain:true,radarMapOpacity:1,mapFontSize:12},
+    terrain:{outlinePreset:0,edgeColor:'#99CCEE',edgeOpacity:1,interiorOpacity:.2},
+    checkpoint:{size:7,shape:'rule',usedColor:'contrast',activeColor:'rule',keepAfterUse:true},
+    summoningCircle:{size:10,shape:'Triad',activeColor:'#FCDE14',usedColor:'#CABBDD',keepAfterUse:true},
+    pins:['checkpoint','checkpoint','circle','circle','breach','normal'].map((kind,i)=>
+      ({kind,used:i===1||i===3,title:'p'+i,rule:kind==='circle'?null:rule}))
+  };
+  let run;
+  const sandbox={ $,window:{},document:{addEventListener:noop},activeTab:'livecfg',cfgDirty:true,
+    cfgName:'markers',cfgArea:{value:'draft'},cancelAnimationFrame:noop,performance,AbortController,
+    Path2D:class{rect(){} moveTo(){} lineTo(){}},iconDef:name=>({name,paths:['M0 0'],viewBox:'0 0 24 24'}),
+    clearTimeout:noop,setTimeout:fn=>{run=fn;},fetch:async(url,init)=>{
+      const body=JSON.parse(init.body);calls.push(body.action);
+      return body.text==='draft'?{ok:true,json:async()=>model}:{ok:false,json:async()=>({error:'bad JSON'})};
+    }};
+  $('#cfgBadges').replaceChildren=noop;
+  const preview=vm.runInNewContext(read('MapPreview.js')+'\nmapPreview',sandbox);
+  preview.refresh();await run();
+  assert.deepEqual(labels,['p0','p1','p2','p3','p4','p5']);
+  labels.length=0;model.checkpoint.keepAfterUse=false;preview.redraw();
+  assert.deepEqual(labels,['p0','p2','p3','p4','p5']);
+  sandbox.cfgArea.value='{';preview.refresh();await run();
+  assert.match($('#cfgNote').textContent,/bad JSON/);
+  assert.deepEqual(calls,['preview','preview']);
+  console.log('Map preview, used markers and invalid drafts passed.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

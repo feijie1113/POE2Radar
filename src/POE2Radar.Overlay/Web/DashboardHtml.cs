@@ -116,6 +116,14 @@ internal static class DashboardHtml
   /* ── tabs ── */
   #ws .ws-top,#ws .ws-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   #ws .ws-top{margin-bottom:18px}
+  #livecfg .workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(310px,46%);gap:20px;align-items:start}
+  #livecfg .workspace>*{min-width:0}
+  #livecfg .workspace label{display:flex;align-items:center;gap:4px;cursor:pointer}
+  #cfgCanvas{display:block;aspect-ratio:1;width:100%;height:auto;border-radius:8px;margin:10px 0;background:radial-gradient(ellipse at 70% 30%,#39414b,#12181e 60%,#080b0d)}
+  #cfgCanvas.day{background:radial-gradient(ellipse at 30% 60%,#fff4ce,#d3bc94 55%,#9c9086)}
+  #cfgNote{color:var(--ink-dim);overflow-wrap:anywhere}
+  #cfgBadges{display:flex;align-items:center;gap:6px;margin:8px 0;flex-wrap:wrap}
+  @media(max-width:950px){#livecfg .workspace{grid-template-columns:minmax(0,1fr)}#cfgCanvas{max-width:520px}}
   #livecfg .tools{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
   #livecfg :is(button,select,textarea){background:#121519;color:var(--ink);border:1px solid var(--line);padding:9px 12px;border-radius:5px}
   #livecfg :is(button,select){cursor:pointer}
@@ -128,7 +136,7 @@ internal static class DashboardHtml
   #cfgState.bad{color:#ff9483}
   #ws .ws-actions{margin:12px 0}
   #ws #wsRules{min-height:21em;font:14px/1.55 Consolas,monospace}
-  #ws .ws-chip{display:inline-block;padding:3px 10px;border-radius:5px;font-weight:700}
+  #ws .ws-chip,#cfgBadges .ws-chip{display:inline-block;padding:3px 10px;border-radius:5px;font-weight:700}
   #ws #wsBands{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
   #ws #wsError{color:#ff998a}
   #ws button,#ws input:not([type=checkbox]),#ws select,#ws textarea{font:inherit;font-size:14px;border:1px solid var(--line);border-radius:4px;padding:9px 12px;background:#100e0b;color:var(--ink)}
@@ -746,12 +754,27 @@ internal static class DashboardHtml
             <button id="cfgReload">重新載入</button><button id="cfgUndo">還原上一版</button>
           </div>
           <p id="cfgHelp"></p>
+          <div class="workspace">
+          <div>
           <textarea id="cfgText" aria-label="JSON 設定內容" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
           <div class="tools">
             <button id="cfgSave">儲存並套用</button><button id="cfgCheck">校驗</button>
             <span id="cfgState" role="status" aria-live="polite"></span>
           </div>
           <p>Ctrl+S 儲存。外部修改會自動套用，內容有誤時保留上一次有效設定。還原僅影響目前檔案。</p>
+          </div>
+          <div>
+            <div class="tools">
+              <b>即時預覽</b>
+              <label><input type="checkbox" id="cfgLight">亮背景</label>
+              <label><input type="checkbox" id="cfgLabels" checked>示例名稱</label>
+              <label><input type="checkbox" id="cfgFit" checked>自動置中</label>
+            </div>
+            <canvas id="cfgCanvas" width="500" height="500" aria-label="地形輪廓與常用標記示例"></canvas>
+            <div id="cfgNote" role="status"></div>
+            <div id="cfgBadges"></div>
+          </div>
+          </div>
         </div>
       </section>
       <section class="view" data-view="settings" hidden>
@@ -1081,6 +1104,7 @@ async function cfgRequest(action){
     if(!response.ok)throw Error(data.error||'操作失敗');
     if(action==='validate'){cfgMessage('校驗通過，尚未寫入');return;}
     cfgArea.value=data.text;cfgVersion=data.revision;cfgBackup=data.backup;cfgDirty=false;
+    mapPreview.refresh();
     if(cfgName==='waystones'&&action!=='read'){wsConfig=null;wsDirty=false;}
     cfgMessage(data.error||({read:'已載入',save:'已儲存並套用',restore:'已還原並套用'})[action],!!data.error);
   }catch(e){cfgMessage(e.message||'讀取失敗',true);}
@@ -1090,7 +1114,7 @@ cfgSelect.onchange=$('#cfgReload').onclick=()=>cfgRequest('read');
 $('#cfgUndo').onclick=()=>cfgRequest('restore');
 $('#cfgCheck').onclick=()=>cfgRequest('validate');
 $('#cfgSave').onclick=()=>cfgRequest('save');
-cfgArea.oninput=()=>{cfgDirty=true;cfgMessage('尚未儲存');};
+cfgArea.oninput=()=>{cfgDirty=true;cfgMessage('尚未儲存');mapPreview.refresh();};
 cfgArea.onkeydown=e=>{if(e.ctrlKey&&e.key.toLowerCase()==='s'){e.preventDefault();if(!cfgArea.readOnly)cfgRequest('save');}};
 window.addEventListener('beforeunload',e=>{if(cfgDirty){e.preventDefault();e.returnValue='';}});
 cfgControls();
@@ -1103,7 +1127,7 @@ $$('.tab').forEach(t=>t.onclick=()=>{
   activeTab=t.dataset.tab;
   $$('.tab').forEach(x=>x.classList.toggle('on',x===t));
   $$('.view').forEach(v=>v.hidden = v.dataset.view!==activeTab);
-  if(activeTab==='livecfg'&&!cfgDirty) cfgRequest('read');
+  if(activeTab==='livecfg'){if(!cfgDirty)cfgRequest('read');else mapPreview.refresh();}
   if(activeTab==='settings') loadSettings();
   if(activeTab==='waystones') loadWaystones();
   if(activeTab==='value'){ loadSettings(); pollPrices(); }
@@ -2626,10 +2650,12 @@ function wireExpedition(){
 }
 
 wireSettings(); wireHpBars(); wireTerrain(); wireGround(); wireHover(); wireStashValue(); wireMono(); wireExchange(); wireExpedition();
-loadIcons().then(()=>{ loadSettings(); loadFilters(); }); // Rules is the default tab
+/*__MAP_PREVIEW__*/
+loadIcons().then(()=>{ mapPreview.redraw(); loadSettings(); loadFilters(); }); // Rules is the default tab
 tick(); setInterval(tick, 1000);
 </script>
 </body>
 </html>
-""".Replace("/*__LOCALIZATION__*/", DashboardLocalization.Script);
+""".Replace("/*__LOCALIZATION__*/", DashboardLocalization.Script)
+   .Replace("/*__MAP_PREVIEW__*/", DashboardLocalization.MapPreview);
 }

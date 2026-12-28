@@ -89,6 +89,10 @@ internal static class ForkChecks
                 var view = Post(new { file = "display", action = "read" });
                 var revision = view.GetProperty("revision").GetInt64();
                 var text = view.GetProperty("text").GetString()!.Replace("\"mapFontSize\": 12", "\"mapFontSize\": 16");
+                var preview = Post(new { file = "display", action = "preview", text });
+                Check(s.MapFontSize == 12 && preview.GetProperty("display").GetProperty("mapFontSize").GetSingle() == 16
+                    && preview.GetProperty("pins").GetArrayLength() == 16 && page.Contains("const mapPreview="),
+                    "Preview renders the draft without applying it");
                 Post(new { file = "display", action = "save", revision, text });
                 Check(s.MapFontSize == 16 && File.ReadAllText(Path.Combine(dir, "display.json")) == text, "Editor HTTP save applied");
             }

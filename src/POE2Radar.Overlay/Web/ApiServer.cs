@@ -300,6 +300,12 @@ public sealed class ApiServer : IDisposable
                 {
                     using var payload = JsonDocument.Parse(ReadBody(ctx));
                     var input = payload.RootElement;
+                    if (input.GetProperty("action").GetString() == "preview")
+                    {
+                        var preview = Config.Preview(input.GetProperty("file").GetString()!, input.GetProperty("text").GetString()!);
+                        Write(ctx, 200, JsonSerializer.Serialize(preview, Json));
+                        break;
+                    }
                     var result = Config.Editor(input.GetProperty("file").GetString()!,
                         input.GetProperty("action").GetString()!,
                         input.TryGetProperty("revision", out var version) ? version.GetInt64() : -1,
