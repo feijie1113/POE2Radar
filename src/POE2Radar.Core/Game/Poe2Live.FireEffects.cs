@@ -22,7 +22,7 @@ public sealed partial class Poe2Live
         [FieldOffset(72)] public short Effectiveness;
     }
 
-    internal static bool FireEffectName(string id) =>
+    public static bool FireEffectName(string id) =>
         id.Contains("ignit", StringComparison.OrdinalIgnoreCase) ||
         id.Contains("burn", StringComparison.OrdinalIgnoreCase) ||
         id.Contains("oil", StringComparison.OrdinalIgnoreCase) ||

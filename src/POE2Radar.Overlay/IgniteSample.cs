@@ -55,8 +55,8 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                     if (final-- > 0)
                     {
                         var terminal = Observe(game, now, e, "terminal");
-                        var effects = game.ReadFireEffects(e, true);
-                        Write(new { type = "terminal", ms, id = e.Id, terminal.Dynamic, terminal.Item, effects });
+                        var snapshot = game.ReadFireEffects(e, true);
+                        Write(new { type = "terminal", ms, id = e.Id, terminal.Dynamic, terminal.Item, effects = snapshot });
                     }
                     Write(new { type = "dead", ms, id = e.Id, dead = true });
                     _last.Remove(e.Id);
@@ -117,8 +117,8 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                 if (now >= _statusDue.GetValueOrDefault(e.Id) && groundEffects++ < 4)
                 {
                     _statusDue[e.Id] = now + 250;
-                    var effects = game.ReadFireEffects(e, true);
-                    Write(new { type = "groundEffects", ms, id = e.Id, effects });
+                    var snapshot = game.ReadFireEffects(e, true);
+                    Write(new { type = "groundEffects", ms, id = e.Id, effects = snapshot });
                 }
             }
             if (now >= _nextGround) _nextGround = now + 90;
