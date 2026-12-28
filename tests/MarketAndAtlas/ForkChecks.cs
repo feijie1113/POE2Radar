@@ -57,9 +57,9 @@ internal static class ForkChecks
         var oil = Live.FindFireStats([26592, 1, 24506, 43, 24507, 65, 3349, 123, 3351, 234, 7474, 170]);
         Check(oil.HasFire && oil.FromOil == 1 && oil.OilMin == 43 && oil.OilMax == 65 &&
             oil.GroundBase == 123 && oil.GroundFinal == 234 && oil.GroundIntermediate == 170, "Oil candidate fields");
-        Check(Live.EffectCount(new StdVector { First = 65536, Last = 65552, End = 65552 }) == 2 &&
-            Live.EffectCount(new StdVector { First = 65536, Last = 65545, End = 65552 }) < 0 &&
-            Live.EffectCount(new StdVector { First = 65536, Last = 69000, End = 69000 }) < 0, "Bounded effects");
+        Check(Live.EffectCount(new POE2Radar.Core.Game.StdVector { First = 65536, Last = 65552, End = 65552 }) == 2 &&
+            Live.EffectCount(new POE2Radar.Core.Game.StdVector { First = 65536, Last = 65545, End = 65552 }) < 0 &&
+            Live.EffectCount(new POE2Radar.Core.Game.StdVector { First = 65536, Last = 69000, End = 69000 }) < 0, "Bounded effects");
         Check(Live.FireEffectName("ignited") && !Live.FireEffectName("chilled") &&
             IgniteSample.GroundCandidate("Metadata/Effects/OilGrenade") &&
             !IgniteSample.GroundCandidate("Metadata/Chests/Box"), "Fire diagnostics filter");
