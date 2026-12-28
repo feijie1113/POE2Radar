@@ -77,3 +77,45 @@ assert.deepEqual([...scoreCopy(stone,scoring)],[20,'#67C8FF']);
 assert.equal(scoreCopy(stone+'\n未鑑定',scoring),null);
 assert.equal(scoreCopy(stone+'\n怪群大小: +5%',scoring),null);
 console.log('Waystone score preview passed.');
+
+// Drive the F12 editor through the same buttons as a user, without a browser install.
+(async function checkLiveEditor(){
+  const fields = {};
+  const $ = id => fields[id] ||= { value:'', classList:{toggle(){} } };
+  $('#cfgFile').value='markers';
+  const calls = [];
+  const sandbox = { $, window:{addEventListener(){}}, confirm:()=>false, wsConfig:null, wsDirty:false,
+    fetch:async (url,opts)=>{
+      assert.equal(url,'/api/live-config');
+      assert.equal(opts.headers['X-Radar-Editor'],'1');
+      const body=JSON.parse(opts.body); calls.push(body);
+      return body.text==='broken'
+        ? {ok:false,json:async()=>({error:'parse error'})}
+        : {ok:true,json:async()=>({revision:2,text:body.text||body.file,backup:true})};
+    }
+  };
+  const code=page.slice(page.indexOf('const cfgHelp='),page.indexOf("let activeTab='filters'"));
+  const request=vm.runInNewContext(code+';cfgRequest',sandbox);
+  await request('read');
+  const field=$('#cfgText');
+  assert.equal(field.value,'markers');
+  field.value='broken';field.oninput();
+  await $('#cfgSave').onclick();
+  assert.equal($('#cfgState').textContent,'parse error');
+  assert.equal(field.value,'broken');
+  $('#cfgFile').value='terrain';
+  await $('#cfgFile').onchange();
+  assert.equal($('#cfgFile').value,'markers');
+  field.value='valid';field.oninput();
+  await $('#cfgCheck').onclick();
+  assert.equal(calls.at(-1).action,'validate');
+  await $('#cfgSave').onclick();
+  assert.equal(calls.at(-1).revision,2);
+  assert.equal(calls.at(-1).text,'valid');
+  for(const name of ['markers','hotkeys','waystones','display','terrain']){
+    assert.ok(page.includes('value="'+name+'"'));
+    $('#cfgFile').value=name;await $('#cfgFile').onchange();
+    assert.equal(field.value,name);
+  }
+  console.log('Live editor switching, validation, drafts and saves passed.');
+})().catch(e=>{console.error(e);process.exitCode=1;});

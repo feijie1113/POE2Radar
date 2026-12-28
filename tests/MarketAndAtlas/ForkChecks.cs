@@ -69,6 +69,29 @@ internal static class ForkChecks
                 live.Editor(file, "validate", current.Revision, current.Text);
             }
             Reject(() => live.Editor("../settings"));
+            using (var api = new ApiServer(() => RadarState.Empty, s, () => [], _ => { }, () => { },
+                new HiddenEntities(Path.Combine(root, "hide.json")), rules, new LandmarkStore(Path.Combine(root, "landmarks.json")),
+                () => [], () => []) { Config = live })
+            {
+                api.Start();
+                using var client = new HttpClient { BaseAddress = new Uri(api.DashboardUrl!), Timeout = TimeSpan.FromSeconds(6) };
+                var page = client.GetStringAsync("/").GetAwaiter().GetResult();
+                Check(page.Contains("cfgFile") && page.Contains("配置編輯"), "Editor served in dashboard");
+                JsonElement Post(object arg)
+                {
+                    using var data = new StringContent(JsonSerializer.Serialize(arg), System.Text.Encoding.UTF8, "application/json");
+                    using var reply = client.PostAsync("api/live-config", data).GetAwaiter().GetResult();
+                    var result = JsonSerializer.Deserialize<JsonElement>(reply.Content.ReadAsStringAsync().GetAwaiter().GetResult());
+                    Check(reply.IsSuccessStatusCode, "Editor HTTP failure " + result);
+                    return result;
+                }
+                client.DefaultRequestHeaders.Add("X-Radar-Editor", "1");
+                var view = Post(new { file = "display", action = "read" });
+                var revision = view.GetProperty("revision").GetInt64();
+                var text = view.GetProperty("text").GetString()!.Replace("\"mapFontSize\": 12", "\"mapFontSize\": 16");
+                Post(new { file = "display", action = "save", revision, text });
+                Check(s.MapFontSize == 16 && File.ReadAllText(Path.Combine(dir, "display.json")) == text, "Editor HTTP save applied");
+            }
             var display = live.Editor("display");
             var update = display.Text.Replace("\"offX\": 45", "\"offX\": 56");
             live.Editor("display", "validate", display.Revision, update);

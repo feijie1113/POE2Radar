@@ -1064,6 +1064,8 @@ function cfgControls(){
 }
 async function cfgRequest(action){
   if(cfgBusy)return;
+  if(cfgName==='waystones'&&['save','restore'].includes(action)&&wsDirty&&
+     !confirm('地圖石分頁有未儲存的改動，仍要用這裡的設定取代嗎？'))return;
   if(action==='restore'&&!confirm('還原目前檔案？將取代尚未儲存的編輯。'))return;
   if(action==='read'&&cfgDirty&&!confirm('捨棄尚未儲存的編輯？')){cfgSelect.value=cfgName;return;}
   if(action==='read'&&cfgName!==cfgSelect.value){
@@ -1079,7 +1081,7 @@ async function cfgRequest(action){
     if(!response.ok)throw Error(data.error||'操作失敗');
     if(action==='validate'){cfgMessage('校驗通過，尚未寫入');return;}
     cfgArea.value=data.text;cfgVersion=data.revision;cfgBackup=data.backup;cfgDirty=false;
-    if(cfgName==='waystones'&&action!=='read')wsConfig=null;
+    if(cfgName==='waystones'&&action!=='read'){wsConfig=null;wsDirty=false;}
     cfgMessage(data.error||({read:'已載入',save:'已儲存並套用',restore:'已還原並套用'})[action],!!data.error);
   }catch(e){cfgMessage(e.message||'讀取失敗',true);}
   finally{cfgBusy=false;cfgControls();}
@@ -1171,7 +1173,7 @@ function wsQueries(profile,all){
   const wanted=all?prefer.map(t=>'"'+t+'"').join(' '):prefer.length?'"'+prefer.join('|')+'"':'';
   return [safe,wanted?[safe,wanted].filter(Boolean).join(' '):''];
 }
-let wsConfig=null, wsLoading=false;
+let wsConfig=null, wsLoading=false, wsDirty=false;
 const wsExample='怪群大小=1\n怪物效能=0.5\n物品稀有度=0.45\n怪物稀有度=0.4\n換界石掉落機率=0.03\n詞綴 異常狀態門檻=-5\n詞綴 時空鎖鏈=-2\n顏色 0=#CBD5E1\n顏色 20=#67C8FF\n顏色 30=#56E69B\n顏色 40=#D594FF\n顏色 50=#FFD454';
 function wsScoreCopy(raw,rules){
   if(!rules || !/(換界石|换界石|引路石|地图石|地圖石|waystone)/i.test(raw) ||
@@ -1267,14 +1269,15 @@ function wsPreview(){
 }
 let wsYieldText;
 async function loadWaystones(){
-  if(wsConfig||wsLoading)return;
+  if((wsConfig&&wsDirty)||wsLoading)return;
   wsLoading=true;
   try{
     const saved=await getJSON('/api/settings');
     wsYieldText=saved.waystoneYield;
     wsConfig=saved.waystones;
     wsShow();
-    const dirty=()=>$('#wsMsg').textContent='尚未儲存';
+    wsDirty=false;
+    const dirty=()=>{wsDirty=true;$('#wsMsg').textContent='尚未儲存';};
     $('#wsRules').oninput=e=>{wsConfig.profiles[wsConfig.active].rules=e.target.value;wsValidate();dirty();};
     $('#wsExample').onclick=()=>{
       const field=$('#wsRules');
@@ -1317,7 +1320,10 @@ async function loadWaystones(){
       $('#wsSave').disabled=true;
       const result=await saveSetting('waystones',wsConfig);
       $('#wsSave').disabled=false;
-      if(before===JSON.stringify(wsConfig))$('#wsMsg').textContent=result?.applied?.includes('waystones')?'已儲存並套用':'儲存失敗，請重試';
+      if(before===JSON.stringify(wsConfig)){
+        wsDirty=!result?.applied?.includes('waystones');
+        $('#wsMsg').textContent=wsDirty?'儲存失敗，請重試':'已儲存並套用';
+      }
     };
     $('#wsPaste').oninput=wsPreview; $('#wsAll').onchange=wsPreview;
     $$('[data-wscopy]').forEach(btn=>btn.onclick=async()=>{

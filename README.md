@@ -8,6 +8,22 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 > ⚠️ Reading game memory carries account risk. This build does not send gameplay inputs.
 > See the [third-party policy](https://www.pathofexile.com/developer/docs).
 
+## F12 配置編輯
+
+開啟雷達後按 F12，選「配置編輯」，從清單選檔。直接修改 JSON，按「校驗」檢查，按 Ctrl+S 或「儲存並套用」生效。「還原上一版」只復原選中的檔案。按「重新載入」可讀取外部修改。不要刪除其他欄位。
+
+| 檔案 | 調整內容 |
+| --- | --- |
+| markers.json | summoningCircle 為召喚法陣，checkpoint 為記錄點。size 控制大小，activeColor 與 usedColor 控制顏色。rules 由上往下比對，新增玩法可沿用現有規則，須有雷達能讀到的實體。 |
+| terrain.json | outlinePreset 0 自訂、1 深色、2 亮黃、3 跑馬燈。rainbowStepMs 是每色毫秒數，包含漸變。 |
+| display.json | offX、offY、scaleMul、radarMapOpacity、mapFontSize 以及地形、分層與腐蝕顯示。 |
+| hotkeys.json | bindings 採 Windows 虛擬鍵碼。固定的小鍵盤校準鍵保留，expedition 用鍵名。 |
+| waystones.json | yieldRules 為純收益權重和顏色，profiles 為自訂方案，active 從 0 開始。 |
+
+雷達每 650 毫秒檢查一次 config 資料夾中的這五個檔案。舊有面板與快捷鍵的已儲存改動會同步寫回。若外部檔案有誤，雷達保留有效值並暫停覆寫該檔，請到編輯頁修正或還原。每個檔案保留一份 .bak。遇到其他編輯已先儲存的提示，先複製草稿，再重新載入。
+
+首次從舊版升級請沿用原有 config 資料夾。新版會另外在 %LOCALAPPDATA%/POE2Radar/profiles 保留這五份設定，新安裝目錄第一次啟動時自動沿用。現有安裝優先使用自己的設定。指定 POE2RADAR_CONFIG_DIR 的獨立環境不共用這份副本。
+
 ## Features
 
 - **Summoning circles** — a three-node gold triangle marks an available circle. Violet marks the
