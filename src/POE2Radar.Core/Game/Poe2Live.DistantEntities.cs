@@ -116,7 +116,8 @@ public sealed partial class Poe2Live
             meta.EndsWith("/Abyss/AbyssSubAreaTransition", StringComparison.Ordinal) ||
             meta.Contains("AbyssJumpInteractable", StringComparison.Ordinal);
         var category = CategoryForMetadata(meta);
-        if (!trial && !abyss && !RadarPoint.Checkpoint(meta) && !RadarPoint.Breach(meta) && category is not (EntityCategory.Monster or EntityCategory.Chest) &&
+        if (!trial && !abyss && !RadarPoint.Checkpoint(meta) && !RadarPoint.Breach(meta) &&
+            !RadarPoint.SummoningCircle(meta) && category is not (EntityCategory.Monster or EntityCategory.Chest) &&
             CampaignPoiCatalog.MatchEntity(areaCode, meta) == null) return null;
 
         var render = ResolveComponent(entity, "Render");

@@ -774,6 +774,7 @@ public sealed partial class OverlayRenderer : IDisposable
         if (ctx.ItemHighlights is not { Count: > 0 } highlights) return;
         foreach (var slot in highlights)
         {
+            if (!slot.VisibleOn(ctx.AtlasOpen)) continue;
             var inner = new Vortice.RawRectF(slot.X + 1, slot.Y + 1, slot.X + slot.W - 1, slot.Y + slot.H - 1);
             _bStyle!.Color = ParseColor(slot.Color, 1f);
             if (slot.CornerOnly)
@@ -1346,6 +1347,26 @@ public sealed partial class OverlayRenderer : IDisposable
     /// <summary>Clamp a 0..1 channel to a 0..255 byte (rounded).</summary>
     private static byte ToByte(float f) => (byte)Math.Clamp((int)MathF.Round(f * 255f), 0, 255);
 
+    // Three rune nodes joined around a central diamond, with a dark keyline.
+    private void DrawSummoningCircle(ID2D1RenderTarget rt, NumVec2 center, bool used)
+    {
+        ReadOnlySpan<NumVec2> nodes = [center + new NumVec2(0, -10),
+            center + new NumVec2(9, 6), center + new NumVec2(-9, 6)];
+        var ink = used ? ColorFromU(0xFFAD9BFF) : ColorFromU(0xFFFFD54A);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            bool outline = pass == 0;
+            _bStyle!.Color = outline ? ColorFromU(0xFF120F20) : ink;
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                rt.DrawLine(nodes[i], nodes[(i+1)%3], _bStyle, outline ? 5f : 2f);
+                float r = outline ? 5f : 3.5f;
+                rt.FillEllipse(new Ellipse(nodes[i], r, r), _bStyle);
+            }
+            DrawIcon(rt, "diamond", center, outline ? 4.5f : 3f, _bStyle, filled: true);
+        }
+    }
+
     internal static Color4 CheckpointInk(Color4 edge, Color4 inactive)
     {
         static float Distance(Color4 a, Color4 b) =>
@@ -1430,6 +1451,7 @@ public sealed partial class OverlayRenderer : IDisposable
             if (ctx.SekhemasMarkers?.ContainsKey(e.Id) == true) continue;
             if (e.Category == Poe2Live.EntityCategory.Monster && !e.IsAlive) continue;
             if (ctx.HideJunk && JunkFilter.IsJunk(e.Metadata)) continue;
+            if (RadarPoint.SummoningCircle(e.Metadata)) continue;
             if (ctx.Checkpoints is { Count: > 0 } && RadarPoint.Checkpoint(e.Metadata) &&
                 CheckpointMemory.Contains(ctx.Checkpoints, e.Grid)) continue;
             if (ctx.CampaignMarkers?.SuppressedDuplicates.Contains(e.Id) == true) continue;
@@ -1545,6 +1567,17 @@ public sealed partial class OverlayRenderer : IDisposable
                 DrawIcon(rt, rule.Shape, point, rule.Size, _bStyle, true);
             }
         }
+
+        if (ctx.Circles is { Count: > 0 } circles)
+            foreach (var circle in circles)
+            {
+                if (!ctx.Radar.Shows(circle.Grid.X, circle.Grid.Y)) continue;
+                var rule = ctx.Resolve?.Invoke(circle);
+                if (circle.IconComplete && rule is { Hide: true, Name: "Hide completed encounters" })
+                    rule = ctx.Resolve?.Invoke(circle with { IconComplete = false });
+                if (rule?.Hide == true) continue;
+                DrawSummoningCircle(rt, Project(circle.Grid, player, center, scale), circle.IconComplete);
+            }
 
         // Draw-only guidance routes: one full smoothed A* polyline per selected landmark, each in its
         // own legend color (precomputed by RadarApp). Drawn whenever a target is selected (selecting =

@@ -57,6 +57,19 @@ internal static class ForkChecks
         var pins = memory.Update(1, 1, [done, done with { Id = 42 }, done with { Metadata = "Metadata/Shrines/Shrine" }]);
         Check(pins.Length == 1 && memory.Update(1, 1, []).Length == 1 &&
             CheckpointMemory.Contains(pins, dot.Grid) && memory.Update(1, 2, []).Length == 0, "Keep only same-area completed checkpoints");
+        var circle = dot with { Metadata = "Metadata/Terrain/Gallows/Leagues/StoneCircle/Objects/RuneRock_Controller" };
+        var circles = new SummoningCircleMemory();
+        var ready = circles.Update(1, 2, [circle, circle with { Metadata = circle.Metadata.Replace("_Controller", "Reactivator") },
+            dot with { Metadata = "Metadata/Terrain/Leagues/Ritual/RitualRuneInteractable" }]);
+        var used = circles.Update(1, 2, [circle with { IconComplete = true }]);
+        Check(ready.Length == 1 && !ready[0].IconComplete && used.Single().IconComplete &&
+            circles.Update(1, 2, []).Single().IconComplete &&
+            circles.Update(1, 2, [circle with { Id = 44 }]).Single().IconComplete == false &&
+            used.Single().IconComplete && circles.Update(2, 2, []).Length == 0,
+            "Summoning circle retains last state, reactivates and resets on area change");
+        var badge = new ItemSlotHighlight(1, 2, 10, 10, 40, 40, "25", "#67C8FF", CornerOnly: true);
+        Check(badge.VisibleOn(true) && badge.VisibleOn(false) && !(badge with { CornerOnly = false }).VisibleOn(true),
+            "Keep waystone scores over atlas without ordinary equipment highlights");
         var cyan = new Vortice.Mathematics.Color4(0f, .8f, 1f, 1f);
         var activated = OverlayRenderer.CheckpointInk(cyan, cyan);
         Check(!activated.Equals(cyan) && !OverlayRenderer.CheckpointInk(activated, cyan).Equals(activated),

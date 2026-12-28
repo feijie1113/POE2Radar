@@ -34,6 +34,7 @@ public sealed class RadarApp : IDisposable
     private readonly Poe2CurrencyExchange _exchange; // world thread (reads the currency-exchange order book)
     private readonly Poe2Expedition _expedition;     // world thread (reads classic Expedition / Logbook encounters)
     private readonly ItemPanelScanner _itemPanels;
+    private readonly SummoningCircleMemory _circles = new();
     private readonly CheckpointMemory _checkpoints = new();
     private readonly AbyssMarkerMemory _abyssMarkers = new();
     private readonly OverlayWindow _window;
@@ -230,7 +231,8 @@ public sealed class RadarApp : IDisposable
         IReadOnlyList<string> SelectedSnapshot,
         CampaignMapMarkers? CampaignMarkers = null,
         RadarLayer? Layer = null,
-        Poe2Live.EntityDot[]? Checkpoints = null)
+        Poe2Live.EntityDot[]? Checkpoints = null,
+        Poe2Live.EntityDot[]? Circles = null)
     {
         public static readonly WorldSnapshot Empty = new(
             false, 0, 0, "", 0, Array.Empty<Poe2Live.EntityDot>(), Array.Empty<Poe2Live.Landmark>(), null,
@@ -1372,10 +1374,11 @@ public sealed class RadarApp : IDisposable
             BattlefieldPlan: worldFresh && _battlefieldRender is { } battlefield && battlefield.AreaHash == _areaHash
                 && _settings.BattlefieldAdvisorEnabled ? battlefield.Plan : null,
             Expedition: expOverlay,
-            ItemHighlights: worldFresh && !ar.Open ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight, _settings.Waystones) : null,
+            ItemHighlights: worldFresh ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight, _settings.Waystones) : null,
             StashValue: _itemPanels.VisibleValues(_liveRender, worldFresh && !ar.Open ? areaInstance : 0,
                 _window.Width, _window.Height, _settings.StashValue), StashValueConfig: _settings.StashValue,
             AutoRadar: _settings.AutoRadar,
+            Circles: worldFresh ? snap.Circles : null,
             Checkpoints: worldFresh ? snap.Checkpoints : null,
             CampaignMarkers: worldFresh ? snap.CampaignMarkers : null,
             SekhemasPlan: trial?.Plan, SekhemasMarkers: trial?.Markers, SekhemasRoute: trial?.Route);
@@ -1579,7 +1582,8 @@ public sealed class RadarApp : IDisposable
         // Publish the whole immutable world snapshot atomically for the render thread.
         _world = new WorldSnapshot(true, areaHash, areaLevel, areaCode, _charLevel,
             _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer,
-            _checkpoints.Update(areaInstance, areaHash, _entities));
+            _checkpoints.Update(areaInstance, areaHash, _entities),
+            _circles.Update(areaInstance, areaHash, _entities));
     }
 
     /// <summary>

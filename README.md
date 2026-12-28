@@ -10,6 +10,10 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 ## Features
 
+- **Summoning circles** — a three-node gold triangle marks an available circle. Violet marks the
+  last observed used state. A reactivated circle turns gold again when the controller updates.
+- **Atlas inventory** — waystone scores stay visible when the backpack is open over the Atlas.
+
 - **Yield scores** (default) — show 0–19 in gray, 20–39 in blue, 40+ in green, 50+ in purple and 60+ in gold.
   Ctrl+C shows the score even below 40. No difficulty penalties. Turn off 使用純收益評分
   to restore the saved custom profile. These are selection points, not measured profit.

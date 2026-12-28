@@ -3,6 +3,9 @@ namespace POE2Radar.Core.Game;
 // Only map objects, never the league's monsters, player skills, stash skins or loot.
 public static class RadarPoint
 {
+    public static bool SummoningCircle(string path) =>
+        path.EndsWith("/StoneCircle/Objects/RuneRock_Controller", StringComparison.OrdinalIgnoreCase);
+
     public static bool Checkpoint(string path) =>
         path.StartsWith("Metadata/MiscellaneousObjects/Checkpoint", StringComparison.OrdinalIgnoreCase);
 

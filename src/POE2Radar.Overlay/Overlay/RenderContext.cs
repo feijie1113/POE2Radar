@@ -24,7 +24,10 @@ public sealed record CampaignMapMarkers(IReadOnlyDictionary<uint, string> Labels
 /// <summary>One selected target's smoothed A* route: the selection-order color slot (0..7) used to pick
 /// its draw/legend color and the smoothed grid-cell waypoints. Empty <see cref="Points"/> = no path.</summary>
 public readonly record struct SelectedPath(int ColorSlot, IReadOnlyList<(int x, int y)> Points, NumVec2 Goal);
-public readonly record struct ItemSlotHighlight(nint Element, nint Item, float X, float Y, float W, float H, string Badge, string Color, bool CornerOnly = false);
+public readonly record struct ItemSlotHighlight(nint Element, nint Item, float X, float Y, float W, float H, string Badge, string Color, bool CornerOnly = false)
+{
+    public bool VisibleOn(bool atlasOpen) => !atlasOpen || CornerOnly;
+}
 
 /// <summary>A monster HP bar to draw, with everything expensive already decided at world rate: the style
 /// (width + packed 0xAARRGGBB fill/border colors) was resolved once when the entity set was built; only
@@ -290,6 +293,7 @@ public sealed record RenderContext(
     IReadOnlyList<ItemSlotHighlight>? ItemHighlights = null,
     AutoRadarSettings? AutoRadar = null,
     IReadOnlyList<Poe2Live.EntityDot>? Checkpoints = null,
+    IReadOnlyList<Poe2Live.EntityDot>? Circles = null,
     CampaignMapMarkers? CampaignMarkers = null,
     POE2Radar.Overlay.Items.StashValueSnapshot? StashValue = null,
     StashValueSettings? StashValueConfig = null,
