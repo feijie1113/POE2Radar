@@ -1068,7 +1068,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 let state=null, zone=null;
 // Only these five profiles are exposed. The server never accepts a path.
 const cfgHelp={
-  markers:'summoningCircle 是召喚法陣，checkpoint 是記錄點。size 控制大小，activeColor / usedColor 控制兩種顏色，keepAfterUse 決定使用後是否保留。rules 按順序比對，第一條命中生效。',
+  markers:'summoningCircle 是召喚法陣，checkpoint 是記錄點。size 控制圖示大小（0.5–40），activeColor / usedColor 控制兩種顏色，keepAfterUse 決定使用後是否保留。rules 按順序比對，第一條命中生效。',
   waystones:'yieldOnly 開啟純收益模式，yieldRules 控制權重及顏色。active 從 0 起算。多行文字用 \n 分隔，也可前往「地圖石」編輯個人方案。',
   terrain:'outlinePreset 為 0 自訂、1 深色、2 亮黃、3 跑馬燈。rainbowStepMs 是每色毫秒數（250–10000）。顏色使用 #RRGGBB。',
   hotkeys:'bindings 使用 Windows 虛擬鍵碼，例如 F2 為 113，F12 為 123。不可重複或使用已保留的小鍵盤按鍵。expedition 使用 Numpad5 等按鍵名稱。',

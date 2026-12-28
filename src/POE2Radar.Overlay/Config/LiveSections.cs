@@ -7,7 +7,7 @@ namespace POE2Radar.Overlay.Config;
 
 public sealed record PinStyle(float Size, string ActiveColor, string UsedColor, bool KeepAfterUse, string Shape)
 {
-    internal bool Valid(bool circle) => Size is >= 2 and <= 40 &&
+    internal bool Valid(bool circle) => Size is >= .5f and <= 40 &&
         (circle ? LiveSections.Hex(ActiveColor) : ActiveColor == "rule" || LiveSections.Hex(ActiveColor)) &&
         ((!circle && UsedColor == "contrast") || LiveSections.Hex(UsedColor)) &&
         (Shape == (circle ? "Triad" : "rule") || IconLibrary.Contains(Shape));
@@ -145,7 +145,7 @@ internal sealed class LiveSections(RadarSettings s, DisplayRules rules)
             case "markers":
                 var m = Read<Markers>();
                 var theme = new MarkerTheme { SummoningCircle = m.SummoningCircle, Checkpoint = m.Checkpoint };
-                Require(theme.Valid() && m.Rules.Count <= 300, "請檢查圖示、顏色及大小 (2–40)，最多 300 條規則");
+                Require(theme.Valid() && m.Rules.Count <= 300, "請檢查圖示、顏色及大小 (0.5–40)，最多 300 條規則");
                 foreach (var r in m.Rules)
                 {
                     Require(r != null && r.Match.Count <= 32 && r.Match.All(x => !string.IsNullOrWhiteSpace(x)) &&

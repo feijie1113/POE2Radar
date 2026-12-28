@@ -1512,15 +1512,12 @@ public sealed partial class OverlayRenderer : IDisposable
             if (e.Category is Poe2Live.EntityCategory.Object or Poe2Live.EntityCategory.Other && !e.IconComplete)
             {
                 bool breach = rule?.Name == "Breach" && RadarPoint.Breach(e.Metadata);
-                // A fissure is a chain of many markers. Respect its configured size
-                // even below the minimum used for isolated encounter icons.
-                bool abyss = rule?.Name == "Abyss Crack" ||
-                    e.Metadata.EndsWith("/Abyss/AbyssCrack", StringComparison.OrdinalIgnoreCase);
-                bool small = abyss || rule?.Name == "Essence" ||
+                // Keep the contrast outline on larger markers without inflating tiny icons.
+                bool outlined = breach || rule?.Name is "Essence" or "Abyss Crack" ||
+                    e.Metadata.EndsWith("/Abyss/AbyssCrack", StringComparison.OrdinalIgnoreCase) ||
                     e.Metadata.EndsWith("/DeliriumMirror", StringComparison.OrdinalIgnoreCase);
-                if (breach || small)
+                if (outlined && size >= 4f)
                 {
-                    if (!abyss) size = Math.Max(size, breach ? 10f : 8f);
                     var ink = _bStyle.Color;
                     _bStyle.Color = new Color4(.02f, .02f, .04f, .95f);
                     DrawIcon(rt, shape, p, size, _bStyle, filled: false);

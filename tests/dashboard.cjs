@@ -147,12 +147,17 @@ console.log('Waystone score preview passed.');
   const preview=vm.runInNewContext(read('MapPreview.js')+'\nmapPreview',sandbox);
   preview.refresh();await run();
   assert.deepEqual(labels,['p0','p1','p2','p3','p4','p5']);
-  model.pins[5].rule={...rule,name:'Abyss Crack',shape:'TriangleDown',size:2};
+  model.pins[5].rule={...rule,name:'Abyss Crack',shape:'Circle',size:2};
   const scales=[];
   ctx.scale=x=>scales.push(x);
   labels.length=0;model.checkpoint.keepAfterUse=false;preview.redraw();
   assert.equal(scales.at(-1),4/24,'Abyss markers honor size 2 in a 24-unit viewBox');
   assert.deepEqual(labels,['p0','p2','p3','p4','p5']);
+  for(const [name,kind] of [['Breach','breach'],['Essence','normal']]){
+    Object.assign(model.pins[5],{kind,rule:{...rule,name,size:2}});
+    preview.redraw();
+    assert.equal(scales.at(-1),4/24,name+' honors configured size');
+  }
   sandbox.cfgArea.value='{';preview.refresh();await run();
   assert.match($('#cfgNote').textContent,/bad JSON/);
   assert.deepEqual(calls,['preview','preview']);
