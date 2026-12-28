@@ -14,6 +14,8 @@ hooks), and draws a terrain + entity overlay on top of the game's map.
 
 記錄位於 %LOCALAPPDATA%/POE2Radar/diagnostics/ignite-*.jsonl。Dynamic 和 Item 分別記錄兩份屬性表，請勿相加。BaseFire、Chaos、Combined 為候選點燃數值，Dot、ExtraDot 為持續傷害對照。空值表示未讀到，非零值也需實測確認。資料不含血量、角色名稱或記憶體位址，不上傳。
 
+第二版採樣（ignite-v2）另記錄點燃狀態來源、計時、階段、層數及原始效果欄位，並比對可見實體中的油地、地火及來源候選。FromOil 是油地來源候選，Effectiveness 尚未證實代表傷害。每輪最多檢查 10 個目標的狀態和 16 個候選物件。未出現記錄無法排除客戶端另有資料，或效果在採樣前已結束。
+
 ## 自訂圖示
 
 將 SVG 放進雷達旁的 icons 資料夾，F12 選擇器和預覽會在約兩秒內更新。標記規則的 shape 使用檔名（不含副檔名）。同名檔案可覆寫內建圖示，刪除後恢復內建版本。刪除自訂圖示前，先改掉引用它的規則。換目錄安裝請一併帶走自訂 SVG。炸彈 Bomb 已內建。

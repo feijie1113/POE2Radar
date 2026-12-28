@@ -54,6 +54,15 @@ internal static class ForkChecks
         Check(first.Read && first.Decay == 900 && first.Ignited == 0 && first.Combined == null &&
             first.Dot == 980 && second.BaseFire == 100 && second.Chaos == 300 && second.Combined == 400 &&
             second.ExtraDot == 99 && !Live.FindFireStats([1787]).Read, "Separate fire fields and absent values");
+        var oil = Live.FindFireStats([26592, 1, 24506, 43, 24507, 65, 3349, 123, 3351, 234, 7474, 170]);
+        Check(oil.HasFire && oil.FromOil == 1 && oil.OilMin == 43 && oil.OilMax == 65 &&
+            oil.GroundBase == 123 && oil.GroundFinal == 234 && oil.GroundIntermediate == 170, "Oil candidate fields");
+        Check(Live.EffectCount(new StdVector { First = 65536, Last = 65552, End = 65552 }) == 2 &&
+            Live.EffectCount(new StdVector { First = 65536, Last = 65545, End = 65552 }) < 0 &&
+            Live.EffectCount(new StdVector { First = 65536, Last = 69000, End = 69000 }) < 0, "Bounded effects");
+        Check(Live.FireEffectName("ignited") && !Live.FireEffectName("chilled") &&
+            IgniteSample.GroundCandidate("Metadata/Effects/OilGrenade") &&
+            !IgniteSample.GroundCandidate("Metadata/Chests/Box"), "Fire diagnostics filter");
         var dir = Path.Combine(root, "ignite");
         using var capture = new IgniteSample(dir);
         Check(!capture.Update(1, 100) && !Directory.Exists(dir), "Off by default");
@@ -63,10 +72,14 @@ internal static class ForkChecks
         capture.Record(255, 1, default, (first, default));
         capture.Record(300, 1, default, (second, first));
         capture.Record(300, 2, default, (second, default));
+        capture.Record(350, 2, default, (second, default),
+            new Live.EffectSample("ok", 1, 1, [new("ignited", 3, 4, 3, 1, 0, 11)]));
+        capture.RecordGround(350, 3, default, "Metadata/Effects/OilGrenade", (oil, default), true);
         capture.Toggle();
         Check(!capture.Update(1, 400), "Manual stop");
         var rows = File.ReadAllLines(Directory.GetFiles(dir).Single());
-        Check(rows.Length == 4 && rows[2].Contains("\"Combined\":400") &&
+        Check(rows.Length == 6 && rows[4].Contains("ignited") && rows[5].Contains("OilGrenade") &&
+            rows[2].Contains("\"Combined\":400") &&
             rows[3].Contains("\"id\":2"), "Record transitions per monster without duplicate samples");
     }
 
