@@ -470,6 +470,8 @@ internal static class ForkChecks
                     Check(response.GetAwaiter().GetResult() == "ok", "Fallback dashboard can serve localhost");
                 }
             }
+            Check(!new HiddenEntities(Path.Combine(directory.FullName, "new-hidden.json"))
+                .IsHidden("Metadata/MiscellaneousObjects/Abyss/AbyssCrack"), "Fresh install honors Abyss markers");
             CheckIcons(directory.FullName);
             CheckLiveConfig(directory.FullName);
             CheckPins();

@@ -98,7 +98,7 @@ const mapPreview=(()=>{
         if(used)color=pin.usedColor==='contrast'?contrast(border,color):pin.usedColor;
       }else if(kind==='breach'&&r.name==='Breach'){
         size=Math.max(size,10);if(color.toUpperCase()==='#A64DFF')color='#E88CFF';
-      }else if(['Abyss Crack','Essence'].includes(r.name))size=Math.max(8,size);
+      }else if(r.name==='Essence')size=Math.max(8,size);
       g.save();g.translate((pos[i][0]-250)*scale,(pos[i][1]-250)*scale);
       g.globalAlpha*=(used||kind==='circle'?1:r.opacity);
       if(used&&kind==='checkpoint')icon(shape,size+1.5,'#07080A');
