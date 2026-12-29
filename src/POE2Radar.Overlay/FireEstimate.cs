@@ -12,6 +12,14 @@ internal sealed class FireConsensus
     private readonly Queue<(long Time, uint Target, HashSet<int> Values)> _window = new();
     private readonly HashSet<int> _common = new();
     internal int? Estimate { get; private set; }
+    internal string Label(int? consumed = null)
+    {
+        if (Estimate is int n) return $"FIRE  ~{n:N0}";
+        if (_common.Count == 0) return "FIRE  ...";
+        if (consumed is int peak && _common.Contains(peak)) return $"FIRE  {peak:N0}?";
+        if (_common.Count == 1) return $"FIRE  {_common.Single():N0}?";
+        return $"FIRE  {_common.Min():N0}–{_common.Max():N0}";
+    }
 
     internal void Clear()
     {
@@ -43,7 +51,7 @@ internal sealed class FireConsensus
             _common.UnionWith(values);
         }
         if (values.Count > 0) _window.Enqueue((now, target, values));
-        Estimate = _window.Count >= 3 && _common.Count == 1 ? _common.Single() : null;
+        Estimate = _window.Count >= 2 && _common.Count == 1 ? _common.Single() : null;
         return true;
     }
 }
@@ -51,7 +59,8 @@ internal sealed class FireConsensus
 internal sealed class FireEstimate
 {
     private readonly FireConsensus _fit = new();
-    private readonly HashSet<uint> _alive = new(), _sampled = new();
+    private readonly HashSet<uint> _sampled = new();
+    private readonly Dictionary<uint, (long Seen, int? Decay)> _alive = new();
     private readonly Poe2Live.FireTables _player = new(), _target = new();
     private long _next, _checkBuild, _lastTick;
     private int? _previousGain;
@@ -141,22 +150,37 @@ internal sealed class FireEstimate
         {
             if (e.Category != Poe2Live.EntityCategory.Monster || e.IsFriendly || e.Address == 0 ||
                 e.Rarity == Poe2Live.Rarity.Unique || Point.DistanceSquared(player, e.Grid) > 40000) continue;
+            var previous = _alive.GetValueOrDefault(e.Id);
             if (e.IsAlive)
             {
-                _alive.Add(e.Id);
+                _alive[e.Id] = (now, e.CurrentDecay);
                 if (!poll || _sampled.Contains(e.Id) || liveBudget-- <= 0) continue;
             }
-            else if (!_alive.Remove(e.Id) || finalBudget-- <= 0) continue;
+            else
+            {
+                // Death, stats and effects may arrive on separate frames. Retry only
+                // recently living targets, never pre-existing corpses on entering an area.
+                if (previous.Seen == 0 || now - previous.Seen > 200)
+                {
+                    _alive.Remove(e.Id);
+                    continue;
+                }
+                if (_sampled.Contains(e.Id) || finalBudget-- <= 0) continue;
+            }
             if (_sampled.Contains(e.Id) || gain == null || full == null) continue;
             game.SampleFire(e, _target);
             if (Rate(_target.Dynamic) is not int rate) continue;
             var effects = game.ReadFireEffects(e);
             if (effects.State != "ok" || !effects.Effects.Any(x => x.Kind == "ignited" &&
                 x.SourceId == self.Id && x.Duration is float duration && Math.Abs(duration - 1.485f) < .01f)) continue;
-            _sampled.Add(e.Id);
             if (_fit.Observe(now, e.Id, rate, gain.Value, full.Value))
+            {
+                _sampled.Add(e.Id);
+                int? consumed = now - previous.Seen <= 200 && Stat(_target.Dynamic, 27467) == 0
+                    ? previous.Decay : null;
                 _label = new(area, now + options.FireHoldSeconds * 1000L,
-                    _fit.Estimate is int stacks ? $"FIRE  ~{stacks:N0}" : "FIRE  ...");
+                    _fit.Label(consumed));
+            }
         }
         if (_alive.Count + _sampled.Count > 16384) Reset();
     }

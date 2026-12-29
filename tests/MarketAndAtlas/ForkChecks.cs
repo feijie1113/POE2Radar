@@ -65,7 +65,9 @@ internal static class ForkChecks
                 ++id;
                 Check(fit.Observe(hit.Time,id,hit.Rate,hit.Gain,hit.Full) &&
                     !fit.Observe(hit.Time,id,hit.Rate,hit.Gain,hit.Full), "One vote per target");
-                Check(id < 3 ? fit.Estimate == null : fit.Estimate == expected, "Streaming fire estimate");
+                Check(id < 2 ? fit.Estimate == null : fit.Estimate == expected, "Streaming fire estimate");
+                if (id == 1) Check(fit.Label().Contains('–') && fit.Label(expected).EndsWith('?') &&
+                    fit.Label(1).Contains('–'), "Provisional label must match a damage candidate");
             }
         }
         Replay(21634, [
@@ -90,6 +92,7 @@ internal static class ForkChecks
         fit.Observe(93000,100,40211440,214,0);
         fit.Observe(94000,101,40211440,214,0);
         Check(fit.Estimate == null, "Repeated ambiguous rates stay pending");
+        Replay(65855, [(1656,57665628,146,0),(2469,52301420,146,0),(2609,50559644,129,0)]);
     }
 
     private static void CheckIgnite(string root)
