@@ -1,4 +1,5 @@
 using System.Text.Json;
+using POE2Radar.Overlay.Config;
 using POE2Radar.Core.Game;
 using Point = System.Numerics.Vector2;
 using Stats = POE2Radar.Core.Game.Poe2Live.FireStats;
@@ -6,7 +7,7 @@ using Stats = POE2Radar.Core.Game.Poe2Live.FireStats;
 namespace POE2Radar.Overlay;
 
 // Only the world thread touches the file and snapshots. The HUD only sees status text.
-internal sealed class IgniteSample(string? directory = null) : IDisposable
+internal sealed partial class IgniteSample(string? directory = null) : IDisposable
 {
     private int _toggles;
     private volatile string? _status;
@@ -28,25 +29,32 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
     private readonly HashSet<uint> _known = new();
     private long _reportAt, _bytes;
     private int _ticks, _fires, _groundCount, _statusCount, _skipped;
-    private const long Limit = 32L * 1024 * 1024;
+    private long Limit => _options.MaxMiB * 1024L * 1024;
 
     internal void Tick(Poe2Live game, List<Poe2Live.EntityDot> enemies, Point player, uint area, long now,
-        nint localPlayer)
+        nint localPlayer, nint areaInstance, DiagnosticSettings options)
     {
-        if (!Update(area, now)) return;
         try
         {
+            Configure(options, now);
+            if (!Update(area, now)) return;
             _ticks++;
             var ms = now - _start;
-            uint playerId = enemies.FirstOrDefault(e => e.Address == localPlayer).Id;
+            var self = enemies.FirstOrDefault(e => e.Address == localPlayer);
+            if (self.Address == 0) self = self with { Address = localPlayer, Grid = player, Metadata = "" };
+            uint playerId = self.Id;
+            Detail(game, areaInstance, self, now);
+            bool Ground(Poe2Live.EntityDot e) => (options.FireGround && GroundCandidate(e.Metadata)) ||
+                (options.ExtraEntityPaths.Length > 0 && DiagnosticSettings.Match(e.Metadata, options.ExtraEntityPaths));
             var nearby = enemies.Where(e => e.Address != 0 && e.Address != localPlayer &&
-                e.Category != Poe2Live.EntityCategory.Player && Point.DistanceSquared(e.Grid, player) <= 200 * 200)
+                e.Category != Poe2Live.EntityCategory.Player && Point.DistanceSquared(e.Grid, player) <= options.Radius * options.Radius)
                 .OrderBy(e => Point.DistanceSquared(e.Grid, player)).ToArray();
-            int count = 0, hot = 10, baseline = 4, final = 6;
+            int count = 0, hot = options.EffectLimit, baseline = options.EffectLimit, final = options.TerminalLimit;
             _sources.Clear();
             foreach (var e in nearby)
             {
-                if (e.Category != Poe2Live.EntityCategory.Monster || e.IsFriendly || GroundCandidate(e.Metadata))
+                if (e.Category != Poe2Live.EntityCategory.Monster || e.IsFriendly || Ground(e) ||
+                    !DiagnosticSettings.Match(e.Metadata, options.MonsterPaths))
                     continue;
                 if (!e.IsAlive)
                 {
@@ -55,17 +63,21 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                     if (final-- > 0)
                     {
                         var terminal = Observe(game, now, e, "terminal");
-                        var snapshot = game.ReadFireEffects(e, true);
-                        Write(new { type = "terminal", ms, id = e.Id, terminal.Dynamic, terminal.Item, effects = snapshot });
+                        var snapshot = Effects(game, e);
+                        Health(game, e, ms);
+                        Write(new { type = "terminal", ms, id = e.Id, x = (int)e.Grid.X, y = (int)e.Grid.Y,
+                            terminal.Dynamic, terminal.Item, effects = snapshot });
                     }
+                    else { _terminalMiss++; _skipped++; }
                     Write(new { type = "dead", ms, id = e.Id, dead = true });
                     _last.Remove(e.Id);
                     _tables.Remove(e.Id);
                     _statusDue.Remove(e.Id);
                     continue;
                 }
-                if (count++ >= 40) { _skipped++; continue; }
+                if (count++ >= options.MonsterLimit) { _skipped++; _monsterMiss++; continue; }
                 _dead.Remove(e.Id);
+                Health(game, e, ms);
                 var sample = Observe(game, now, e, "monster");
                 bool lit = sample.Dynamic.HasFire || sample.Item.HasFire;
                 bool known = _last.TryGetValue(e.Id, out var old);
@@ -78,16 +90,19 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                         x = (int)e.Grid.X, y = (int)e.Grid.Y });
                 if (lit && !wasLit) _fires++;
                 Poe2Live.EffectSample? effects = null;
-                if ((lit || wasLit || drop) ? hot-- > 0 :
-                    now >= _statusDue.GetValueOrDefault(e.Id) && baseline-- > 0)
+                bool urgent = lit || wasLit || drop;
+                if (options.CaptureEffects && (urgent || now >= _statusDue.GetValueOrDefault(e.Id)))
                 {
-                    // Independent controls even when every candidate is absent.
-                    _statusDue[e.Id] = now + 500;
-                    effects = game.ReadFireEffects(e, true);
-                    _statusCount++;
-                    foreach (var effect in effects.Effects)
-                        if (Poe2Live.FireEffectName(effect.Kind) && effect.SourceId != 0)
-                            _sources.Add(effect.SourceId);
+                    if (urgent ? hot-- > 0 : baseline-- > 0)
+                    {
+                        _statusDue[e.Id] = now + options.DetailMs;
+                        effects = Effects(game, e)!;
+                        _statusCount++;
+                        foreach (var effect in effects.Effects)
+                            if (Poe2Live.FireEffectName(effect.Kind) && effect.SourceId != 0)
+                                _sources.Add(effect.SourceId);
+                    }
+                    else _effectMiss++;
                 }
                 Record(now, e.Id, e.Grid, sample, effects);
             }
@@ -101,7 +116,7 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
             int groundReads = 0, groundEffects = 0;
             foreach (var e in nearby)
             {
-                if (!GroundCandidate(e.Metadata)) continue;
+                if (!Ground(e)) continue;
                 current.Add(e.Id);
                 bool added = _visibleGround.Add(e.Id);
                 if (added)
@@ -111,21 +126,22 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                         path = e.Metadata });
                 }
                 if (!added && now < _nextGround && !_sources.Contains(e.Id)) continue;
-                if (groundReads++ >= 16) { _skipped++; continue; }
+                if (groundReads++ >= options.GroundLimit) { _skipped++; _groundMiss++; continue; }
                 var sample = Observe(game, now, e, "ground");
                 RecordGround(now, e.Id, e.Grid, e.Metadata, sample, _sources.Contains(e.Id));
-                if (now >= _statusDue.GetValueOrDefault(e.Id) && groundEffects++ < 4)
+                if (options.CaptureEffects && now >= _statusDue.GetValueOrDefault(e.Id))
                 {
-                    _statusDue[e.Id] = now + 250;
-                    var snapshot = game.ReadFireEffects(e, true);
-                    Write(new { type = "groundEffects", ms, id = e.Id, effects = snapshot });
+                    if (groundEffects++ >= options.EffectLimit) { _effectMiss++; continue; }
+                    _statusDue[e.Id] = now + options.DetailMs;
+                    Changed(ms, "groundEffects", e.Id, Effects(game, e));
                 }
             }
-            if (now >= _nextGround) _nextGround = now + 90;
+            if (now >= _nextGround) _nextGround = now + options.DetailMs;
             foreach (var id in _visibleGround.Where(id => !current.Contains(id)).ToArray())
             {
                 Write(new { type = "groundLost", ms, id });
                 _visibleGround.Remove(id);
+                _seen.Remove("groundEffects/" + id);
                 _ground.Remove(id);
                 _tables.Remove(id);
                 _statusDue.Remove(id);
@@ -134,7 +150,7 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
             {
                 Write(new { type = "coverage", ms, x = (int)player.X, y = (int)player.Y,
                     enemies = count, ground = current.Count, ticks = _ticks, skipped = _skipped,
-                    statusReads = _statusCount, fireSignals = _fires });
+                    statusReads = _statusCount, fireSignals = _fires, misses = Misses() });
                 _reportAt = now + 500;
             }
             if (now >= _flush)
@@ -150,10 +166,12 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
     {
         if (_known.Add(e.Id))
             Write(new { type = "entity", ms = now - _start, id = e.Id, role,
+                category = e.Category.ToString(), e.MinimapIconId, e.Opened, e.IconComplete,
                 rarity = e.Rarity.ToString(), mods = e.ModList.Take(40),
                 path = e.Metadata.StartsWith("Metadata/", StringComparison.Ordinal) ? e.Metadata : null });
         if (!_tables.TryGetValue(e.Id, out var tables)) _tables[e.Id] = tables = new();
         var result = game.SampleFire(e, tables);
+        if (!result.Dynamic.Read && !result.Item.Read) _noStats++;
         RecordTables(now, e.Id, role, tables);
         return result;
     }
@@ -161,15 +179,21 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
     internal void RecordTables(long now, uint id, string role, Poe2Live.FireTables tables)
     {
         if (!tables.Changed) return;
-        bool same = tables.Dynamic.AsSpan().SequenceEqual(tables.Item);
+        var dynamicPairs = SelectPairs(tables.Dynamic)!;
+        var item = SelectPairs(tables.Item)!;
+        bool same = dynamicPairs.AsSpan().SequenceEqual(item);
         Write(new { type = "stats", ms = now - _start, id, role, tables.Present, tables.Revision,
-            dynamicPairs = tables.Dynamic, same, itemPairs = same ? null : tables.Item });
+            dynamicPairs, same, itemPairs = same ? null : item });
     }
+
+    private object Misses() => new { monsters = _monsterMiss, ground = _groundMiss, effects = _effectMiss,
+        terminal = _terminalMiss, unavailableTables = _noStats, incompleteEffects = _badEffects };
 
     internal bool Update(uint area, long now)
     {
         bool toggle = (Interlocked.Exchange(ref _toggles, 0) & 1) != 0;
-        if (_output != null && (toggle || area != _area || now - _start >= 90000 || _bytes >= Limit || _rows >= 40000))
+        bool expired = now - _start >= _options.DurationSeconds * 1000L;
+        if (_output != null && (toggle || area != _area || expired || _bytes >= Limit || _rows >= 400000))
         {
             _until = now + 3000;
             _status = $"FIRE SAVED   {_fires} / {_groundCount}";
@@ -177,7 +201,7 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
             {
                 Write(new { type = "end", ms = now - _start, ticks = _ticks, fireSignals = _fires,
                     groundSeen = _groundCount, skipped = _skipped,
-                    reason = toggle ? "manual" : area != _area ? "area" : now - _start >= 90000 ? "time" : "limit" });
+                    misses = Misses(), reason = toggle ? "manual" : area != _area ? "area" : expired ? "time" : "limit" }, true);
             }
             catch (Exception ex) { Fail(ex); }
             Dispose();
@@ -201,22 +225,17 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
                 _start = _next = _flush = now;
                 _rows = _ticks = _fires = _groundCount = _statusCount = _skipped = 0;
                 _reportAt = _bytes = 0;
-                _tables.Clear();
-                _statusDue.Clear();
-                _visibleGround.Clear();
-                _known.Clear();
-                _dead.Clear();
-                _last.Clear();
-                _ground.Clear();
-                _nextGround = now;
-                Write(new { type = "ignite-v3", units = "raw stats, not DPS",
+                _monsterMiss = _groundMiss = _effectMiss = _terminalMiss = _noStats = _badEffects = 0;
+                _instances.Clear();
+                ResetSnapshots(now);
+                Write(new { type = "ignite-v4", units = "raw stats, not DPS", options = _options,
                     schema = "stats: alternating id,value; same means itemPairs equals dynamicPairs",
                     fields = "300 fireRes,302 chaosRes,468 shocked,1785 frozen,1786 chilled,1787 ignited,2226 damageTakenPct,3159 dot,18890 extraDot,26592 fromOil,27467 decay" });
             }
             catch (Exception ex) { Fail(ex); return false; }
         }
         if (now < _next) return false;
-        _next = now + 25;
+        _next = now + _options.IntervalMs;
         _status = $"FIRE REC   {(now - _start) / 1000}s   F{_fires} G{_groundCount}";
         return true;
     }
@@ -245,7 +264,7 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
         _ground[id] = state;
         // Candidate metadata identifies the object type, not proof of a damaging patch.
         Write(new { type = "candidate", ms = now - _start, id, x = (int)grid.X, y = (int)grid.Y,
-            path = GroundCandidate(path) ? path : null, source, sample.Dynamic, sample.Item });
+            path = path.StartsWith("Metadata/", StringComparison.Ordinal) ? path : null, source, sample.Dynamic, sample.Item });
     }
 
     internal void Record(long now, uint id, Point grid, (Stats Dynamic, Stats Item) sample,
@@ -257,11 +276,14 @@ internal sealed class IgniteSample(string? directory = null) : IDisposable
             sample.Dynamic, sample.Item, effects });
     }
 
-    private void Write<T>(T row)
+    private void Write<T>(T row, bool footer = false)
     {
+        if (!footer && (_bytes >= Limit || _rows >= 400000)) return;
         string line = JsonSerializer.Serialize(row);
+        int size = System.Text.Encoding.UTF8.GetByteCount(line) + 2;
+        if (!footer && _bytes + size + 1024 > Limit) { _bytes = Limit; return; }
         _output!.WriteLine(line);
-        _bytes += System.Text.Encoding.UTF8.GetByteCount(line) + 2;
+        _bytes += size;
         _rows++;
     }
 

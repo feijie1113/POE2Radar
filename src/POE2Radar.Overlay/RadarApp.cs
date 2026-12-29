@@ -1448,7 +1448,8 @@ public sealed class RadarApp : IDisposable
         _entities = _live.Entities(areaInstance, localPlayer);
         if (_settings.ShowDecay)
             _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
-        _igniteSample.Tick(_live, _entities, player, areaHash, Environment.TickCount64, localPlayer);
+        _igniteSample.Tick(_live, _entities, player, areaHash, Environment.TickCount64, localPlayer,
+            areaInstance, _settings.Diagnostics);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
             _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity, _settings.Waystones);
         // Read encounter observations before display filtering, so hidden markers remain usable by the planner.

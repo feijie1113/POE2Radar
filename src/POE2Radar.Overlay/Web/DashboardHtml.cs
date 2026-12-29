@@ -750,6 +750,7 @@ internal static class DashboardHtml
               <option value="terrain">地形與輪廓 · terrain.json</option>
               <option value="hotkeys">快捷鍵 · hotkeys.json</option>
               <option value="display">顯示 · display.json</option>
+              <option value="diagnostics">数据诊断 · 資料診斷 · diagnostics.json</option>
             </select>
             <button id="cfgReload">重新載入</button><button id="cfgUndo">還原上一版</button>
           </div>

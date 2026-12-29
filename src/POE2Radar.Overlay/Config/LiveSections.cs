@@ -22,7 +22,7 @@ public sealed class MarkerTheme
 
 internal sealed class LiveSections(RadarSettings s, DisplayRules rules)
 {
-    internal static readonly string[] Names = ["markers", "waystones", "terrain", "hotkeys", "display"];
+    internal static readonly string[] Names = ["markers", "waystones", "terrain", "hotkeys", "display", "diagnostics"];
     internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -88,6 +88,7 @@ internal sealed class LiveSections(RadarSettings s, DisplayRules rules)
     {
         object value = name switch
         {
+            "diagnostics" => s.Diagnostics,
             "markers" => new Markers(s.Markers.SummoningCircle, s.Markers.Checkpoint, rules.All.ToList()),
             "terrain" => s.Terrain,
             "waystones" => s.Waystones,
@@ -114,6 +115,10 @@ internal sealed class LiveSections(RadarSettings s, DisplayRules rules)
         T Read<T>() where T : class => root.Deserialize<T>(Json) ?? throw new InvalidDataException("空白設定");
         switch (name)
         {
+            case "diagnostics":
+                var diagnostics = Read<DiagnosticSettings>();
+                diagnostics.Validate();
+                return () => s.Diagnostics = diagnostics;
             case "display":
                 var d = Read<Display>();
                 Require(d.ScaleMul is >= .05f and <= 5 && d.RadarMapOpacity is >= 0 and <= 1 &&

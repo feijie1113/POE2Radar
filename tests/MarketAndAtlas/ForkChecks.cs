@@ -66,6 +66,15 @@ internal static class ForkChecks
         var dir = Path.Combine(root, "ignite");
         using var capture = new IgniteSample(dir);
         Check(!capture.Update(1, 100) && !Directory.Exists(dir), "Off by default");
+        Check(Live.DiagnosticCount(new() { First = 65536, Last = 65568, End = 65568 }, 16, 2) == 2 &&
+            Live.DiagnosticCount(new() { First = 65536, Last = 65568, End = 65568 }, 16, 1) < 0 &&
+            Live.DiagnosticCount(new() { First = 65536, Last = 65551, End = 65568 }, 16, 2) < 0,
+            "Reject truncated or oversized skill vectors");
+        capture.Configure(new DiagnosticSettings { StatIds = [3157, 27467] }, 110);
+        Check(capture.SelectPairs([300, 4, 3157, 0, 27467, 123])!.SequenceEqual(new[] { 3157, 0, 27467, 123 }) &&
+            capture.SelectPairs(null) == null && DiagnosticSettings.Match("HeraldOfChayula", ["chayula"]),
+            "Filter pairs without dropping measured zero or fabricating missing data");
+        capture.Configure(new DiagnosticSettings(), 120);
         capture.Toggle();
         Check(capture.Update(1, 200), "Manual start");
         capture.Record(200, 1, default, (first, default));
@@ -155,6 +164,14 @@ internal static class ForkChecks
                 live.Editor(file, "validate", current.Revision, current.Text);
             }
             Reject(() => live.Editor("../settings"));
+            var diag = live.Editor("diagnostics");
+            Reject(() => live.Editor("diagnostics", "save", diag.Revision, """{"intervalMs":1}"""));
+            Reject(() => live.Editor("diagnostics", "save", diag.Revision, """{"effectNames":[null]}"""));
+            Reject(() => live.Editor("diagnostics", "save", diag.Revision, """{"address":123}"""));
+            Check(s.Diagnostics.IntervalMs == 25, "Invalid diagnostics do not apply");
+            live.Editor("diagnostics", "save", diag.Revision, """{"intervalMs":150,"statIds":[27467]}""");
+            Check(s.Diagnostics.IntervalMs == 150 && s.Diagnostics.StatIds.Single() == 27467,
+                "Hot apply diagnostics from the dashboard");
             using (var api = new ApiServer(() => RadarState.Empty, s, () => [], _ => { }, () => { },
                 new HiddenEntities(Path.Combine(root, "hide.json")), rules, new LandmarkStore(Path.Combine(root, "landmarks.json")),
                 () => [], () => []) { Config = live })

@@ -7,7 +7,7 @@ public sealed partial class Poe2Live
     // Layout reference: Gordin/GameHelper2 245f747b, Buffs.cs and BuffDefinitionsOffset.cs.
     // No undocumented payloads. Effectiveness is a raw status field, NOT known ignite damage.
     public readonly record struct FireEffect(string Kind, uint SourceId, float? Duration, float? Remaining,
-        uint Stage, short Charges, short Effectiveness);
+        uint Stage, short Charges, short Effectiveness, uint? SkillKey = null, int? Instance = null);
     public sealed record EffectSample(string State, int Count, int Named, List<FireEffect> Effects);
 
     [StructLayout(LayoutKind.Explicit, Size = 74)]
@@ -37,7 +37,8 @@ public sealed partial class Poe2Live
         return (int)(bytes / 8);
     }
 
-    public EffectSample ReadFireEffects(EntityDot enemy, bool includeOtherStatuses = false)
+    public EffectSample ReadFireEffects(EntityDot enemy, bool includeOtherStatuses = false,
+        Func<nint, int>? instanceNumber = null)
     {
         static float? Timer(float t) => float.IsFinite(t) ? t : null;
         var buffs = ResolveComponent(enemy.Address, "Buffs");
@@ -61,8 +62,10 @@ public sealed partial class Poe2Live
             if (string.IsNullOrEmpty(id) || !id.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) continue;
             named++;
             if (!includeOtherStatuses && !FireEffectName(id)) continue;
+            // Optional association only. Do not invalidate a readable status when the extra field fails.
+            uint? key = instanceNumber != null && _reader.TryReadStruct<uint>(ptr + 0x4A, out var k) ? k : null;
             effects.Add(new(id, entry.SourceId, Timer(entry.Duration), Timer(entry.Remaining),
-                entry.Stage, entry.Charges, entry.Effectiveness));
+                entry.Stage, entry.Charges, entry.Effectiveness, key, instanceNumber?.Invoke(ptr)));
         }
         if (!_reader.TryReadStruct<StdVector>(buffs + 0x160, out var after) ||
             v.First != after.First || v.Last != after.Last) return new("changed", count, named, []);

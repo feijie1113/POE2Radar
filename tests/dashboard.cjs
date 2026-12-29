@@ -113,7 +113,7 @@ console.log('Waystone score preview passed.');
   await $('#cfgSave').onclick();
   assert.equal(calls.at(-1).revision,2);
   assert.equal(calls.at(-1).text,'valid');
-  for(const name of ['markers','hotkeys','waystones','display','terrain']){
+  for(const name of ['markers','hotkeys','waystones','display','terrain','diagnostics']){
     assert.ok(page.includes('value="'+name+'"'));
     $('#cfgFile').value=name;await $('#cfgFile').onchange();
     assert.equal(field.value,name);
