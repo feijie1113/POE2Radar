@@ -302,4 +302,5 @@ public sealed record RenderContext(
     StashValueSettings? StashValueConfig = null,
     SekhemasAdvisor.Plan? SekhemasPlan = null,
     IReadOnlyDictionary<uint, SekhemasAdvisor.Marker>? SekhemasMarkers = null,
-    IReadOnlyList<(int x, int y)>? SekhemasRoute = null);
+    IReadOnlyList<(int x, int y)>? SekhemasRoute = null,
+    string? FireEstimateText = null);

@@ -47,7 +47,15 @@ public sealed partial class OverlayRenderer
             rt.FillRectangle(new Vortice.RawRectF(center - 100, 38, center + 100, 62), _bPanel!);
             rt.DrawText(status, _tf!, new Rect(center - 94, 41, 188, 20), _bText!, DrawTextOptions.Clip);
         }
-        if (!ctx.ShowDecay || ctx.WindowWidth < 160 || ctx.WindowHeight < 80) return;
+        if (ctx.WindowWidth < 160 || ctx.WindowHeight < 80) return;
+        if (ctx.FireEstimateText is { } fire)
+        {
+            float mid = ctx.WindowWidth / 2f;
+            rt.FillRectangle(new Vortice.RawRectF(mid - 74, 10, mid + 74, 34), _bPanel!);
+            _bStyle!.Color = new Color4(1f, .68f, .25f, 1f);
+            rt.DrawText(fire, _tf!, new Rect(mid - 64, 13, 134, 20), _bStyle, DrawTextOptions.Clip);
+        }
+        if (!ctx.ShowDecay) return;
         var (amount, pixel) = HighestDecay(ctx.Entities, ctx.CameraMatrix, ctx.WindowWidth, ctx.WindowHeight);
         if (amount == 0) return;
         if (amount != _lastDecay)

@@ -187,7 +187,9 @@ internal sealed class LiveConfig : IDisposable
                 if (action == "validate") return new(text, f.Revision, null, File.Exists(f.Path + ".bak"));
                 Accept(f, name, text, apply, false);
             }
-            return new(f.Disk, f.Revision, f.Error, f.Error != null || File.Exists(f.Path + ".bak"));
+            // Show new defaults alongside imported diagnostics without rewriting a user's file on read.
+            var editorText = name == "diagnostics" && f.Error == null ? f.Model : f.Disk;
+            return new(editorText, f.Revision, f.Error, f.Error != null || File.Exists(f.Path + ".bak"));
         }
     }
 

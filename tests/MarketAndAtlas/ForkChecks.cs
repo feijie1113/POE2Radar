@@ -47,6 +47,51 @@ internal static class ForkChecks
         Check(terrain.OutlineColor == "#123456", "Return to custom outline");
     }
 
+    private static void CheckFireConsensus()
+    {
+        Check(FireEstimate.Profile([20421,75800,20426,1485,18735,30,27662,121,17538,150,17453,163],
+            [12181,1,9358,97,201,-67,17453,119]) && !FireEstimate.Profile([], []), "Calibrated build only");
+        Check(FireEstimate.Rate([1787,1,3157,100,18890,100]) == 100 &&
+              FireEstimate.Rate([1787,1,3157,100,18890,100,302,-60]) == null &&
+              FireEstimate.Rate([1787,1,3157,100,18890,120]) == null &&
+              FireEstimate.Rate([1787,1,3157,100,18890,100,3499,1]) == null, "Reject mixed damage");
+        var fit = new FireConsensus();
+        void Replay(int expected, (long Time,int Rate,int Gain,int Full)[] hits)
+        {
+            fit.Clear();
+            uint id = 0;
+            foreach (var hit in hits)
+            {
+                ++id;
+                Check(fit.Observe(hit.Time,id,hit.Rate,hit.Gain,hit.Full) &&
+                    !fit.Observe(hit.Time,id,hit.Rate,hit.Gain,hit.Full), "One vote per target");
+                Check(id < 3 ? fit.Estimate == null : fit.Estimate == expected, "Streaming fire estimate");
+            }
+        }
+        Replay(21634, [
+            (10094,22843324,163,0),(10094,21194832,163,0),(15204,24570582,180,0),
+            (15204,23066230,180,0),(15204,22815524,180,0),(15204,23066230,180,0),
+            (16375,21901344,163,0),(16375,20488320,163,0),(16454,20959362,163,0),
+            (16547,23314264,163,0),(17610,18864950,129,0),(22844,13619448,95,0),
+            (23625,13619448,95,0),(23860,16895016,112,0),(27172,20045076,146,0),
+            (28422,23785304,163,0),(28422,20488320,163,0),(29907,15994116,129,0),
+            (30000,18044668,129,0),(31360,17585672,129,1),(34469,17585672,129,1),
+            (34969,19389324,129,1),(35922,20663250,112,1),(35922,18367344,112,1),
+            (35985,16280140,112,1),(37735,14974606,95,1)]);
+        fit.Observe(38000,99,40211440,214,0);
+        Check(fit.Estimate == null, "Incompatible fire clears the old result");
+        Replay(30634, [
+            (12125,40211440,214,0),(36813,31227876,180,1),(36813,30447228,180,1),
+            (39109,37031520,163,1),(42953,32237188,146,1),(44984,31605734,129,1),
+            (48672,35131396,180,1),(48672,32008620,180,1),(48797,33570008,180,1),
+            (49813,39034816,180,1),(49813,34740968,180,1),(60609,38920528,197,1)]);
+        fit.Observe(92000,99,40211440,214,0);
+        Check(fit.Estimate == null, "Expired samples cannot confirm a fire");
+        fit.Observe(93000,100,40211440,214,0);
+        fit.Observe(94000,101,40211440,214,0);
+        Check(fit.Estimate == null, "Repeated ambiguous rates stay pending");
+    }
+
     private static void CheckIgnite(string root)
     {
         var first = Live.FindFireStats([27467, 900, 1787, 0, 3159, 980]);
@@ -243,7 +288,12 @@ internal static class ForkChecks
         using var next = new LiveConfig(restored, rules, Path.Combine(root, "upgrade"), false, archive, true);
         Check(restored.OffX == 72 && restored.RadarToggleKey == 118 && restored.Terrain.RainbowStepMs == 1500 &&
             restored.Markers.SummoningCircle.ActiveColor == "#ABCDEF" && restored.Waystones.Selected.Rules.Contains("0.625"),
-            "Fresh upgrade imports all five profiles");
+            "Fresh upgrade imports display profiles");
+        using var upgraded = JsonDocument.Parse(next.Editor("diagnostics").Text);
+        Check(upgraded.RootElement.GetProperty("showFireEstimate").GetBoolean() &&
+            upgraded.RootElement.GetProperty("fireHoldSeconds").GetInt32() == 12 &&
+            restored.Diagnostics.IntervalMs == 150 && restored.Diagnostics.StatIds.Single() == 27467,
+            "Old diagnostic profiles keep overrides and expose new fire defaults");
     }
 
     private static void CheckPins()
@@ -545,6 +595,7 @@ internal static class ForkChecks
             }
             Check(!new HiddenEntities(Path.Combine(directory.FullName, "new-hidden.json"))
                 .IsHidden("Metadata/MiscellaneousObjects/Abyss/AbyssCrack"), "Fresh install honors Abyss markers");
+            CheckFireConsensus();
             CheckIgnite(directory.FullName);
             CheckIcons(directory.FullName);
             CheckLiveConfig(directory.FullName);

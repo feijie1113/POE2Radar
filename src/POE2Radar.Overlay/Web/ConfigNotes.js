@@ -36,6 +36,8 @@ const cfgNotes=(()=>{
         names['Chest · '+tier]=zh+' 宝箱 / 寶箱';
     }
     const fields={
+        showFireEstimate:'传播火焰等效层数（实验）/ 傳播點燃估算 / Estimated FIRE · 三只不同目标确认，... 等待样本，独立于录制',
+        fireHoldSeconds:'最后一次观测后保留秒数 / 顯示秒數 / FIRE display 1–30 s',
         intervalMs:'数据诊断 / 資料診斷 / Diagnostics · 小键盘 0 开始或结束，换图自动停止。保存后立即生效，录制中会写入新配置。\n主采样间隔 / 主採樣間隔 / Interval 25–2000 ms，实际受游戏帧率限制',
         detailMs:'技能、玩家、地面及常规状态间隔 / 詳細採樣 / Details 50–5000 ms',
         durationSeconds:'单次时长 / 單次秒數 / Duration 5–600 s',

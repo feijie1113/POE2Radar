@@ -3,6 +3,8 @@ namespace POE2Radar.Overlay.Config;
 // Published as a single snapshot. No configurable addresses, paths or executable expressions.
 internal sealed record DiagnosticSettings
 {
+    public bool ShowFireEstimate { get; init; } = true;
+    public int FireHoldSeconds { get; init; } = 12;
     public int IntervalMs { get; init; } = 25;
     public int DetailMs { get; init; } = 100;
     public int DurationSeconds { get; init; } = 90;
@@ -34,6 +36,7 @@ internal sealed record DiagnosticSettings
         {
             if (value < min || value > max) throw new InvalidDataException($"{name} 需為 {min}–{max}");
         }
+        Range(FireHoldSeconds, 1, 30, "fireHoldSeconds");
         Range(IntervalMs, 25, 2000, "intervalMs");
         Range(DetailMs, 50, 5000, "detailMs");
         Range(DurationSeconds, 5, 600, "durationSeconds");

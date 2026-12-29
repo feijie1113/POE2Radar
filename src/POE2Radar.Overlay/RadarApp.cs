@@ -1326,6 +1326,7 @@ public sealed class RadarApp : IDisposable
             HpBarTargets: hpTargets,
             ShowDecay: _settings.ShowDecay,
             IgniteStatus: _igniteSample.Status,
+            FireEstimateText: worldFresh ? _fireEstimate.Text(_areaHash, Environment.TickCount64) : null,
             MarkerTheme: _settings.Markers, MapFontSize: _settings.MapFontSize,
             TerrainStyle: _settings.Terrain,
             OutlineTimeMs: _adjustments.OutlineTimeMs,
@@ -1420,6 +1421,7 @@ public sealed class RadarApp : IDisposable
         var areaHash = _live.AreaHash(areaInstance);
         if (areaInstance != _lastAreaInstance || areaHash != _lastWorldAreaHash)
         {
+            _fireEstimate.Reset();
             _terrain = null;
             _lastAreaInstance = areaInstance;
             _lastWorldAreaHash = areaHash;
@@ -1448,6 +1450,7 @@ public sealed class RadarApp : IDisposable
         _entities = _live.Entities(areaInstance, localPlayer);
         if (_settings.ShowDecay)
             _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
+        _fireEstimate.Tick(_live, _entities, player, localPlayer, areaHash, Environment.TickCount64, _settings.Diagnostics);
         _igniteSample.Tick(_live, _entities, player, areaHash, Environment.TickCount64, localPlayer,
             areaInstance, _settings.Diagnostics);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
@@ -2256,6 +2259,7 @@ public sealed class RadarApp : IDisposable
     /// <summary>Poll configurable overlay hotkeys and fixed NumPad radar adjustments.
     /// Fixed radar adjustments only act while the game window is foreground.</summary>
     private readonly IgniteSample _igniteSample = new();
+    private readonly FireEstimate _fireEstimate = new();
     private bool _sampleDown;
 
     private void HandleHotkeys()
