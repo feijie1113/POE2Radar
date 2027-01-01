@@ -68,6 +68,27 @@ public sealed partial class OverlayRenderer : IDisposable
     private ID2D1SolidColorBrush? _bPath;  // recolored per route via SetColor
     private ID2D1SolidColorBrush? _bStyle; // scratch brush for config-driven icons / HP bars (recolored per draw)
     private IDWriteTextFormat? _tf;
+    private IDWriteTextFormat? _shrineText;
+    private float _shrineSize;
+    private void ShrineText(ID2D1RenderTarget rt, NumVec2 pos, ShrineLabel label, float size)
+    {
+        if (_shrineText == null || size != _shrineSize)
+        {
+            var next = _window.DWriteFactory.CreateTextFormat("Microsoft YaHei", null, FontWeight.Bold,
+                FontStyle.Normal, FontStretch.Normal, size, "zh-cn");
+            _shrineText?.Dispose();
+            _shrineText = next;
+            _shrineSize = size;
+        }
+        float x = MathF.Round(pos.X - size * label.Text.Length / 2), y = MathF.Round(pos.Y - size * .7f);
+        _bStyle!.Color = new Color4(0f,0f,0f,1f);
+        for (int dx=-1; dx<=1; dx++)
+            for (int dy=-1; dy<=1; dy++)
+                if (dx!=0 || dy!=0)
+                    rt.DrawText(label.Text,_shrineText,new Rect(x+dx,y+dy,size*4,size*2),_bStyle,DrawTextOptions.Clip);
+        _bStyle.Color = ParseColor(label.Color,1f);
+        rt.DrawText(label.Text,_shrineText,new Rect(x,y,size*4,size*2),_bStyle,DrawTextOptions.Clip);
+    }
     private IDWriteTextFormat? _mapText;
     private float _mapFontSize;
     private static readonly MarkerTheme DefaultMarkers = new();
@@ -368,7 +389,7 @@ public sealed partial class OverlayRenderer : IDisposable
                 // atlas art. Width is estimated from the label length (Direct2D layout measuring is heavier
                 // than it's worth here); the chip sits just right of the ring.
                 float lx = sx + 24f, ly = sy - 9f;
-                float lw = label.Length * 7.0f + 8f;
+                float lw = Math.Min(W - 4f, 8f + label.Sum(ch => ch > 127 ? 13 : 7));
                 rt.FillRectangle(new Vortice.RawRectF(lx - 4f, ly - 1f, lx + lw, ly + 17f), _bPanel!);
                 rt.DrawText(label, _tf!, new Rect(lx, ly, lx + lw + 40f, ly + 18f), _bText!, DrawTextOptions.Clip);
             }
@@ -484,7 +505,7 @@ public sealed partial class OverlayRenderer : IDisposable
         {
             // Pull the label fully on-screen (inset from the arrow toward centre) and back it with a chip so
             // it stays readable over the map art and doesn't clip off the edge like the bare text did.
-            float lw = label.Length * 7.0f + 8f;
+            float lw = Math.Min(W - 4f, 8f + label.Sum(ch => ch > 127 ? 13 : 7));
             float lx = ex - ux * 30f - lw * 0.5f, ly = ey - uy * 22f - 9f;
             lx = Math.Clamp(lx, 2f, W - lw - 2f);
             ly = Math.Clamp(ly, 2f, H - 20f);
@@ -1459,9 +1480,14 @@ public sealed partial class OverlayRenderer : IDisposable
             _terrain ??= new TerrainBitmap(rt);
             var ci = ParseColor(ctx.TerrainStyle.InteriorColor, ctx.TerrainStyle.InteriorOpacity);
             var ce = ParseColor(ctx.TerrainStyle.OutlineColor, ctx.TerrainStyle.EdgeOpacity);
+            var origin = ctx.Radar.Layer?.Origin ?? NumVec2.Zero;
+            var fill = ctx.BossRoom?.Contains((int)player.X,(int)player.Y) == true
+                ? ctx.TerrainStyle.BossRoomInsideOpacity : ctx.TerrainStyle.BossRoomOpacity;
+            var bossColor = ParseColor(ctx.TerrainStyle.BossRoomColor,fill);
             var terrainStyle = new TerrainBitmap.TerrainStyle(
                 ToByte(ci.B), ToByte(ci.G), ToByte(ci.R), ToByte(ci.A),
-                ToByte(ce.B), ToByte(ce.G), ToByte(ce.R), ToByte(ce.A), ctx.TerrainStyle.RainbowOutline);
+                ToByte(ce.B), ToByte(ce.G), ToByte(ce.R), ToByte(ce.A), ctx.TerrainStyle.RainbowOutline,
+                ctx.BossRoom,(int)origin.X,(int)origin.Y,ctx.BossRoom == null ? default : bossColor);
             _terrain.EnsureBuiltRaw(t.Walkable, t.Width, t.Height, ctx.AreaHash, inTransition: false, terrainStyle);
             if (_terrain.Bitmap is not null)
             {
@@ -1482,11 +1508,12 @@ public sealed partial class OverlayRenderer : IDisposable
         // the first enabled rule that matches the entity (top-down, explicit precedence); null or a
         // Hide rule → not drawn; otherwise draw the rule's shape/color/size + optional label. (Junk is
         // still a pre-filter in Phase 1; the API serves every entity regardless for troubleshooting.)
-        foreach (var e in ctx.Entities)
+        foreach (var e in ctx.MapEntities ?? ctx.Entities)
         {
             if (ctx.SekhemasMarkers?.ContainsKey(e.Id) == true) continue;
             if (e.Category == Poe2Live.EntityCategory.Monster && !e.IsAlive) continue;
             if (ctx.HideJunk && JunkFilter.IsJunk(e.Metadata)) continue;
+            if (ctx.Shrines != null && e.Metadata.StartsWith("Metadata/Shrines/",StringComparison.OrdinalIgnoreCase)) continue;
             if (RadarPoint.SummoningCircle(e.Metadata)) continue;
             if (ctx.Checkpoints is { Count: > 0 } && RadarPoint.Checkpoint(e.Metadata) &&
                 CheckpointMemory.Contains(ctx.Checkpoints, e.Grid)) continue;
@@ -1557,6 +1584,25 @@ public sealed partial class OverlayRenderer : IDisposable
                 rt.DrawText(marker.Label, _tf!, new Rect(p.X + 7, p.Y - 7, p.X + 240, p.Y + 9), _bStyle, DrawTextOptions.Clip);
             }
 
+        if (ctx.Shrines is { } shrines)
+        {
+            var style = theme.Shrines;
+            foreach (var pin in shrines)
+            {
+                var e = pin.Entity;
+                if (e.IconComplete || !ctx.Radar.Shows(e.Grid.X,e.Grid.Y) || ctx.Resolve?.Invoke(e)?.Hide == true) continue;
+                var pos = Project(e.Grid,player,center,scale);
+                var first = style.Resolve(e.ShrineId);
+                var second = pin.Second == null ? null : style.Resolve(pin.Second);
+                if (second != null && first.Text != second.Text)
+                {
+                    pos.Y -= style.FontSize * .65f;
+                    ShrineText(rt,pos + new NumVec2(0,style.FontSize*1.3f),second,style.FontSize);
+                }
+                ShrineText(rt,pos,first,style.FontSize);
+            }
+        }
+
         // Static tile landmarks (boss arena, treasure, …). Each is styled by its matching "Tile"
         // display rule (unified ruleset) when one applies — shape/color/size/label, or hidden; with no
         // matching tile rule it falls back to the default Landmark style. The layer draws when the
@@ -1576,6 +1622,12 @@ public sealed partial class OverlayRenderer : IDisposable
                 var tr = ctx.ResolveTile?.Invoke(lm.Path);
                 if (tr is { Hide: true }) continue;                 // a tile rule hides this landmark
                 if (tr is null && !lmStyle.Enabled) continue;       // no rule + default layer off → skip
+                if (tr?.Name == "Shrine" || tr?.Label == "Shrine")
+                {
+                    if (ctx.Shrines?.Any(s => NumVec2.DistanceSquared(s.Entity.Grid,lm.Center) <= 32*32) != true)
+                        ShrineText(rt,Project(lm.Center,player,center,scale),theme.Shrines.Resolve(null),theme.Shrines.FontSize);
+                    continue;
+                }
                 var shape = tr?.Shape ?? lmStyle.Shape;
                 var color = tr != null ? ParseColor(tr.Color, tr.Opacity) : defColor;
                 var size  = tr?.Size ?? lmStyle.Size;
@@ -1635,6 +1687,18 @@ public sealed partial class OverlayRenderer : IDisposable
         // Classic Expedition explosive placement rings, pathing polyline, and red X warning remnants.
         DrawExpeditionMap(rt, ctx, player, center, scale);
 
+        if (theme.MapEntry is { Enabled: true } start && ctx.MapEntry is { } entry && ctx.Radar.Shows(entry.X, entry.Y))
+        {
+            var pt = Project(entry, player, center, scale);
+            var ring = new Ellipse(pt, start.Radius, start.Radius);
+            float stroke = Math.Min(2.5f, start.Radius * .3f);
+            _bStyle!.Color = new Color4(0f, 0f, 0f, 1f);
+            rt.DrawEllipse(ring, _bStyle, stroke * 2);
+            _bStyle.Color = ParseColor(start.Color, 1f);
+            rt.DrawEllipse(ring, _bStyle, stroke);
+            if (start.Text.Length > 0)
+                ShrineText(rt, pt - new NumVec2(0, start.Radius + 13), new ShrineLabel(start.Text, start.Color), 15f);
+        }
         // Player blip on top (toggleable — some prefer no self-marker).
         if (ctx.ShowPlayerBlip)
             rt.FillEllipse(new Ellipse(center, 5f, 5f), _bPlayer!);
@@ -1811,6 +1875,7 @@ public sealed partial class OverlayRenderer : IDisposable
         _bPlayer?.Dispose(); _bOther?.Dispose(); _bText?.Dispose(); _bPanel?.Dispose(); _bLandmark?.Dispose();
         _bPath?.Dispose(); _bStyle?.Dispose();
         ClearIconCache();
+        _shrineText?.Dispose();
         _mapText?.Dispose();
         _tf?.Dispose();
         _stoneText?.Dispose();

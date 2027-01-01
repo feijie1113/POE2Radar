@@ -1,3 +1,4 @@
+using AtlasReader = POE2Radar.Core.Game.Poe2Atlas;
 using System.Numerics;
 using Live = POE2Radar.Core.Game.Poe2Live;
 using WorldPoint = POE2Radar.Core.Game.Vector3;
@@ -50,7 +51,29 @@ internal static class ForkChecks
     private static void CheckFireConsensus()
     {
         Check(FireEstimate.Profile([20421,75800,20426,1485,18735,30,27662,121,17538,150,17453,163],
-            [12181,1,9358,97,201,-67,17453,119]) && !FireEstimate.Profile([], []), "Calibrated build only");
+            [12181,1,9358,97,201,-67,17453,119]).Legacy && !FireEstimate.Profile([], []).Legacy, "Legacy rate model only");
+        var fresh = FireEstimate.Profile([20421,87500,20426,1485,27662,121,17453,129],[9358,109,17453,85]);
+        Check(!fresh.Legacy && fresh.GainOffset == 44, "Gear changes retain dynamic gain");
+        Check(FireEstimate.Consumed(24334,0,31,200) && FireEstimate.Consumed(30634,0,32,200) &&
+            !FireEstimate.Consumed(113884,115234,31,200) && !FireEstimate.Consumed(900,null,10,200) &&
+            !FireEstimate.Consumed(200,0,225,200), "Ignite alone or missing stats cannot confirm consumption");
+        Check(FireEstimate.Decay([456,200,123,0],[123,456]) == 0, "First present stat wins");
+        var fire = new Live.EffectSample("ok",1,1,[new("ignited",1591,.7425f,null,0,0,0)]);
+        Check(FireEstimate.OwnIgnite(fire,1591) && !FireEstimate.OwnIgnite(fire,902), "Short ignite source");
+        var relative = new FireEstimate.RelativeFire();
+        Check(relative.Observe(9516,107960,214,1,.825f) == null &&
+            relative.Observe(19344,4623246,214,1,.7425f) == null &&
+            relative.Observe(25016,183202368,146,1,.7425f) == null &&
+            relative.Observe(25016,170116512,146,1,.7425f) == null &&
+            relative.Observe(25391,73302192,112,1,1.485f) == null &&
+            relative.Observe(25969,220279072,146,1,.7425f) == 132577 &&
+            relative.Observe(26094,85058256,146,1,1.485f) == 132577 &&
+            relative.Observe(33000,85058256,146,1,1.485f) == null, "Relative fire without a visible stack reset");
+        var spread = new FireEstimate.Spread();
+        spread.Reset(24334,39515);
+        Check(!spread.Match(43093,37637340,129,1,.7425f) && spread.Match(43140,34283520,129,1,.7425f) &&
+            spread.Match(44453,40431316,146,1,.7425f) && !spread.Match(44500,176166,146,1,.825f),
+            "Propagation across changing gains, reject unrelated fire");
         Check(FireEstimate.Rate([1787,1,3157,100,18890,100]) == 100 &&
               FireEstimate.Rate([1787,1,3157,100,18890,100,302,-60]) == null &&
               FireEstimate.Rate([1787,1,3157,100,18890,120]) == null &&
@@ -190,6 +213,44 @@ internal static class ForkChecks
             "Removing icons restores built-ins");
     }
 
+    private static void CheckScores()
+    {
+        var plan=ScorePlan.Load<ScorePlan>("stone-score.json");
+        var tab=ScorePlan.Load<ScorePlan>("tablets.json");
+        plan.Validate(); tab.Validate();
+        var poison=new Live.ItemModInfo("MapMonsterPoisoning1",[17,10,7],[]);
+        var fire=new Live.ItemModInfo("MapMonsterDamageAsFire1",[8,15,16],[]);
+        var item=new Live.ItemDetails(1,Live.Rarity.Rare,true,"Maps","Test",0,[poison,fire,
+            fire with {Kind=Live.AffixKind.Implicit},fire with {Kind=Live.AffixKind.Enchant}]);
+        var p=new WaystoneProfile("免中毒流血","","",""){ Rules="怪群大小=1\n怪物效能=1\n物品稀有度=0\n怪物稀有度=0\n換界石掉落機率=0\n詞綴 中毒=4\n顏色 0=#CCCCCC" };
+        StoneScore.Parse(p.Rules,out var legacy);
+        var v=ItemScores.Rate(item,plan,p,legacy);
+        Check(v.Count==2 && v.Prefixes+v.Suffixes==2 && v.Score==59 && v.Preference==4,"compound, implicit and legacy");
+        Check(ItemScores.Rate(item with {Identified=false},plan).Badge=="?" &&
+            ItemScores.Rate(item with {Mods=[fire with {Values=[1]}]},plan).Badge=="?" &&
+            ItemScores.Rate(item with {Mods=[new("missing",[],[])]},plan).Badge=="?","incomplete or unknown data");
+        var liveFour=item with {Corrupted=true,Mods=[
+            new("MapMonsterAccuracy3",[35,10,7],[]),new("MapMonsterCritIncrease3",[231,24,15,9],[]),
+            new("MapMonsterDamageAsFire3",[19,15,16],[]),new("MapMonsterArmourBreak3",[27,10,19],[])]};
+        var personal=p with {Rules="怪群大小=1.45\n怪物效能=1\n物品稀有度=0.95\n怪物稀有度=0.72\n換界石掉落機率=0\n詞綴 中毒=4\n詞綴 流血=4\n顏色 0=#C9D1DD"};
+        StoneScore.Parse(personal.Rules,out var bd);
+        Check(ItemScores.Rate(liveFour,plan,personal,bd) is {Count:4,Score:53,Color:"#C9D1DD"} &&
+            ItemScores.Rate(liveFour with {Corrupted=false},plan,personal,bd) is {Count:4,Score:53,Color:"#D594FF"},"Live 4 affixes, 5 lines, finished bands");
+        var sample=item with {Metadata="Metadata/Items/TowerAugment/BreachAugment",Mods=[new("TowerPackSizeIncrease1",[7],[])]};
+        Check(Live.IsTablet(sample.Metadata) && ItemScores.Rate(sample,tab).Score==20,"tablet roll");
+        var four=item with {Corrupted=false,Mods=[fire,fire,fire,poison]};
+        var six=item with {Mods=[fire,fire,fire,poison,poison,poison]};
+        plan.Weights["mod:MapMonsterPoisoning1"]=55;
+        Check(ItemScores.Rate(four,plan).Color=="#FFD454" && ItemScores.Rate(six,plan).Color=="#C9D1DD","count color and single mod bonus");
+        Step[] steps=[new(new(){{"effect",new(30)}},10),new(new(){{"effect",new(40,50)},{"pack",new(7)}},70)];
+        var bonus=new Bonus("combo",steps);
+        var custom=new ScorePlan {Rules=[bonus],Weights=plan.Weights,Corrupted=new(){Name="locked",Rules=[bonus with {Cumulative=true}]}};
+        custom.Validate();
+        Check(ItemScores.Rate(four,custom).Score==125 && ItemScores.Rate(four with {Corrupted=true},custom) is {Score:135,Stage:"locked"},"thresholds and corruption");
+        try { new ScorePlan{Rules=[bonus,bonus]}.Validate(); throw new Exception("Duplicate rule accepted"); }
+        catch(InvalidDataException) {}
+    }
+
     private static void CheckLiveConfig(string root)
     {
         var dir = Path.Combine(root, "sections");
@@ -246,7 +307,8 @@ internal static class ForkChecks
                 var text = view.GetProperty("text").GetString()!.Replace("\"mapFontSize\": 12", "\"mapFontSize\": 16");
                 var preview = Post(new { file = "display", action = "preview", text });
                 Check(s.MapFontSize == 12 && preview.GetProperty("display").GetProperty("mapFontSize").GetSingle() == 16
-                    && preview.GetProperty("pins").GetArrayLength() == 16 && page.Contains("const mapPreview="),
+                    && preview.GetProperty("pins").GetArrayLength() == 17
+                    && preview.GetProperty("pins")[5].GetProperty("used").GetBoolean() && page.Contains("const mapPreview="),
                     "Preview renders the draft without applying it");
                 Post(new { file = "display", action = "save", revision, text });
                 Check(s.MapFontSize == 16 && File.ReadAllText(Path.Combine(dir, "display.json")) == text, "Editor HTTP save applied");
@@ -281,7 +343,8 @@ internal static class ForkChecks
             live.Editor("terrain", "save", terrain.Revision, terrain.Text.Replace("1000", "1500"));
             Check(s.Terrain.RainbowStepMs == 1500, "Rainbow timing");
             var pins = live.Editor("markers");
-            live.Editor("markers", "save", pins.Revision, pins.Text.Replace("#FFD54A", "#ABCDEF"));
+            live.Editor("markers", "save", pins.Revision, pins.Text.Replace("#FFD54A", "#ABCDEF").Replace("#40FFFF", "#112233"));
+            Check(s.Markers.MapEntry is { Radius: 5, Text: "", Color: "#112233" }, "Map entry live style");
             Check(s.Markers.SummoningCircle.ActiveColor == "#ABCDEF", "Pin theme changed");
             var stones = live.Editor("waystones");
             live.Editor("waystones", "save", stones.Revision, stones.Text.Replace("0.714", "0.625"));
@@ -306,19 +369,53 @@ internal static class ForkChecks
             "Metadata/MiscellaneousObjects/Checkpoints/Checkpoint_Endgame", 0, 0, true, 0, Live.Rarity.Normal, false);
         Check(memory.Update(1, 1, [dot]).Length == 0, "Do not recolor inactive checkpoints");
         var done = dot with { IconComplete = true };
+        var remembered = new EncounterMemory();
+        var matcher = new DisplayRules(new List<DisplayRule> { new() { Name = "Ritual Used",
+            Match = ["/Ritual/RitualRuneObject", "/Ritual/RitualRuneInteractable"], Encounter = "Complete" } });
+        var altar = dot with { Metadata = "Metadata/Terrain/Leagues/Ritual/RitualRuneObject" };
+        var usedAltar = done with { Id = 8, Metadata = "Metadata/Terrain/Leagues/Ritual/RitualRuneInteractable" };
+        var distant = altar with { Id = 9, Grid = new Vector2(749,1573) };
+        Check(remembered.Update(1,1,[usedAltar,altar,distant],matcher) is { Count: 2 } both &&
+            both.Count(x => x.IconComplete) == 1 &&
+            remembered.Update(1,1,[altar],matcher)!.Single().IconComplete &&
+            remembered.Update(1,1,[],matcher)!.Single().IconComplete &&
+            !remembered.Update(1,2,[altar],matcher)!.Single().IconComplete, "Ritual position persists only on the same map");
+        Check(POE2Radar.Core.Game.RadarPoint.CollapsedBreach("encounter_state", 4) &&
+            !POE2Radar.Core.Game.RadarPoint.CollapsedBreach("encounter_state", 3) &&
+            !POE2Radar.Core.Game.RadarPoint.CollapsedBreach("other", 4), "Only the observed collapsed Brequel state counts");
+        Check(POE2Radar.Core.Game.RadarPoint.Breach("Metadata/MiscellaneousObjects/Brequel/BrequelInitiator"),
+            "Live Brequel entrance matches Breach preview");
         var pins = memory.Update(1, 1, [done, done with { Id = 42 }, done with { Metadata = "Metadata/Shrines/Shrine" }]);
         Check(pins.Length == 1 && memory.Update(1, 1, []).Length == 1 &&
             CheckpointMemory.Contains(pins, dot.Grid) && memory.Update(1, 2, []).Length == 0, "Keep only same-area completed checkpoints");
-        var circle = dot with { Metadata = "Metadata/Terrain/Gallows/Leagues/StoneCircle/Objects/RuneRock_Controller" };
-        var circles = new SummoningCircleMemory();
-        var ready = circles.Update(1, 2, [circle, circle with { Metadata = circle.Metadata.Replace("_Controller", "Reactivator") },
-            dot with { Metadata = "Metadata/Terrain/Leagues/Ritual/RitualRuneInteractable" }]);
-        var used = circles.Update(1, 2, [circle with { IconComplete = true }]);
-        Check(ready.Length == 1 && !ready[0].IconComplete && used.Single().IconComplete &&
-            circles.Update(1, 2, []).Single().IconComplete &&
-            circles.Update(1, 2, [circle with { Id = 44 }]).Single().IconComplete == false &&
-            used.Single().IconComplete && circles.Update(2, 2, []).Length == 0,
-            "Summoning circle retains last state, reactivates and resets on area change");
+        var shrines = new ShrineMemory();
+        var regen = dot with { Metadata = "Metadata/Shrines/Shrine", ShrineId = "RegenerationShrine" };
+        var gold = regen with { ShrineId = "GoldShrine", Id = 92 };
+        var style = new ShrineStyle();
+        Check(style.Valid() && style.Effects.Count == 29 && style.Resolve("GoldShrine").Text == "金币" &&
+            style.Resolve("FireShrine").Text == "火伤" && style.Resolve("RegenerationShrine").Text == "回复" &&
+            style.Resolve("NoEquipmentShrine").Text == "转化" && style.Resolve(null).Text == "神殿", "Shrine labels");
+        Check(shrines.Update(1,2,[regen,gold]).Single().Second == "GoldShrine" &&
+            shrines.Update(1,2,[]).Single().Entity.ShrineId == "RegenerationShrine" &&
+            shrines.Update(1,2,[regen with { IconComplete = true },gold]).Single().Entity.IconComplete &&
+            shrines.Update(1,3,[]).Length == 0, "Shrines persist, combine, consume and reset");
+        var floor = new Live.BossFloor(2,[false,true,false,false]);
+        Check(floor.Contains(23,0) && floor.Contains(45,22) && !floor.Contains(22,0) &&
+            !floor.Contains(46,0) && !floor.Contains(23,23) && !floor.Contains(-1,0), "Boss floor tile edges");
+        var bm = new BossRoomMemory();
+        var ts = new TerrainSettings();
+        var outside = Vector2.Zero;
+        var corpse = dot with { Category = Live.EntityCategory.Monster, Rarity = Live.Rarity.Unique,
+            HpCur = 0, HpMax = 4828732, Mods = ["MonsterMapBossT2"] };
+        Check(bm.Update(1,1,floor,outside,[corpse with { Mods = [] }],ts) == floor &&
+            bm.Update(1,1,floor,new Vector2(25,10),[],ts) == null &&
+            bm.Update(1,1,floor,outside,[],ts) == null &&
+            bm.Update(1,2,floor,outside,[corpse with { HpCur = 100 }],ts) == floor &&
+            bm.Update(1,2,floor,outside,[corpse],ts) == null &&
+            bm.Update(1,2,floor,outside,[],ts) == null, "Boss room hides on entry or confirmed death");
+        ts.BossRoomHideAfterKill = false;
+        Check(bm.Update(1,2,floor,outside,[],ts) == floor, "Live boss setting");
+        CheckCircles();
         var badge = new ItemSlotHighlight(1, 2, 10, 10, 40, 40, "25", "#67C8FF", CornerOnly: true);
         Check(badge.VisibleOn(true) && badge.VisibleOn(false) && !(badge with { CornerOnly = false }).VisibleOn(true),
             "Keep waystone scores over atlas without ordinary equipment highlights");
@@ -524,10 +621,13 @@ internal static class ForkChecks
               "Explicit PID must not fall back to another client");
 
         // Use a waiting child process to verify the Windows handle survives exit detection.
-        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /q")
-            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true })!;
+        using var child = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", "/d /q /k echo READY")
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true })!;
         try
         {
+            // Process.Start can return before Windows has initialized the child module list.
+            Check(child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult() == "READY",
+                "Test child initialized");
             using var handle = POE2Radar.Core.ProcessHandle.AttachToProcess(child.Id);
             Check(!handle.HasExited, "Live client");
             child.StandardInput.Close();
@@ -568,6 +668,51 @@ internal static class ForkChecks
 
     public static void Run()
     {
+        CheckAtlasLabels();
+        RunRemainingChecks();
+    }
+
+    public static void CheckCircles()
+    {
+        var pins = new SummoningCircleMemory();
+        var active = new Live.EntityDot(334, 7, new Vector2(310.5f,448.5f), default, Live.EntityCategory.Object,
+            "Metadata/Terrain/Gallows/Leagues/StoneCircle/Objects/RuneRock_Controller", 0, 0, true, 0,
+            Live.Rarity.Normal, false, true, MinimapIconId: "RuneMarkersActive");
+        var unknown = active with { MinimapIconId = null };
+        var inactive = active with { MinimapIconId = "RuneMarkersInactive" };
+        Check(pins.Update(1,43,[unknown]).Length == 0, "No invented state");
+        var ready = pins.Update(1,43,[active with { IconComplete = false },
+            active with { Metadata = active.Metadata.Replace("_Controller", "Reactivator") },
+            active with { Metadata = "Metadata/Terrain/Leagues/Ritual/RitualRuneInteractable" }]);
+        Check(!ready.Single().IconComplete && !pins.Update(1,43,[active]).Single().IconComplete &&
+            !pins.Update(1,43,[unknown]).Single().IconComplete, "Active despite generic completion");
+        var used = pins.Update(1,43,[inactive]);
+        Check(used.Single().IconComplete && pins.Update(1,43,[]).Single().IconComplete &&
+            pins.Update(1,43,[unknown with { IconComplete = false }]).Single().IconComplete &&
+            pins.Update(1,43,[inactive with { IconComplete = false }]).Single().IconComplete &&
+            !pins.Update(1,43,[active with { Id = 44 }]).Single().IconComplete &&
+            used.Single().IconComplete && !ready.Single().IconComplete && pins.Update(2,43,[]).Length == 0,
+            "Inactive persists until reactivation or area change");
+    }
+
+    public static void CheckAtlasLabels()
+    {
+        Check(AtlasReader.IsCorruptionHint("Corruption") && !AtlasReader.IsCorruptionHint("Corrupted Mirage")
+            && !AtlasReader.IsCorruptionHint("Corrupted Nexus"), "Corruption clues");
+        var atlasNames = POE2Radar.Core.Game.AtlasMapData.Shared;
+        Check(atlasNames.OverlayLabel("Sacred Reservoir") == "\u795e\u8056\u6c34\u6e90\u5730" &&
+              atlasNames.OverlayLabel("The Iron Citadel") == "\u92fc\u9435\u57ce\u585e" &&
+              atlasNames.OverlayLabel("Corrupted Nexus") == "\u8150\u5316\u8056\u57df" &&
+              atlasNames.OverlayLabel("Immured Fury") == "\u7981\u932e\u4e4b\u6012" &&
+              atlasNames.OverlayLabel("Unknown Map") == "Unknown Map", "Atlas zh-TW labels");
+        foreach (var badge in new[] { "[CorruptedNexus|localized]", "[X|Corrupted Nexus]", "\u8150\u5316\u8056\u57df", "\u8150\u5316\u67a2\u7ebd", "corrupted_nexus" })
+            Check(AtlasReader.ParseBadgeName(badge) == AtlasReader.NexusTag, badge);
+        foreach (var badge in new[] { "Corruption", "Coalesced Corruption", "Cleansed", "Sacred Reservoir", "Nexus of Nightmare" })
+            Check(AtlasReader.ParseBadgeName(badge) == badge, badge);
+    }
+
+    private static void RunRemainingChecks()
+    {
         var directory = Directory.CreateTempSubdirectory("POE2Radar-");
         Environment.SetEnvironmentVariable("POE2RADAR_CONFIG_DIR", directory.FullName);
         try
@@ -601,6 +746,7 @@ internal static class ForkChecks
             CheckFireConsensus();
             CheckIgnite(directory.FullName);
             CheckIcons(directory.FullName);
+            CheckScores();
             CheckLiveConfig(directory.FullName);
             CheckPins();
             CheckWaystones();

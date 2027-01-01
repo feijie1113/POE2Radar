@@ -281,7 +281,7 @@ public sealed class ApiServer : IDisposable
                     .Take(limit)
                     .Select(e => new
                     {
-                        id = e.Id, addr = $"0x{e.Address:X}", category = e.Category.ToString(), metadata = e.Metadata, minimapIconId = e.MinimapIconId,
+                        id = e.Id, addr = $"0x{e.Address:X}", category = e.Category.ToString(), metadata = e.Metadata, minimapIconId = e.MinimapIconId, shrineId = e.ShrineId,
                         name = Poe2Live.IsSupplyChest(e.Metadata) ? Poe2Live.SupplyChestName : EntityNameResolver.Shared.ResolveOrShorten(e.Metadata),
                         poi = e.Poi, iconComplete = e.IconComplete, opened = e.Opened, reaction = e.Reaction, friendly = e.IsFriendly, rarity = e.Rarity.ToString(),
                         mods = e.ModList, itemArt = e.ItemArt, itemName = e.ItemName,
@@ -293,6 +293,20 @@ public sealed class ApiServer : IDisposable
                 break;
             }
 
+            case "/api/waystones":
+            case "/api/tablets":
+            case "/api/item-score":
+            case "/api/score-catalog":
+            {
+                var req=ctx.Request;
+                if (!IsLoopbackHost(req) || req.RemoteEndPoint is not {} ep || !IPAddress.IsLoopback(ep.Address)
+                    || req.HttpMethod!="GET" || ScoreQuery==null) { Write(ctx,403,"{}"); break; }
+                object response=path=="/api/score-catalog"
+                    ? new { ItemScores.Keys, ItemScores.Catalog, stones=_settings.StonePlan.Overrides, tablets=_settings.TabletPlan.Overrides }
+                    : ScoreQuery(path switch { "/api/tablets"=>"tablets", "/api/waystones"=>"stone-score", _=>"all" },null,null);
+                Write(ctx,200,JsonSerializer.Serialize(response,Json));
+                break;
+            }
             case "/api/live-config":
             {
                 var request = ctx.Request;
@@ -307,6 +321,12 @@ public sealed class ApiServer : IDisposable
                 {
                     using var payload = JsonDocument.Parse(ReadBody(ctx));
                     var input = payload.RootElement;
+                    if (input.GetProperty("action").GetString() == "simulate" && ScoreQuery!=null)
+                    {
+                        string file=input.GetProperty("file").GetString()!;
+                        Write(ctx,200,JsonSerializer.Serialize(ScoreQuery(file,file,input.GetProperty("text").GetString()),Json));
+                        break;
+                    }
                     if (input.GetProperty("action").GetString() == "preview")
                     {
                         var preview = Config.Preview(input.GetProperty("file").GetString()!, input.GetProperty("text").GetString()!);
@@ -694,6 +714,7 @@ public sealed class ApiServer : IDisposable
         atlasGroups = _settings.AtlasGroups,
     };
 
+    internal Func<string,string?,string?,object>? ScoreQuery { get; set; }
     internal LiveConfig? Config { get; set; }
     private object _settingsWriteGate => Config?.Gate ?? _settings;
 

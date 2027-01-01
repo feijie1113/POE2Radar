@@ -1,6 +1,12 @@
 # POE2Radar 分支维护
 
+本机使用、排错和调整配置先读 [本地雷达速查.md](本地雷达速查.md)。优先动态修改正在运行的实例。本机已有独立编译环境，日常本地修改不触发下方的上游升级和发布流程。
+
 本仓库是 feijie1113/POE2Radar，上游是 Sikaka/POE2Radar。只向自己的 origin 推送。
+
+**动态配置优先。新增地图标记必须让开关、尺寸、颜色、文字等样式在 F12 可热改，配套校验、注释、预览和旧配置迁移。禁止将这些样式写死在绘制逻辑中。已有配置能解决的调整不重新发版。**
+
+**评分调整** 先读本地雷达速查的「评分热调整手册」，使用 /api/item-score、/api/score-catalog 和 /api/live-config 的 simulate。保留 waystones.json 个人方案，优先热调 stone-score.json 或 tablets.json。核对 revision、validate 后保存，再读回并对照当前物品。禁止把具体评分策略硬编码到绘制层。
 
 ## 升级流程
 

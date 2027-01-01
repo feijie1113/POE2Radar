@@ -26,7 +26,7 @@
 
   <PropertyGroup>
     <!-- Keep the upstream base intact. Only the fork revision changes between upstream releases. -->
-    <ForkRevision>25</ForkRevision>
+    <ForkRevision>38</ForkRevision>
     <Version>$(Version).$(ForkRevision)</Version>
   </PropertyGroup>
 
@@ -44,4 +44,7 @@
     <EmbeddedResource Include="Assets\AtlasIcons\*.png" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Config/score-catalog.json;Config/stone-score.json;Config/tablets.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

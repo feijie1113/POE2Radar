@@ -87,6 +87,7 @@ public sealed partial class Poe2Live
 
         /// <summary>Monsters are "alive" only with positive HP; non-life entities are always shown.</summary>
         public bool IsAlive => HpMax <= 0 || HpCur > 0;
+        public string? ShrineId { get; init; }
         public int? CurrentDecay { get; init; }
         public bool HasLife => HpMax > 0;
         /// <summary>GameHelper2 rule: friendly when (Reaction &amp; 0x7F) == 1.</summary>
@@ -448,13 +449,18 @@ public sealed partial class Poe2Live
                 (rarity, itemArt, itemIdentified, itemName) = ReadItemIdentity(entity);
 
             var (poi, iconComplete) = ReadIcon(entity);
-            if (!iconComplete && meta.StartsWith("Metadata/Shrines/", StringComparison.OrdinalIgnoreCase) && ReadShrineUsedState(entity) == 1)
+            // A collapsed Brequel still reports the ordinary Breach icon with completion unset.
+            if (!iconComplete && meta.EndsWith("/Brequel/BrequelInitiator", StringComparison.OrdinalIgnoreCase))
+                iconComplete = HasActiveState(entity, RadarPoint.CollapsedBreach);
+            bool isShrine = meta.StartsWith("Metadata/Shrines/", StringComparison.OrdinalIgnoreCase);
+            if (isShrine && ReadShrineUsedState(entity) == 1)
                 iconComplete = true;
             if (!iconComplete && SekhemasAdvisor.IsTrial(AreaCode(areaInstance)) && TrialObjectiveUsed(entity, meta))
                 iconComplete = true;
             var iconId = poi ? ReadCampaignIconId(_iconAddr.GetValueOrDefault(entity)) : null;
             dots.Add(new EntityDot(id, entity, g, wv, cat, meta, hpCur, hpMax,
-                poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName, iconId));
+                poi, ReadReaction(entity), rarity, opened, iconComplete, mods, itemArt, itemIdentified, itemName, iconId)
+                { ShrineId = isShrine && !iconComplete ? ShrineName(_shrineAddr.GetValueOrDefault(entity)) : null });
         }
         return dots;
     }
@@ -808,6 +814,32 @@ public sealed partial class Poe2Live
     private sealed record TileSnapshot(nint Area, uint AreaHash, TerrainTileTable Table,
         TerrainTileTable.Cell[] Cells, Dictionary<nint, string> Paths, IReadOnlyList<string> DistinctPaths);
     private TileSnapshot? _terrainTiles;
+    private TileSnapshot? _bossSource;
+    private string[]? _bossPatterns;
+    private BossFloor? _bossFloor;
+
+    public sealed class BossFloor(int width, bool[] cells)
+    {
+        public bool Contains(int x, int y)
+        {
+            if (x < 0 || y < 0 || width <= 0) return false;
+            int tx = x / Poe2.Terrain.TileGridCells, ty = y / Poe2.Terrain.TileGridCells;
+            return tx < width && ty < cells.Length / width && cells[ty * width + tx];
+        }
+    }
+
+    public BossFloor? BossRoom(nint area, uint hash, string[] patterns)
+    {
+        var s = _terrainTiles;
+        if (s == null || s.Area != area || s.AreaHash != hash || patterns.Length == 0) return null;
+        if (ReferenceEquals(s,_bossSource) && ReferenceEquals(patterns,_bossPatterns)) return _bossFloor;
+        _bossSource = s;
+        _bossPatterns = patterns;
+        var ids = s.Paths.Where(p => patterns.Any(term => !string.IsNullOrWhiteSpace(term) &&
+            p.Value.Contains(term,StringComparison.OrdinalIgnoreCase))).Select(p => p.Key).ToHashSet();
+        return _bossFloor = ids.Count == 0 ? null :
+            new BossFloor(s.Table.Width, Array.ConvertAll(s.Cells, c => ids.Contains(c.TgtFile)));
+    }
 
     /// <summary>Immutable paths from the same terrain snapshot used by the landmark scanner.</summary>
     public IReadOnlyList<string> CachedTilePaths => _terrainTiles?.DistinctPaths ?? Array.Empty<string>();
@@ -1794,6 +1826,17 @@ public sealed partial class Poe2Live
         if (!_chestAddr.TryGetValue(entity, out var c)) { c = ResolveComponent(entity, "Chest"); _chestAddr[entity] = c; }
         if (c == 0) return false;
         return _reader.TryReadStruct<byte>(c + Poe2.ChestComponent.OpenState, out var b) && b != 0;
+    }
+
+    // Verified against the live RegenerationShrine and all 28 Shrines.dat rows.
+    private string? ShrineName(nint shrine)
+    {
+        if (shrine == 0) return null;
+        var row = Ptr(shrine + 0x28);
+        var name = row == 0 ? 0 : Ptr(row);
+        if (name == 0) return null;
+        var id = _reader.ReadStringUtf16(name, 64);
+        return id.EndsWith("Shrine", StringComparison.Ordinal) && id.All(char.IsAsciiLetterOrDigit) ? id : null;
     }
 
     public byte? ReadShrineUsedState(nint entity)

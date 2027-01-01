@@ -83,13 +83,17 @@ const mapPreview=(()=>{
     if(d.showTerrain){
       g.save();g.scale(scale,scale);g.translate(-250,-250);
       g.globalAlpha=t.interiorOpacity*d.radarMapOpacity;g.fillStyle=t.interiorColor;g.fill(floor);
+      if(t.bossRoomTiles?.length){
+        g.save();g.clip(floor);g.fillStyle=t.bossRoomColor;g.globalAlpha=t.bossRoomOpacity*d.radarMapOpacity;
+        g.fillRect(385,34,90,84);g.restore();
+      }
       g.globalAlpha=t.edgeOpacity*d.radarMapOpacity;g.strokeStyle=border;g.lineWidth=1.8/scale;g.stroke(walls);g.restore();
     }
     const captions=$('#cfgLabels').checked;
     model.pins.forEach(({title,rule:r,kind,used},i)=>{
       if(kind!=='circle'&&(!r||r.hide))return;
       const pin=kind==='circle'?model.summoningCircle:kind==='checkpoint'?model.checkpoint:null;
-      if(used&&!pin.keepAfterUse)return;
+      if(used&&pin&&!pin.keepAfterUse)return;
       let color=r?.color,shape=r?.shape,size=r?.size;
       if(pin){
         if(pin.shape!=='rule')shape=pin.shape;
@@ -99,8 +103,17 @@ const mapPreview=(()=>{
       }else if(kind==='breach'&&r.name==='Breach'){
         if(color.toUpperCase()==='#A64DFF')color='#E88CFF';
       }
-      g.save();g.translate((pos[i][0]-250)*scale,(pos[i][1]-250)*scale);
+      // Both breach states share the fifth sample room.
+      const [x,y]=pos[model.pins.length===17&&i>=5?i-1:i];
+      const dx=kind==='breach'&&model.pins.length===17?(used?27:-24):0;
+      g.save();g.translate((x+dx-250)*scale,(y-250)*scale);
       g.globalAlpha*=(used||kind==='circle'?1:r.opacity);
+      if(kind==='shrine'&&model.shrines){
+        const s=model.shrines, l=s.effects.FireShrine??s.effects.Unknown??{text:'神殿',color:'#BFC5CC'};
+        g.font='bold '+s.fontSize+'px "Microsoft YaHei",sans-serif';g.textAlign='center';
+        g.lineWidth=3;g.strokeStyle='#000';g.strokeText(l.text,0,s.fontSize*.35);
+        g.fillStyle=l.color;g.fillText(l.text,0,s.fontSize*.35);g.restore();return;
+      }
       if(used&&kind==='checkpoint')icon(shape,size+1.5,'#07080A');
       icon(shape,size,color);
       const label=captions?title:used||kind==='circle'?'':r.label;
@@ -111,6 +124,14 @@ const mapPreview=(()=>{
       }
       g.restore();
     });
+    if(model.mapEntry?.enabled){
+      const {radius,color,text}=model.mapEntry;
+      g.save();g.translate(-36,26);g.beginPath();g.arc(0,0,radius,0,Math.PI*2);
+      g.lineWidth=Math.min(2.5,radius*.3)*2;g.strokeStyle='#000';g.stroke();
+      g.lineWidth/=2;g.strokeStyle=color;g.stroke();
+      if(text){g.font='bold 15px "Microsoft YaHei"';g.textAlign='center';g.fillStyle=color;g.fillText(text,0,-radius-8);}
+      g.restore();
+    }
     if(model.showPlayerBlip){dot(0,0,7,'#101928');dot(0,0,5,'#4DF2FF');}
     g.restore();
     if(t.outlinePreset===3&&d.showTerrain)anim=requestAnimationFrame(tick);
@@ -127,10 +148,20 @@ const mapPreview=(()=>{
       try{
         controller=new AbortController();
         const r=await fetch('/api/live-config',{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8','X-Radar-Editor':'1'},
-          signal:controller.signal,body:JSON.stringify({file,text,action:'preview'})});
+          signal:controller.signal,body:JSON.stringify({file,text,action:['tablets','stone-score'].includes(file)?'simulate':'preview'})});
         const next=await r.json();
         if(id!==revision)return;
         if(!r.ok)throw Error(next.error||'無法預覽');
+        if(['tablets','stone-score'].includes(file)){
+          const chips=$('#cfgBadges');chips.replaceChildren();
+          note.textContent=next.items.length?'当前 → 草稿（最多显示 8 件）':'请在游戏中打开背包或仓库，修改文本刷新';
+          for(const row of next.items.slice(0,8)){
+            const b=wsChip(row.current.badge+'→'+row.preview.badge,row.preview.color);
+            b.title=row.baseName+' '+row.preview.stage+' '+row.preview.errors.join(' ');
+            chips.append(b);
+          }
+          return;
+        }
         model=next;
         if(!started)started=performance.now();
         note.textContent=cfgDirty?'草稿預覽 · 尚未套用':'示例地圖 · 非目前遊戲區域';

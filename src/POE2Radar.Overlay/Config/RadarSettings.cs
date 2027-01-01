@@ -52,6 +52,8 @@ public sealed class RadarSettings
     public bool SekhemasAdvisorEnabled { get; set; } = true;
     public string SekhemasProfile { get; set; } = "Balanced";
     public bool ShowTerrain { get; set; } = true;
+    internal volatile ScorePlan StonePlan = ScorePlan.Load<ScorePlan>("stone-score.json");
+    internal volatile ScorePlan TabletPlan = ScorePlan.Load<ScorePlan>("tablets.json");
     public WaystoneSettings Waystones { get; set; } = new();
     public bool ShowDecay { get; set; } = true;
     // The player position blip at map-center. Default on (prior behavior); some prefer it off.
@@ -134,6 +136,7 @@ public sealed class RadarSettings
     // Separate guard for the built-in "Map Targets" preset (#6). Distinct from AtlasRulesInitialized so the
     // preset seeds ONCE even on a config from before the preset existed (where RulesInitialized was already
     // true). The seed is ADDITIVE — it only adds the built-in target names/colours, never clears user rules.
+    public bool AtlasNexusSeeded { get; set; }
     public bool AtlasCastlesSeeded { get; set; }
     public bool AtlasOutpostsSeeded { get; set; }
     public bool AtlasPlayerHideoutsSeeded { get; set; }
@@ -487,6 +490,12 @@ public sealed class HpBarSettings
 /// </summary>
 public sealed class TerrainSettings
 {
+    public string BossRoomColor { get; set; } = "#FF763D";
+    public float BossRoomOpacity { get; set; } = .35f;
+    public float BossRoomInsideOpacity { get; set; }
+    public bool BossRoomHideAfterEntry { get; set; } = true;
+    public bool BossRoomHideAfterKill { get; set; } = true;
+    public string[] BossRoomTiles { get; set; } = ["/Boss_Arena", "/BossArena", "/BossRoom", "/Boss_Room"];
     public string InteriorColor { get; set; } = "#506482";
     public float InteriorOpacity { get; set; } = 0.118f; // → 30/255
     public string EdgeColor { get; set; } = "#3CDCFF";
@@ -776,8 +785,8 @@ public sealed class RadarStyles
         new() { Name = "Expedition", Match = new() { "Expedition2/Expedition2Encounter" }, Categories = new() { "Other" }, Shape = "Flag", Color = "#26E6D9", Opacity = 1f, Size = 7f },
         // Ritual/Breach/Essence are gated to the mechanic MARKER (Object/Other) so the bare substring can't
         // hijack the league's combat monsters (e.g. "Metadata/Monsters/LeagueRitual/…", "…LeagueBreach/…").
-        new() { Name = "Ritual",     Match = new() { "Ritual" }, Categories = new() { "Object", "Other" },  Shape = "Star",     Color = "#FF3355", Opacity = 1f, Size = 7f },
-        new() { Name = "Breach",     Match = new() { "Breach" }, Categories = new() { "Object", "Other" },  Shape = "Portal",   Color = "#A64DFF", Opacity = 1f, Size = 7f },
+        new() { Name = "Ritual", Match = new() { "/Ritual/RitualRuneInteractable", "/Ritual/RitualRuneObject" }, Categories = new() { "Object", "Other" }, Shape = "Star", Color = "#FF3355", Opacity = 1f, Size = 7f },
+        new() { Name = "Breach", Match = new() { "Breach", "/Brequel/BrequelInitiator" }, Categories = new() { "Object", "Other" }, Shape = "Portal", Color = "#A64DFF", Opacity = 1f, Size = 8f },
         // Match the league-strongbox DIRECTORY only ("Metadata/Chests/StrongBoxes/…") and gate to
         // Chest. The bare "Strongbox" term was too broad twice over: it tagged the box's spawned Vaal
         // guards (…Strongbox monsters — now excluded by the Chest gate) AND ordinary area chests that

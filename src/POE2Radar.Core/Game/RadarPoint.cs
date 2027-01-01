@@ -9,9 +9,12 @@ public static class RadarPoint
     public static bool Checkpoint(string path) =>
         path.StartsWith("Metadata/MiscellaneousObjects/Checkpoint", StringComparison.OrdinalIgnoreCase);
 
+    public static bool CollapsedBreach(string key, long value) => key == "encounter_state" && value == 4;
+
     public static bool Breach(string path) =>
         path.StartsWith("Metadata/MiscellaneousObjects/", StringComparison.OrdinalIgnoreCase) &&
-        path.Contains("Breach", StringComparison.OrdinalIgnoreCase) &&
+        (path.Contains("Breach", StringComparison.OrdinalIgnoreCase) ||
+         path.EndsWith("/Brequel/BrequelInitiator", StringComparison.OrdinalIgnoreCase)) &&
         !path.Contains("Stash", StringComparison.OrdinalIgnoreCase) &&
         !path.Contains("Hand", StringComparison.OrdinalIgnoreCase) &&
         !path.Contains("Chest", StringComparison.OrdinalIgnoreCase) &&

@@ -36,6 +36,9 @@ public sealed class RadarApp : IDisposable
     private readonly ItemPanelScanner _itemPanels;
     private readonly SummoningCircleMemory _circles = new();
     private readonly CheckpointMemory _checkpoints = new();
+    private readonly BossRoomMemory _bossRooms = new();
+    private readonly ShrineMemory _shrines = new();
+    private readonly EncounterMemory _encounters = new();
     private readonly AbyssMarkerMemory _abyssMarkers = new();
     private readonly OverlayWindow _window;
     private readonly OverlayRenderer _renderer;
@@ -216,6 +219,9 @@ public sealed class RadarApp : IDisposable
     private Poe2Live.TerrainData? _terrain;                 // world only
     private int _charLevel;                                 // world only (published in the snapshot)
     private uint _lastWorldAreaHash;
+    // Render thread only. Preserve the first position across portal trips.
+    private readonly Dictionary<uint, NumVec2> _mapEntries = new();
+    private readonly Queue<uint> _entryOrder = new();
     private nint _lastAreaInstance;                         // world only: terrain-cache invalidation + atlas anchor
 
     // ── Published lock-free snapshot: the world tick swaps this whole immutable record; the render thread
@@ -233,7 +239,8 @@ public sealed class RadarApp : IDisposable
         CampaignMapMarkers? CampaignMarkers = null,
         RadarLayer? Layer = null,
         Poe2Live.EntityDot[]? Checkpoints = null,
-        Poe2Live.EntityDot[]? Circles = null)
+        Poe2Live.EntityDot[]? Circles = null,
+        IReadOnlyList<Poe2Live.EntityDot>? MapEntities = null, ShrinePin[]? Shrines = null, Poe2Live.BossFloor? BossRoom = null)
     {
         public static readonly WorldSnapshot Empty = new(
             false, 0, 0, "", 0, Array.Empty<Poe2Live.EntityDot>(), Array.Empty<Poe2Live.Landmark>(), null,
@@ -667,6 +674,7 @@ public sealed class RadarApp : IDisposable
                              SetAtlasHighlight, VersionJson, _settings.ApiPort, ExpeditionJson, HandleExpeditionAction,
                              () => _itemPanels.CurrentValues);
         _api.Config = _config;
+        _api.ScoreQuery = _itemPanels.Query;
         try { _api.Start(); Console.WriteLine($"API on {_api.DashboardUrl}"); }
         catch (Exception ex) { Console.Error.WriteLine($"API server disabled: {ex.Message}"); }
         Console.WriteLine("Hotkeys: configurable in the dashboard; accepted changes apply immediately.");
@@ -1254,6 +1262,17 @@ public sealed class RadarApp : IDisposable
         // snapshot's area hash matches the live one; otherwise draw none this frame (player blip + map still
         // draw). The API still serves the latest snapshot regardless (no visual artifact there).
         var worldFresh = playerWorld.HasValue && snap.InGame && snap.AreaHash == _areaHash;
+        NumVec2? mapEntry = null;
+        if (worldFresh && inGame && _areaHash != 0 && player.X > 0 && player.Y > 0 &&
+            snap.AreaCode.StartsWith("Map", StringComparison.Ordinal))
+        {
+            if (_mapEntries.TryAdd(_areaHash, player))
+            {
+                _entryOrder.Enqueue(_areaHash);
+                if (_entryOrder.Count > 64) _mapEntries.Remove(_entryOrder.Dequeue());
+            }
+            mapEntry = _mapEntries[_areaHash];
+        }
         var entities = worldFresh ? snap.Entities : Array.Empty<Poe2Live.EntityDot>();
         var landmarks = worldFresh ? snap.Landmarks : Array.Empty<Poe2Live.Landmark>();
         var layer = worldFresh && _settings.RadarCurrentLayerOnly ? snap.Layer : null;
@@ -1294,9 +1313,13 @@ public sealed class RadarApp : IDisposable
             WindowWidth: _window.Width,
             WindowHeight: _window.Height,
             PlayerGrid: player,
+            MapEntry: mapEntry,
             PlayerWorld: playerWorld,
             Radar: RadarProjection.From(_settings, _window.Width, _window.Height) with { Layer = layer },
             Entities: entities,
+            BossRoom: worldFresh ? snap.BossRoom : null,
+            Shrines: worldFresh ? snap.Shrines : null,
+            MapEntities: worldFresh ? snap.MapEntities : null,
             Landmarks: landmarks,
             AreaHash: _areaHash,
             Terrain: terrain,
@@ -1384,7 +1407,7 @@ public sealed class RadarApp : IDisposable
             BattlefieldPlan: worldFresh && _battlefieldRender is { } battlefield && battlefield.AreaHash == _areaHash
                 && _settings.BattlefieldAdvisorEnabled ? battlefield.Plan : null,
             Expedition: expOverlay,
-            ItemHighlights: worldFresh ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight, _settings.Waystones) : null,
+            ItemHighlights: worldFresh ? _itemPanels.Visible(_liveRender, areaInstance, _window.Width, _window.Height, _settings.ItemHighlight, _settings.Waystones, _settings.StonePlan, _settings.TabletPlan) : null,
             StashValue: _itemPanels.VisibleValues(_liveRender, worldFresh && !ar.Open ? areaInstance : 0,
                 _window.Width, _window.Height, _settings.StashValue), StashValueConfig: _settings.StashValue,
             AutoRadar: _settings.AutoRadar,
@@ -1448,13 +1471,13 @@ public sealed class RadarApp : IDisposable
         _charLevel = _live.PlayerLevel(localPlayer);   // changes ~never; 30 Hz is plenty
         _terrain ??= _live.Terrain(areaInstance);
         _entities = _live.Entities(areaInstance, localPlayer);
-        if (_settings.ShowDecay)
+        if (_settings.ShowDecay || _settings.Diagnostics.ShowFireEstimate)
             _live.PopulateDecay(_entities, areaHash, Environment.TickCount64);
         _fireEstimate.Tick(_live, _entities, player, localPlayer, areaHash, Environment.TickCount64, _settings.Diagnostics);
         _igniteSample.Tick(_live, _entities, player, areaHash, Environment.TickCount64, localPlayer,
             areaInstance, _settings.Diagnostics);
         _itemPanels.Update(areaInstance, _window.Width, _window.Height, _settings.ItemHighlight,
-            _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity, _settings.Waystones);
+            _settings.StashValue, _priceBook, _settings.GroundItems.MinQuantity, _settings.Waystones, _settings.StonePlan, _settings.TabletPlan);
         // Read encounter observations before display filtering, so hidden markers remain usable by the planner.
         // Pricing published by the previous world tick is sufficient for its optional monolith targets.
         try { UpdateExpedition(inGameState, areaInstance, areaCode, areaHash); }
@@ -1597,7 +1620,11 @@ public sealed class RadarApp : IDisposable
         _world = new WorldSnapshot(true, areaHash, areaLevel, areaCode, _charLevel,
             _entities, _landmarks, _terrain, hpSpecs, itemLabels, _selectedPaths, _legend, _selectedSnapshot, campaignMarkers, layer,
             _checkpoints.Update(areaInstance, areaHash, _entities),
-            _circles.Update(areaInstance, areaHash, _entities));
+            _circles.Update(areaInstance, areaHash, _entities),
+            _encounters.Update(areaInstance, areaHash, _entities, _displayRules),
+            _shrines.Update(areaInstance, areaHash, _entities),
+            _bossRooms.Update(areaInstance, areaHash, _live.BossRoom(areaInstance, areaHash,
+                _settings.Terrain.BossRoomTiles), player, _entities, _settings.Terrain));
     }
 
     /// <summary>
@@ -3133,6 +3160,15 @@ public sealed class RadarApp : IDisposable
         if (!_atlas.AllTagsResolved) return;
         var changed = false;
 
+        if (!_settings.AtlasNexusSeeded)
+        {
+            foreach (var tags in new[] { _settings.AtlasHighlightTags ??= new(), _settings.AtlasNavTags ??= new(), _settings.AtlasArrowTags ??= new() })
+                if (!tags.Contains(Poe2Atlas.NexusTag, StringComparer.OrdinalIgnoreCase)) tags.Add(Poe2Atlas.NexusTag);
+            _settings.AtlasHighlightColors.TryAdd(Poe2Atlas.NexusTag, "#ff3548");
+            _settings.AtlasNexusSeeded = true;
+            changed = true;
+        }
+
         if (!_settings.AtlasCastlesSeeded)
         {
             foreach (var tags in new[] { _settings.AtlasHighlightTags ??= new(), _settings.AtlasNavTags ??= new(), _settings.AtlasArrowTags ??= new() })
@@ -3297,6 +3333,8 @@ public sealed class RadarApp : IDisposable
         static string? Match(HashSet<string> set, in Poe2Atlas.AtlasNodeLive nd)
         {
             if (set.Count == 0) return null;
+            if (set.Contains(Poe2Atlas.NexusTag) && nd.Tags?.Contains(Poe2Atlas.NexusTag) == true)
+                return Poe2Atlas.NexusTag;
             if (!string.IsNullOrEmpty(nd.MapCode) && set.Contains(nd.MapCode)) return nd.MapCode;
             if (!string.IsNullOrEmpty(nd.MapName) && set.Contains(nd.MapName)) return nd.MapName;
             if (nd.Tags is { Count: > 0 }) foreach (var t in nd.Tags) if (set.Contains(t)) return t;
@@ -3322,6 +3360,9 @@ public sealed class RadarApp : IDisposable
         // Routing inputs gathered alongside the marks: grid→node ELEMENT (so the render thread re-reads each
         // route point's live relPos per frame), the tracked tiles to route to, and each tile's ring colour.
         var gridToPoint = new Dictionary<(int, int), AtlasPoint>(nodes.Count);
+        var corruptionHints = new Dictionary<(int, int), Poe2Atlas.AtlasNodeLive>();
+        var nexusMark = new Dictionary<(int, int), int>();
+        var nexusGrids = new HashSet<(int, int)>();
         var trackedGrids = new List<(int, int)>();
         var gridColor = new Dictionary<(int, int), string?>();
         foreach (var n in nodes) gridToPoint[n.Grid] = new AtlasPoint(n.Element, n.X, n.Y);
@@ -3354,6 +3395,9 @@ public sealed class RadarApp : IDisposable
             // An untracked node still earns a mark when it's a FOGGED content node with a drawable icon (the
             // renderer draws icons only for !Visible nodes), so we reveal content on un-revealed maps. Otherwise
             // only highlighted/nav/arrow maps draw. AtlasDrawAll debug overrides this to draw every node.
+            if (!n.Completed && hlNav.Contains(Poe2Atlas.NexusTag) && n.Tags != null &&
+                !n.Tags.Contains(Poe2Atlas.NexusTag) && n.Tags.Any(Poe2Atlas.IsCorruptionHint))
+                corruptionHints[n.Grid] = n;
             bool foggedIconNode = contentIcons is { Count: > 0 } && !n.Visible;
             if (!_settings.AtlasDrawAll && !isTracked && !isNav && !isArrow && !foggedIconNode) continue;
             var matched = mTrack ?? mNav ?? mArrow;
@@ -3363,8 +3407,13 @@ public sealed class RadarApp : IDisposable
             string? color = matched != null && _settings.AtlasHighlightColors.TryGetValue(matched, out var c) ? c
                 : (groupColor != null && !string.IsNullOrEmpty(n.MapName) && groupColor.TryGetValue(n.MapName, out var gc) ? gc : null);
             // Route to NAV tiles that aren't already done — independent of the ring/arrow toggles.
+            if (mNav == Poe2Atlas.NexusTag && !n.Completed)
+            {
+                nexusGrids.Add(n.Grid);
+                nexusMark[n.Grid] = marks.Count;
+            }
             if (isNav && !n.Completed) { trackedGrids.Add(n.Grid); gridColor[n.Grid] = color; }
-            marks.Add(new AtlasMark(n.X, n.Y, isTracked, n.HasContent, n.Visited, n.Unlocked, n.Biome, n.IconType, label, color, isArrow, isNav, n.Element, contentIcons, n.Visible));
+            marks.Add(new AtlasMark(n.X, n.Y, isTracked, n.HasContent, n.Visited, n.Unlocked, n.Biome, n.IconType, AtlasMapData.Shared.OverlayLabel(label), color, isArrow, isNav, n.Element, contentIcons, n.Visible));
         }
 
         // ── Auto-routing (improvement 1): "you are here" + a route to each tracked tile ──────────────
@@ -3372,6 +3421,8 @@ public sealed class RadarApp : IDisposable
         // map you can run right now). One multi-source BFS gives the fewest-hops route to each tracked tile.
         AtlasPoint? currentPt = (curGrid is { } cg && gridToPoint.TryGetValue(cg, out var ce)) ? ce : null;
         var autoRoutes = new List<AtlasAutoSpec>();
+        if (nexusGrids.Count == 0) trackedGrids.AddRange(corruptionHints.Keys);
+        else corruptionHints.Clear();
         if (_settings.AtlasAutoRoute && trackedGrids.Count > 0)
         {
             // Sources = the ACCESSIBLE-NOW frontier (every map you can run right now) — fixed regardless of
@@ -3383,7 +3434,44 @@ public sealed class RadarApp : IDisposable
             if (sources.Count == 0 && curGrid is { } c0 && _atlas.GraphHas(c0)) sources.Add(c0);
             if (sources.Count > 0)
             {
-                foreach (var kv in _atlas.RoutesFromSources(sources, trackedGrids).OrderBy(r => r.Value.Count))
+                var routes = _atlas.RoutesFromSources(sources, trackedGrids);
+                // Without a confirmed Nexus, show only one nearby corruption clue.
+                var frontier = sources.ToHashSet();
+                int Distance((int, int) grid) => frontier.Contains(grid) ? 0 :
+                    routes.TryGetValue(grid, out var route) ? route.Count - 1 : -1;
+                if (corruptionHints.Count > 0)
+                {
+                    var hint = corruptionHints.Keys.Where(g => Distance(g) >= 0).OrderBy(Distance).Take(1);
+                    foreach (var grid in hint)
+                    {
+                        var node = corruptionHints[grid];
+                        const string orange = "#ff932b";
+                        gridColor.TryAdd(grid, orange);
+                        var steps = Distance(grid);
+                        var caption = "\u8150\u5316\u7dda\u7d22" + (steps == 0 ? "" : $" +{steps}");
+                        marks.Add(new AtlasMark(node.X, node.Y, true, node.HasContent, node.Visited, node.Unlocked,
+                            node.Biome, node.IconType, caption, orange, hlArrow.Contains(Poe2Atlas.NexusTag),
+                            true, node.Element, null, node.Visible));
+                    }
+                    foreach (var grid in corruptionHints.Keys)
+                        if (!gridColor.ContainsKey(grid)) routes.Remove(grid);
+                }
+                var nearest = -1;
+                foreach (var grid in nexusGrids)
+                {
+                    int distance = Distance(grid);
+                    if (distance < 0) continue;
+                    if (nearest < 0 || distance < nearest) nearest = distance;
+                }
+                foreach (var (grid, index) in nexusMark)
+                {
+                    int distance = Distance(grid);
+                    if (distance < 0) continue;
+                    var suffix = distance == 0 ? " \u53ef\u9032\u5165" : $" +{distance}";
+                    var prefix = distance == nearest ? "\u2605 " : "";
+                    marks[index] = marks[index] with { Label = prefix + marks[index].Label + suffix };
+                }
+                foreach (var kv in routes.OrderByDescending(r => nexusGrids.Contains(r.Key)).ThenBy(r => r.Value.Count))
                 {
                     int hops = kv.Value.Count - 1;
                     if (hops <= 0) continue;                                       // already on the tile

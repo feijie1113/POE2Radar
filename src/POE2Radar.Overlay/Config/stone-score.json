@@ -1,0 +1,124 @@
+{
+  "enabled": true,
+  "name": "跟随换界石方案",
+  "unknownColor": "#D1D5DB",
+  "blockedColor": "#FF5050",
+  "weights": {},
+  "rules": [
+    {
+      "id": "效能阶梯示例",
+      "enabled": false,
+      "steps": [
+        {
+          "when": {
+            "effect": {
+              "min": 30
+            }
+          },
+          "points": 4
+        },
+        {
+          "when": {
+            "effect": {
+              "min": 40
+            }
+          },
+          "points": 10
+        }
+      ],
+      "cumulative": false
+    },
+    {
+      "id": "组合示例",
+      "enabled": false,
+      "steps": [
+        {
+          "when": {
+            "effect": {
+              "min": 30
+            },
+            "rarity": {
+              "min": 25
+            }
+          },
+          "points": 8
+        }
+      ]
+    }
+  ],
+  "types": {},
+  "stages": [
+    {
+      "name": "底材",
+      "minCount": 0,
+      "colors": {
+        "0": "#C9D1DD",
+        "12": "#67C8FF",
+        "20": "#56E69B",
+        "28": "#D594FF",
+        "36": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "四词缀",
+      "minCount": 4,
+      "colors": {
+        "0": "#C9D1DD",
+        "20": "#67C8FF",
+        "32": "#56E69B",
+        "44": "#D594FF",
+        "55": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "五词缀",
+      "minCount": 5,
+      "colors": {
+        "0": "#C9D1DD",
+        "32": "#67C8FF",
+        "45": "#56E69B",
+        "57": "#D594FF",
+        "70": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "成品",
+      "minCount": 6,
+      "colors": {
+        "0": "#C9D1DD",
+        "56": "#67C8FF",
+        "65": "#56E69B",
+        "76": "#D594FF",
+        "85": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "高词缀成品",
+      "minCount": 7,
+      "colors": {
+        "0": "#C9D1DD",
+        "62": "#67C8FF",
+        "75": "#56E69B",
+        "90": "#D594FF",
+        "105": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    }
+  ],
+  "finalMinCount": 6,
+  "corrupted": {
+    "name": "腐化成品",
+    "weights": {},
+    "rules": []
+  },
+  "overrides": {}
+}

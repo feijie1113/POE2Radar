@@ -51,6 +51,9 @@ public static class UiItemPanelClassifier
         ContainsAny([text], StashKeywords) || ContainsAny([text], NpcKeywords) ||
         (includeInventory && IsInventory(text));
 
+    internal static bool StashTitle(string text) =>
+        text.Trim() is "倉庫" or "仓库" or "儲物箱" or "储物箱" or "Stash" or "Guild Stash";
+
     public static UiItemPanelKind Classify(
         IReadOnlyList<string>? windowTexts,
         float gridX,
@@ -60,7 +63,7 @@ public static class UiItemPanelClassifier
         int slotCount,
         float winW,
         float winH,
-        bool inventoryGrid = false)
+        bool inventoryGrid = false, bool stashWindow = false)
     {
         if (slotCount <= 0 || winW <= 0f || winH <= 0f || !float.IsFinite(gridX) || !float.IsFinite(gridY) ||
             !float.IsFinite(gridW) || !float.IsFinite(gridH) || gridW <= 0 || gridH <= 0 || gridX < 0 || gridY < 0)
@@ -71,6 +74,12 @@ public static class UiItemPanelClassifier
         if (gridX >= winW * 0.48f)
             return inventoryGrid && windowTexts?.Any(IsInventory) == true
                 ? UiItemPanelKind.Inventory : UiItemPanelKind.Unknown;
+
+        // Tab contents can sit more than six parents below the stash title.
+        // Only use the separate, visible header on the left, excluding the flask strip.
+        if (stashWindow && gridX + gridW <= winW * 0.48f && gridY + gridH <= winH * 0.88f &&
+            (windowTexts == null || (!ContainsAny(windowTexts, RitualKeywords) && !ContainsAny(windowTexts, NpcKeywords))))
+            return UiItemPanelKind.Stash;
 
         // Reject bottom-HUD strips such as the flask bar or charm strip.
         if (slotCount < 4 && gridH < winH * 0.14f && gridY >= winH * 0.68f)

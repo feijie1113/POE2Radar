@@ -1,6 +1,7 @@
 // Editor-only help. Never inject text into rule names or labels.
 const cfgNotes=(()=>{
     const names = {
+        'Ritual Used':'已用祭坛，按位置保留 / 已用祭壇 / Completed ritual',
         'Tormented Spirits':'精灵、雄鹿之灵 / 精靈、雄鹿之靈',
         'Hide Doryani Colossus Eye':'隐藏巨像眼睛 / 隱藏巨像眼睛',
         'Hide dead monsters':'隐藏死亡怪物 / 隱藏死亡怪物',
@@ -36,7 +37,12 @@ const cfgNotes=(()=>{
         names['Chest · '+tier]=zh+' 宝箱 / 寶箱';
     }
     const fields={
-        showFireEstimate:'传播火焰等效层数（实验）/ 傳播點燃估算 / Estimated FIRE · 首只显示范围或 ? 初估，两只以上唯一匹配显示 ~，独立于录制',
+        showFireEstimate:'传播火焰等效层数（实验）/ 傳播點燃估算 / Estimated FIRE · ≈ 为引爆前最后读到的层数，~ 为传播估算，? 为样本不足，独立于录制',
+        fireRelative:'错过引爆时显示 R 相对强度 / 相對強度 / Relative FIRE index · 三组不同倍率吻合才显示，非实测层数',
+        fireDecayIds:'腐朽层数属性 / 腐朽層數 / Decay stat IDs · 按顺序取首个存在的值，不相加',
+        fireIgnitedIds:'点燃状态 / 點燃狀態 / Ignited flags · 任一为 1，还须核实点燃来源',
+        fireConsumeMs:'层数归零确认窗口 / 層數歸零 / Consumption window 50–500 ms',
+        fireLogChanges:'记录构筑变化 / 記錄構築變化 / Local fire profile log',
         fireHoldSeconds:'最后一次观测后保留秒数 / 顯示秒數 / FIRE display 1–30 s',
         intervalMs:'数据诊断 / 資料診斷 / Diagnostics · 小键盘 0 开始或结束，换图自动停止。保存后立即生效，录制中会写入新配置。\n主采样间隔 / 主採樣間隔 / Interval 25–2000 ms，实际受游戏帧率限制',
         detailMs:'技能、玩家、地面及常规状态间隔 / 詳細採樣 / Details 50–5000 ms',
@@ -59,12 +65,21 @@ const cfgNotes=(()=>{
         effectNames:'状态名 / 狀態名稱 / Effects · [] 全部，例 ["ignited","decay","oil"]',
         monsterPaths:'怪物路径 / 怪物路徑 / Monsters · [] 全部，例 ["Boss"]',
         extraEntityPaths:'额外实体路径 / 額外物件路徑 / Extra entities · [] 不追加，例 ["Abyss","Ritual"]，与地面共用预算',
+        mapEntry:'地图起点 / 地圖起點 / Map Entry · enabled 开关，radius 半径 1–40 像素，color 颜色，text 留空无字，最多 8 字',
+        shrines:'神殿效果 / 神殿增益 / Shrines · fontSize 字号 8–36，text 两三个汉字，color 颜色，Unknown 未识别',
+        circleReactivateRadius:'Legacy setting / \u65e7\u7248\u517c\u5bb9\u9879 (34+ ignored)',
         summoningCircle:'召唤法阵、三角祭坛 / 召喚法陣、三角祭壇 / Summoning circle',
         checkpoint:'检查点、记录点 / 檢查點、記錄點 / Checkpoint',
         activeColor:'使用前颜色 / 使用前顏色 / Active color',
         usedColor:'使用后颜色 / 使用後顏色 / Used color',
         keepAfterUse:'使用后保留 / 使用後保留 / Keep after use',
         rules:'显示规则，先匹配的优先 / 顯示規則，先比對的優先 / First match wins',
+        bossRoomColor:'首领房间底色 / 首領房間 / Boss room · #RRGGBB',
+        bossRoomOpacity:'房间外看时的不透明度 / 房外 / Outside 0–1',
+        bossRoomHideAfterEntry:'进房后本图保持无色 / 進房後隱藏 / Hide after entry',
+        bossRoomHideAfterKill:'确认首领死亡后本图保持无色 / 擊殺後隱藏 / Hide after kill',
+        bossRoomInsideOpacity:'进入后不透明度 / 房內 / Inside · 0 关闭底色',
+        bossRoomTiles:'首领房间地形关键词 / 首領房間 / Boss tile paths · 空数组关闭',
         interiorColor:'地形填充颜色 / 地形填充顏色 / Floor color',
         interiorOpacity:'地形不透明度 / Floor opacity 0–1',
         edgeColor:'轮廓颜色 / 輪廓顏色 / Outline color #RRGGBB',
@@ -112,7 +127,17 @@ const cfgNotes=(()=>{
         }
         return raw.replace(/^([ \t]*)"(\w+)"[ \t]*:[^\r\n]*/gm,(line,indent,key)=>{
             let note='';
-            if(file==='markers' && key==='name'){
+            if(file==='stone-score'||file==='tablets'){
+                note=({enabled:'启用评分 / 啟用評分，false 关闭',name:'方案或阶段名称',unknownColor:'数据不完整 ? 的颜色',blockedColor:'命中禁用规则 ! 的颜色',
+                    weights:'权重。stat:内部ID × 实际值，mod:内部ID × 1。负值扣分，0 取消继承。不要重复加同一收益。',
+                    rules:'奖励规则。同 id 下层覆盖上层，enabled:false 取消。例 {"id":"效能","steps":[{"when":{"effect":{"min":40}},"points":10}]}',
+                    steps:'同一 when 所有条件同时满足，min/max 含边界。points 可负，block:true 标 !',
+                    personal:'true 为个人偏好，默认 false 计入收益',cumulative:'true 累计，否则只取最后一个匹配的阶梯',
+                    stages:'按显性词缀数，取满足 minCount 的最大阶段。颜色分线为最低分，必须含 0。',
+                    types:'按 Metadata 末段覆盖。Breach 裂隙、Abyss 深渊、Expedition 探险、Ritual 祭祀、Delirium 幻雾、Generic 辐照',
+                    finalMinCount:'已腐化或状态未知的最低分级档。换界石默认 6，碑牌默认 4。不修改实际条数。',
+                    corrupted:'确认腐化时最后覆盖。未知状态请核实游戏说明',overrides:'新增 Mod ID 定义。stats 按 Roll 顺序填写 id、min、max，详见本地雷达速查。'})[key]||'';
+            }else if(file==='markers' && key==='name'){
                 const value=line.slice(line.indexOf(':')+1).trim().replace(/,$/,'');
                 let name;
                 try{name=JSON.parse(value);}catch{return line;}
@@ -123,13 +148,14 @@ const cfgNotes=(()=>{
                     'categories 类别 / 類別 · match 路径关键词 / 路徑關鍵字 · mods 词缀 / 詞綴',
                     'rarity 稀有度 · reaction 阵营 / 陣營 · life 生死 · chest 宝箱状态 / 寶箱狀態',
                     'poi 兴趣点 / 興趣點 · encounter 玩法状态 / 玩法狀態',
+                    'Object / Other · encounter = Complete 且指定 match 的可见规则按位置保留 / 同區記憶 / Remember completed pins',
                     'shape 图标 / 圖示 · color 颜色 / 顏色 #RRGGBB · size 大小 0.5–40',
                     'opacity 不透明度 0–1 · label 文字（null 无文字 / 無文字）'].join('\n');
             }else if(file==='markers' && ['size','shape'].includes(key) && indent.length===4){
                 note=key==='size'?'图标大小 / 圖示大小 / Icon size 0.5–40':'图标形状 / 圖示形狀 / Icon shape';
             }else if(file==='waystones' && key==='rules'){
                 note='自定义评分 / 自訂評分 / Custom scoring rules';
-            }else if(file!=='markers' || ['summoningCircle','checkpoint','activeColor','usedColor','keepAfterUse'].includes(key)){
+            }else if(file!=='markers' || ['mapEntry','shrines','circleReactivateRadius','summoningCircle','checkpoint','activeColor','usedColor','keepAfterUse'].includes(key)){
                 if(Object.hasOwn(fields,key)) note=fields[key];
             }
             if(!note)return line;

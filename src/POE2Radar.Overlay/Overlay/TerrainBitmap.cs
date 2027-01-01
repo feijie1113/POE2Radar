@@ -16,10 +16,11 @@ public sealed class TerrainBitmap : IDisposable
 {
     /// <summary>Resolved interior + edge colors (BGRA bytes) the bitmap was baked with. A value-equality
     /// record so a live color/opacity tweak invalidates the cached bitmap and forces a rebuild.</summary>
-    public readonly record struct TerrainStyle(byte IB, byte IG, byte IR, byte IA, byte EB, byte EG, byte ER, byte EA, bool Rainbow = false);
+    public readonly record struct TerrainStyle(byte IB, byte IG, byte IR, byte IA, byte EB, byte EG, byte ER, byte EA, bool Rainbow = false, POE2Radar.Core.Game.Poe2Live.BossFloor? Boss = null, int Left = 0, int Top = 0, Color4 BossColor = default);
 
     private readonly ID2D1RenderTarget _renderTarget;
     private ID2D1Bitmap? _bitmap;
+
     private ID2D1Bitmap? _edgeMask;
     private ID2D1SolidColorBrush? _edgeBrush;
     private byte[]? _builtForMask;
@@ -60,6 +61,7 @@ public sealed class TerrainBitmap : IDisposable
         var pixels = new byte[w * h * 4]; // BGRA
         // Only the animated preset needs a separate alpha mask. Align A8 rows to 4 bytes.
         int stride = (w + 3) & ~3;
+
         var edges = style.Rainbow ? new byte[stride * h] : null;
 
         // Render style with per-pixel alpha (colors/alpha are config-driven; defaults preserve the old look):
@@ -103,6 +105,15 @@ public sealed class TerrainBitmap : IDisposable
                 }
                 else
                 {
+                    if (style.Boss != null && style.BossColor.A > 0 && style.Boss.Contains(x + style.Left, y + style.Top))
+                    {
+                        var c = style.BossColor;
+                        pixels[idx] = (byte)(c.B * 255);
+                        pixels[idx+1] = (byte)(c.G * 255);
+                        pixels[idx+2] = (byte)(c.R * 255);
+                        pixels[idx+3] = (byte)(c.A * 255);
+                        continue;
+                    }
                     pixels[idx + 0] = style.IB;   // B
                     pixels[idx + 1] = style.IG;   // G
                     pixels[idx + 2] = style.IR;   // R
@@ -164,14 +175,13 @@ public sealed class TerrainBitmap : IDisposable
         if (_bitmap == null) return;
         var rt = _renderTarget;
         rt.DrawBitmap(_bitmap, opacity, BitmapInterpolationMode.Linear, new Rect(0, 0, Width, Height));
-        if (_edgeMask == null || _edgeBrush == null) return;
-
-        _edgeBrush.Color = RainbowColor(milliseconds, opacity, palette);
+        if (_edgeBrush == null || _edgeMask == null) return;
         // Direct2D requires aliased geometry for FillOpacityMask. Restore it before drawing markers.
         var previous = rt.AntialiasMode;
         try
         {
             rt.AntialiasMode = AntialiasMode.Aliased;
+            _edgeBrush.Color = RainbowColor(milliseconds, opacity, palette);
             rt.FillOpacityMask(_edgeMask, _edgeBrush, OpacityMaskContent.Graphics, null, null);
         }
         finally { rt.AntialiasMode = previous; }
@@ -181,6 +191,7 @@ public sealed class TerrainBitmap : IDisposable
     {
         _bitmap?.Dispose();
         _bitmap = null;
+
         _edgeMask?.Dispose();
         _edgeMask = null;
         _builtForMask = null;

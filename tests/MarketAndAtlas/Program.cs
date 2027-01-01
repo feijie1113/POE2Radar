@@ -13,6 +13,18 @@ static void Check(bool pass, string message)
     if (!pass) throw new InvalidOperationException(message);
 }
 
+if (args is ["--circle-check"])
+{
+    try { ForkChecks.CheckCircles(); ForkChecks.CheckAtlasLabels(); Console.WriteLine("Circle and atlas checks OK"); }
+    catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
+    return;
+}
+if (args is ["--atlas-labels"])
+{
+    try { ForkChecks.CheckAtlasLabels(); Console.WriteLine("Atlas labels OK"); }
+    catch (Exception ex) { Console.Error.WriteLine(ex); Environment.ExitCode = 1; }
+    return;
+}
 ForkChecks.Run();
 
 // Steam 27464856, I Want Exalted / I Have Chaos. Unpriced remainder excluded.
@@ -375,6 +387,11 @@ Check(ExpeditionSettings.CalculateHotkeyVk(new ExpeditionSettings().CalculateHot
     ExpeditionSettings.CalculateHotkeyVk("F7") == 0 && ExpeditionSettings.CalculateHotkeyVk("F8") == 0 &&
     ExpeditionSettings.CalculateHotkeyVk("F9") == 0 && ExpeditionSettings.CalculateHotkeyVk("Numpad6") == 0x66,
     "Expedition calculate hotkey is configurable without overriding established radar hotkeys");
+Check(UiItemPanelClassifier.Classify(["3"],23,169,840,840,44,2560,1440,stashWindow:true)==UiItemPanelKind.Stash &&
+    UiItemPanelClassifier.Classify([],50,408,64,320,5,2560,1440,stashWindow:true)==UiItemPanelKind.Stash &&
+    UiItemPanelClassifier.Classify([],319,1300,58,115,1,2560,1440,stashWindow:true)==UiItemPanelKind.Unknown &&
+    UiItemPanelClassifier.Classify(["Purchase Items"],23,169,840,840,44,2560,1440,stashWindow:true)==UiItemPanelKind.Npc,
+    "Stash title fallback for regular and tablet grids, excluding HUD and shops");
 Check(UiItemPanelClassifier.Classify(["Purchase Items"], 40, 50, 400, 500, 30, 1920, 1080) == UiItemPanelKind.Npc,
     "Vendor panel geometry and title");
 Check(UiItemPanelClassifier.Classify(["Guild Stash"], 40, 50, 400, 500, 30, 1920, 1080) == UiItemPanelKind.Stash,

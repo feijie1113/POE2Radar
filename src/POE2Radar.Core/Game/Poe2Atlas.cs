@@ -478,14 +478,30 @@ public sealed class Poe2Atlas
 
     /// <summary>"[DeadlyMapBoss|Deadly Map Boss]" → "Deadly Map Boss" (display part after '|'); a bare
     /// "[Code]" → "Code". Returns "" for anything that doesn't look like a real name.</summary>
-    private static string ParseBadgeName(string raw)
+    public const string NexusTag = "Corrupted Nexus";
+    public static bool IsCorruptionHint(string value) =>
+        value.Equals("Corruption", StringComparison.OrdinalIgnoreCase) ||
+        value.Equals("Coalesced Corruption", StringComparison.OrdinalIgnoreCase);
+
+    public static bool IsNexus(string? value) => value?.Trim() switch
+    {
+        "\u8150\u5316\u8056\u57df" or "\u8150\u5316\u5723\u57df" or "\u8150\u5316\u67a2\u7ebd" => true,
+        string s => s.Equals(NexusTag, StringComparison.OrdinalIgnoreCase)
+                 || s.Equals("CorruptedNexus", StringComparison.OrdinalIgnoreCase)
+                 || s.Equals("Corrupted_Nexus", StringComparison.OrdinalIgnoreCase),
+        _ => false
+    };
+
+    public static string ParseBadgeName(string raw)
     {
         if (string.IsNullOrWhiteSpace(raw)) return "";
         var s = raw.Trim();
         int lb = s.IndexOf('['), rb = s.LastIndexOf(']');
         if (lb >= 0 && rb > lb) s = s.Substring(lb + 1, rb - lb - 1);
         int pipe = s.IndexOf('|');
+        if (pipe >= 0 && IsNexus(s[..pipe])) return NexusTag;
         if (pipe >= 0) s = s[(pipe + 1)..];
+        if (IsNexus(s)) return NexusTag;
         s = s.Trim();
         return LooksLikeName(s) ? s : "";
     }
@@ -633,7 +649,8 @@ public sealed class Poe2Atlas
             {
                 var np = Ptr(contentRow + 0x30);
                 var nm = np != 0 ? _reader.ReadStringUtf16(np, 64) : "";
-                if (LooksLikeName(nm)) tags.Add(nm.Trim());
+                if (IsNexus(nm)) tags.Add(NexusTag);
+                else if (LooksLikeName(nm)) tags.Add(nm.Trim());
             }
 
             // League mechanics: row+0x50 → stats sub-struct; harvest "map_atlas_node_has_<mechanic>" stat ids.
@@ -665,6 +682,8 @@ public sealed class Poe2Atlas
         foreach (var bc in BadgeContentsNoLock(el))
             if (!tags.Contains(bc)) tags.Add(bc);
 
+        if ((IsNexus(code) || IsNexus(name) || tags.Exists(IsNexus)) && !tags.Contains(NexusTag))
+            tags.Add(NexusTag);
         return (code, map, tags.Count == 0 ? NoTags : tags.ToArray(), meta);
     }
 

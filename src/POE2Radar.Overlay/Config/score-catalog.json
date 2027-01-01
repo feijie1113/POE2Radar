@@ -1,0 +1,5474 @@
+{
+  "qweMapModsForPOE2StartHere": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_fire",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": ""
+  },
+  "MapMonsterDamageAsFire1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_fire",
+        "max": 9,
+        "min": 5
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monsters deal (5-9)% of Damage as Extra Fire\n15% more [Waystone|Waystones] found in Area\nMonsters have 16% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterDamageAsFire2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_fire",
+        "max": 14,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monsters deal (10-14)% of Damage as Extra Fire\n15% more [Waystone|Waystones] found in Area\nMonsters have 16% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterDamageAsFire3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_fire",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monsters deal (15-19)% of Damage as Extra Fire\n15% more [Waystone|Waystones] found in Area\nMonsters have 16% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterDamageAsFire4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_fire",
+        "max": 24,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monsters deal (20-24)% of Damage as Extra Fire\n15% more [Waystone|Waystones] found in Area\nMonsters have 16% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterDamageAsCold1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_cold",
+        "max": 9,
+        "min": 5
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "Monsters deal (5-9)% of Damage as Extra Cold\n15% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsCold2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_cold",
+        "max": 14,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "Monsters deal (10-14)% of Damage as Extra Cold\n15% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsCold3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_cold",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "Monsters deal (15-19)% of Damage as Extra Cold\n15% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsCold4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_cold",
+        "max": 24,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "Monsters deal (20-24)% of Damage as Extra Cold\n15% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsLightning1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_lightning",
+        "max": 9,
+        "min": 5
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 8,
+        "min": 8
+      }
+    ],
+    "text": "Monsters deal (5-9)% of Damage as Extra Lightning\n15% more [Waystone|Waystones] found in Area\n8% more Pack size"
+  },
+  "MapMonsterDamageAsLightning2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_lightning",
+        "max": 14,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 8,
+        "min": 8
+      }
+    ],
+    "text": "Monsters deal (10-14)% of Damage as Extra Lightning\n15% more [Waystone|Waystones] found in Area\n8% more Pack size"
+  },
+  "MapMonsterDamageAsLightning3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_lightning",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 8,
+        "min": 8
+      }
+    ],
+    "text": "Monsters deal (15-19)% of Damage as Extra Lightning\n15% more [Waystone|Waystones] found in Area\n8% more Pack size"
+  },
+  "MapMonsterDamageAsLightning4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_lightning",
+        "max": 24,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 8,
+        "min": 8
+      }
+    ],
+    "text": "Monsters deal (20-24)% of Damage as Extra Lightning\n15% more [Waystone|Waystones] found in Area\n8% more Pack size"
+  },
+  "MapMonsterDamageIncrease1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_damage_+%",
+        "max": 9,
+        "min": 5
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "(5-9)% increased Monster Damage\n20% more [Waystone|Waystones] found in Area\n25% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 25% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterDamageIncrease2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_damage_+%",
+        "max": 14,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "(10-14)% increased Monster Damage\n20% more [Waystone|Waystones] found in Area\n25% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 25% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterDamageIncrease3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_damage_+%",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "(15-19)% increased Monster Damage\n20% more [Waystone|Waystones] found in Area\n25% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 25% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterDamageIncrease4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_damage_+%",
+        "max": 24,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "(20-24)% increased Monster Damage\n20% more [Waystone|Waystones] found in Area\n25% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 25% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterSpeedIncrease1": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monster_attack_cast_and_movement_speed_+%",
+        "max": 15,
+        "min": 10
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (10-15)% increased [Attack], Cast and Movement Speed\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterSpeedIncrease2": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monster_attack_cast_and_movement_speed_+%",
+        "max": 15,
+        "min": 10
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (10-15)% increased [Attack], Cast and Movement Speed\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterSpeedIncrease3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monster_attack_cast_and_movement_speed_+%",
+        "max": 15,
+        "min": 10
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (10-15)% increased [Attack], Cast and Movement Speed\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterSpeedIncrease4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monster_attack_cast_and_movement_speed_+%",
+        "max": 15,
+        "min": 10
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (10-15)% increased [Attack], Cast and Movement Speed\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterCritIncrease1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_critical_strike_chance_+%",
+        "max": 120,
+        "min": 80
+      },
+      {
+        "id": "map_monsters_critical_strike_multiplier_+",
+        "max": 15,
+        "min": 11
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (80-120)% increased [Critical|Critical Hit] Chance\nMonsters have +(11-15)% [CriticalDamageBonus|Critical Damage Bonus]\n15% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterCritIncrease2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_critical_strike_chance_+%",
+        "max": 180,
+        "min": 140
+      },
+      {
+        "id": "map_monsters_critical_strike_multiplier_+",
+        "max": 20,
+        "min": 16
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (140-180)% increased [Critical|Critical Hit] Chance\nMonsters have +(16-20)% [CriticalDamageBonus|Critical Damage Bonus]\n15% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterCritIncrease3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_critical_strike_chance_+%",
+        "max": 240,
+        "min": 200
+      },
+      {
+        "id": "map_monsters_critical_strike_multiplier_+",
+        "max": 25,
+        "min": 21
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (200-240)% increased [Critical|Critical Hit] Chance\nMonsters have +(21-25)% [CriticalDamageBonus|Critical Damage Bonus]\n15% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterCritIncrease4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_critical_strike_chance_+%",
+        "max": 300,
+        "min": 260
+      },
+      {
+        "id": "map_monsters_critical_strike_multiplier_+",
+        "max": 30,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters have (260-300)% increased [Critical|Critical Hit] Chance\nMonsters have +(26-30)% [CriticalDamageBonus|Critical Damage Bonus]\n15% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterLifeIncrease1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_life_+%",
+        "max": 14,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 23,
+        "min": 23
+      }
+    ],
+    "text": "(10-14)% more Monster Life\n15% more [Waystone|Waystones] found in Area\n23% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 23% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterLifeIncrease2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_life_+%",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 23,
+        "min": 23
+      }
+    ],
+    "text": "(15-19)% more Monster Life\n15% more [Waystone|Waystones] found in Area\n23% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 23% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterLifeIncrease3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_life_+%",
+        "max": 25,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 23,
+        "min": 23
+      }
+    ],
+    "text": "(20-25)% more Monster Life\n15% more [Waystone|Waystones] found in Area\n23% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 23% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterLifeIncrease4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_life_+%",
+        "max": 30,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 23,
+        "min": 23
+      }
+    ],
+    "text": "(26-30)% more Monster Life\n15% more [Waystone|Waystones] found in Area\n23% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 23% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterElementalResistances1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_elemental_resistance",
+        "max": 24,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "+(20-24)% Monster Elemental Resistances\n10% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterElementalResistances2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_elemental_resistance",
+        "max": 29,
+        "min": 25
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "+(25-29)% Monster Elemental Resistances\n10% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterElementalResistances3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_elemental_resistance",
+        "max": 34,
+        "min": 30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "+(30-34)% Monster Elemental Resistances\n10% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterElementalResistances4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_elemental_resistance",
+        "max": 40,
+        "min": 35
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 14,
+        "min": 14
+      }
+    ],
+    "text": "+(35-40)% Monster Elemental Resistances\n10% more [Waystone|Waystones] found in Area\n14% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterArmoured1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_strength_ratio_%_for_armour",
+        "max": 55,
+        "min": 35
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "Monsters are [MonsterExtraArmour1|Armoured]\n15% more [Waystone|Waystones] found in Area\n18% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 18% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterEvasive1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_dexterity_ratio_%_for_evasion",
+        "max": 55,
+        "min": 35
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 6,
+        "min": 6
+      }
+    ],
+    "text": "Monsters are [MonsterExtraEvasion1|Evasive]\n15% more [Waystone|Waystones] found in Area\n6% more Pack size"
+  },
+  "MapMonsterEnergyShield1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_maximum_life_%_to_add_to_maximum_energy_shield",
+        "max": 25,
+        "min": 12
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters gain (12-25)% of maximum Life as Extra maximum [EnergyShield|Energy Shield]\n15% more [Waystone|Waystones] found in Area\n13% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterPoisoning1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_poison_on_hit_%",
+        "max": 19,
+        "min": 13
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (13-19)% chance to [Poison] on [Hit]\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterPoisoning2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_poison_on_hit_%",
+        "max": 26,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (20-26)% chance to [Poison] on [Hit]\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterPoisoning3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_poison_on_hit_%",
+        "max": 33,
+        "min": 27
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (27-33)% chance to [Poison] on [Hit]\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterPoisoning4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_poison_on_hit_%",
+        "max": 40,
+        "min": 34
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (34-40)% chance to [Poison] on [Hit]\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterBleeding1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_inflict_bleeding_%",
+        "max": 10,
+        "min": 5
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (5-10)% chance to inflict [Bleeding] on [Hit]\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterBleeding2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_inflict_bleeding_%",
+        "max": 15,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (10-15)% chance to inflict [Bleeding] on [Hit]\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterBleeding3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_inflict_bleeding_%",
+        "max": 20,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (15-20)% chance to inflict [Bleeding] on [Hit]\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterBleeding4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_chance_to_inflict_bleeding_%",
+        "max": 25,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (20-25)% chance to inflict [Bleeding] on [Hit]\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunAilmentThreshold1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_stun_threshold_+%",
+        "max": 39,
+        "min": 30
+      },
+      {
+        "id": "map_monsters_ailment_threshold_+%",
+        "max": 39,
+        "min": 30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (30-39)% increased Stun Threshold\nMonsters have (30-39)% increased Ailment Threshold\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunAilmentThreshold2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_stun_threshold_+%",
+        "max": 49,
+        "min": 40
+      },
+      {
+        "id": "map_monsters_ailment_threshold_+%",
+        "max": 59,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (40-49)% increased Stun Threshold\nMonsters have (50-59)% increased Ailment Threshold\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunAilmentThreshold3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_stun_threshold_+%",
+        "max": 69,
+        "min": 60
+      },
+      {
+        "id": "map_monsters_ailment_threshold_+%",
+        "max": 79,
+        "min": 70
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (60-69)% increased Stun Threshold\nMonsters have (70-79)% increased Ailment Threshold\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunAilmentThreshold4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_stun_threshold_+%",
+        "max": 79,
+        "min": 70
+      },
+      {
+        "id": "map_monsters_ailment_threshold_+%",
+        "max": 79,
+        "min": 70
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (70-79)% increased Stun Threshold\nMonsters have (70-79)% increased Ailment Threshold\n10% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterArmourBreak1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_armour_break_physical_damage_%_dealt_as_armour_break",
+        "max": 20,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 19,
+        "min": 19
+      }
+    ],
+    "text": "Monsters [ArmourBreak|Break Armour] equal to (15-20)% of [Physical|Physical Damage] dealt\n10% more [Waystone|Waystones] found in Area\n19% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 19% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterArmourBreak2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_armour_break_physical_damage_%_dealt_as_armour_break",
+        "max": 25,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 19,
+        "min": 19
+      }
+    ],
+    "text": "Monsters [ArmourBreak|Break Armour] equal to (20-25)% of [Physical|Physical Damage] dealt\n10% more [Waystone|Waystones] found in Area\n19% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 19% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterArmourBreak3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_armour_break_physical_damage_%_dealt_as_armour_break",
+        "max": 30,
+        "min": 25
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 19,
+        "min": 19
+      }
+    ],
+    "text": "Monsters [ArmourBreak|Break Armour] equal to (25-30)% of [Physical|Physical Damage] dealt\n10% more [Waystone|Waystones] found in Area\n19% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 19% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterArmourBreak4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_armour_break_physical_damage_%_dealt_as_armour_break",
+        "max": 45,
+        "min": 30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 19,
+        "min": 19
+      }
+    ],
+    "text": "Monsters [ArmourBreak|Break Armour] equal to (30-45)% of [Physical|Physical Damage] dealt\n10% more [Waystone|Waystones] found in Area\n19% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 19% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonsterAccuracy1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_accuracy_rating_+%",
+        "max": 20,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (10-20)% increased Accuracy Rating\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterAccuracy2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_accuracy_rating_+%",
+        "max": 30,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (20-30)% increased Accuracy Rating\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterAccuracy3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_accuracy_rating_+%",
+        "max": 40,
+        "min": 30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (30-40)% increased Accuracy Rating\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterAccuracy4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_accuracy_rating_+%",
+        "max": 50,
+        "min": 40
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (40-50)% increased Accuracy Rating\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonsterDamageAsChaos1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_chaos",
+        "max": 9,
+        "min": 5
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Monsters deal (5-9)% of Damage as Extra Chaos\n15% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsChaos2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_chaos",
+        "max": 14,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Monsters deal (10-14)% of Damage as Extra Chaos\n15% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsChaos3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_chaos",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Monsters deal (15-19)% of Damage as Extra Chaos\n15% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterDamageAsChaos4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_chaos",
+        "max": 24,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Monsters deal (20-24)% of Damage as Extra Chaos\n15% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterStunBuildup1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_hit_damage_stun_multiplier_+%",
+        "max": 60,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (50-60)% increased Stun Buildup\n15% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunBuildup2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_hit_damage_stun_multiplier_+%",
+        "max": 80,
+        "min": 70
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (70-80)% increased Stun Buildup\n15% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunBuildup3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_hit_damage_stun_multiplier_+%",
+        "max": 100,
+        "min": 90
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (90-100)% increased Stun Buildup\n15% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterStunBuildup4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_hit_damage_stun_multiplier_+%",
+        "max": 110,
+        "min": 100
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Monsters have (100-110)% increased Stun Buildup\n15% more [Waystone|Waystones] found in Area\nMonsters have 13% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapMonsterElementAilmentChance1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_elemental_ailment_chance_+%",
+        "max": 79,
+        "min": 60
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 11,
+        "min": 11
+      }
+    ],
+    "text": "Monster have (60-79)% increased [ElementalAilments|Elemental] [AilmentApplication|Ailment Application]\n15% more [Waystone|Waystones] found in Area\n11% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterElementAilmentChance2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_elemental_ailment_chance_+%",
+        "max": 99,
+        "min": 80
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 11,
+        "min": 11
+      }
+    ],
+    "text": "Monster have (80-99)% increased [ElementalAilments|Elemental] [AilmentApplication|Ailment Application]\n15% more [Waystone|Waystones] found in Area\n11% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterElementAilmentChance3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_elemental_ailment_chance_+%",
+        "max": 119,
+        "min": 100
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 11,
+        "min": 11
+      }
+    ],
+    "text": "Monster have (100-119)% increased [ElementalAilments|Elemental] [AilmentApplication|Ailment Application]\n15% more [Waystone|Waystones] found in Area\n11% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterElementAilmentChance4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_elemental_ailment_chance_+%",
+        "max": 130,
+        "min": 120
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 11,
+        "min": 11
+      }
+    ],
+    "text": "Monster have (120-130)% increased [ElementalAilments|Elemental] [AilmentApplication|Ailment Application]\n15% more [Waystone|Waystones] found in Area\n11% more [Rarity] of Items found in this Area"
+  },
+  "MapMonsterAdditionalProjectiles1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_number_of_projecitles",
+        "max": 2,
+        "min": 2
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters fire 2 additional Projectiles\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterAdditionalProjectiles2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_number_of_projecitles",
+        "max": 2,
+        "min": 2
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters fire 2 additional Projectiles\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterAdditionalProjectiles3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_additional_number_of_projecitles",
+        "max": 3,
+        "min": 3
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 9,
+        "min": 9
+      }
+    ],
+    "text": "Monsters fire 3 additional Projectiles\n25% more [Waystone|Waystones] found in Area\n9% more Pack size"
+  },
+  "MapMonsterIncreasedAreaOfEffect1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_area_of_effect_+%",
+        "max": 50,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      }
+    ],
+    "text": "Monsters have 50% increased Area of Effect\n20% more [Waystone|Waystones] found in Area"
+  },
+  "MapPlayerEnfeeble1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_enfeeble_curse_zones",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Players are periodically [Curse|Cursed] with [Enfeeble]\n20% more [Waystone|Waystones] found in Area\nMonsters have 16% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapPlayerTemporalChains1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_temporal_chains_curse_zones",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 8,
+        "min": 8
+      }
+    ],
+    "text": "Players are periodically [Curse|Cursed] with [TemporalChains|Temporal Chains]\n20% more [Waystone|Waystones] found in Area\n8% more Pack size"
+  },
+  "MapPlayerElementalWeakness1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_elemental_weakness_curse_zones",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 13,
+        "min": 13
+      }
+    ],
+    "text": "Players are periodically [Curse|Cursed] with [ElementalWeakness|Elemental Weakness]\n20% more [Waystone|Waystones] found in Area\n13% more [Rarity] of Items found in this Area"
+  },
+  "MapSpreadBurningGround1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_base_ground_fire_damage_to_deal_per_10_seconds",
+        "max": 2000,
+        "min": 2000
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 4,
+        "min": 4
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "ground_fire_art_variation",
+        "max": 1033,
+        "min": 1033
+      }
+    ],
+    "text": "Area has patches of [IgnitedGround|Ignited Ground]\n15% more [Waystone|Waystones] found in Area\nMonsters have 15% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapSpreadBurningGround2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_base_ground_fire_damage_to_deal_per_10_seconds",
+        "max": 4000,
+        "min": 4000
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 5,
+        "min": 5
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "ground_fire_art_variation",
+        "max": 1033,
+        "min": 1033
+      }
+    ],
+    "text": "Area has patches of [IgnitedGround|Ignited Ground]\n15% more [Waystone|Waystones] found in Area\nMonsters have 15% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapSpreadBurningGround3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_base_ground_fire_damage_to_deal_per_10_seconds",
+        "max": 6000,
+        "min": 6000
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 6,
+        "min": 6
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "ground_fire_art_variation",
+        "max": 1033,
+        "min": 1033
+      }
+    ],
+    "text": "Area has patches of [IgnitedGround|Ignited Ground]\n15% more [Waystone|Waystones] found in Area\nMonsters have 15% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapSpreadBurningGround4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_base_ground_fire_damage_to_deal_per_10_seconds",
+        "max": 6000,
+        "min": 6000
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 7,
+        "min": 7
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "ground_fire_art_variation",
+        "max": 1033,
+        "min": 1033
+      }
+    ],
+    "text": "Area has patches of [IgnitedGround|Ignited Ground]\n15% more [Waystone|Waystones] found in Area\nMonsters have 15% more [MonsterEffectiveness|Effectiveness]"
+  },
+  "MapSpreadChilledGround1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_ice_base_magnitude",
+        "max": 30,
+        "min": 30
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 3,
+        "min": 3
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 26,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      },
+      {
+        "id": "ground_ice_art_variation",
+        "max": 1014,
+        "min": 1014
+      }
+    ],
+    "text": "Area has patches of [ChilledGround|Chilled Ground]\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapSpreadChilledGround2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_ice_base_magnitude",
+        "max": 30,
+        "min": 30
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 4,
+        "min": 4
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 26,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      },
+      {
+        "id": "ground_ice_art_variation",
+        "max": 1014,
+        "min": 1014
+      }
+    ],
+    "text": "Area has patches of [ChilledGround|Chilled Ground]\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapSpreadChilledGround3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_ice_base_magnitude",
+        "max": 30,
+        "min": 30
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 5,
+        "min": 5
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 26,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      },
+      {
+        "id": "ground_ice_art_variation",
+        "max": 1014,
+        "min": 1014
+      }
+    ],
+    "text": "Area has patches of [ChilledGround|Chilled Ground]\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapSpreadChilledGround4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_ice_base_magnitude",
+        "max": 30,
+        "min": 30
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 6,
+        "min": 6
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 26,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      },
+      {
+        "id": "ground_ice_art_variation",
+        "max": 1014,
+        "min": 1014
+      }
+    ],
+    "text": "Area has patches of [ChilledGround|Chilled Ground]\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapSpreadShockedGround1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_lightning",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 5,
+        "min": 5
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 17,
+        "min": 17
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      },
+      {
+        "id": "ground_lightning_art_variation",
+        "max": 1011,
+        "min": 1011
+      }
+    ],
+    "text": "Area has patches of [ShockedGround|Shocked Ground]\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapSpreadShockedGround2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_lightning",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 6,
+        "min": 6
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 17,
+        "min": 17
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      },
+      {
+        "id": "ground_lightning_art_variation",
+        "max": 1011,
+        "min": 1011
+      }
+    ],
+    "text": "Area has patches of [ShockedGround|Shocked Ground]\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapSpreadShockedGround3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_lightning",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 7,
+        "min": 7
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 17,
+        "min": 17
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      },
+      {
+        "id": "ground_lightning_art_variation",
+        "max": 1011,
+        "min": 1011
+      }
+    ],
+    "text": "Area has patches of [ShockedGround|Shocked Ground]\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapSpreadShockedGround4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_lightning",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 8,
+        "min": 8
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 17,
+        "min": 17
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      },
+      {
+        "id": "ground_lightning_art_variation",
+        "max": 1011,
+        "min": 1011
+      }
+    ],
+    "text": "Area has patches of [ShockedGround|Shocked Ground]\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonstersElementalPenetration1": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_penetrate_elemental_resistances_%",
+        "max": 8,
+        "min": 6
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monster Damage Penetrates (6-8)% Elemental Resistances\n20% more [Waystone|Waystones] found in Area\n16% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersElementalPenetration2": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_penetrate_elemental_resistances_%",
+        "max": 11,
+        "min": 9
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monster Damage Penetrates (9-11)% Elemental Resistances\n20% more [Waystone|Waystones] found in Area\n16% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersElementalPenetration3": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_penetrate_elemental_resistances_%",
+        "max": 14,
+        "min": 12
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monster Damage Penetrates (12-14)% Elemental Resistances\n20% more [Waystone|Waystones] found in Area\n16% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersElementalPenetration4": {
+    "domain": "area",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monsters_penetrate_elemental_resistances_%",
+        "max": 16,
+        "min": 14
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Monster Damage Penetrates (14-16)% Elemental Resistances\n20% more [Waystone|Waystones] found in Area\n16% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerMaximumResists1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_additional_player_maximum_resistances_%",
+        "max": -3,
+        "min": -4
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "-(4-3)% maximum Player Resistances\n25% more [Waystone|Waystones] found in Area\n10% more Pack size"
+  },
+  "MapPlayerMaximumResists2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_additional_player_maximum_resistances_%",
+        "max": -4,
+        "min": -6
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "-(6-4)% maximum Player Resistances\n25% more [Waystone|Waystones] found in Area\n10% more Pack size"
+  },
+  "MapPlayerMaximumResists3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_additional_player_maximum_resistances_%",
+        "max": -6,
+        "min": -8
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "-(8-6)% maximum Player Resistances\n25% more [Waystone|Waystones] found in Area\n10% more Pack size"
+  },
+  "MapPlayerMaximumResists4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_additional_player_maximum_resistances_%",
+        "max": -8,
+        "min": -10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "-(10-8)% maximum Player Resistances\n25% more [Waystone|Waystones] found in Area\n10% more Pack size"
+  },
+  "MapPlayerFlaskChargeGain1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_charges_gained_+%",
+        "max": -20,
+        "min": -24
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Players gain (24-20)% reduced [Flask] Charges\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapPlayerFlaskChargeGain2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_charges_gained_+%",
+        "max": -25,
+        "min": -29
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Players gain (29-25)% reduced [Flask] Charges\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapPlayerFlaskChargeGain3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_charges_gained_+%",
+        "max": -30,
+        "min": -35
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Players gain (35-30)% reduced [Flask] Charges\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapPlayerFlaskChargeGain4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_charges_gained_+%",
+        "max": -30,
+        "min": -35
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Players gain (35-30)% reduced [Flask] Charges\n15% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapPlayerRecoveryRate1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_life_and_es_recovery_speed_+%_final",
+        "max": -20,
+        "min": -29
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Players have (29-20)% less Recovery Rate of Life and [EnergyShield|Energy Shield]\n20% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerRecoveryRate2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_life_and_es_recovery_speed_+%_final",
+        "max": -30,
+        "min": -35
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Players have (35-30)% less Recovery Rate of Life and [EnergyShield|Energy Shield]\n20% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerRecoveryRate3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_life_and_es_recovery_speed_+%_final",
+        "max": -36,
+        "min": -40
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Players have (40-36)% less Recovery Rate of Life and [EnergyShield|Energy Shield]\n20% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerRecoveryRate4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_life_and_es_recovery_speed_+%_final",
+        "max": -36,
+        "min": -40
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      }
+    ],
+    "text": "Players have (40-36)% less Recovery Rate of Life and [EnergyShield|Energy Shield]\n20% more [Waystone|Waystones] found in Area\n15% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerCooldownRecovery1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_cooldown_speed_+%_final",
+        "max": -15,
+        "min": -20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "Players have (20-15)% less Cooldown Recovery Rate\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerCooldownRecovery2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_cooldown_speed_+%_final",
+        "max": -20,
+        "min": -25
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "Players have (25-20)% less Cooldown Recovery Rate\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerCooldownRecovery3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_cooldown_speed_+%_final",
+        "max": -25,
+        "min": -30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "Players have (30-25)% less Cooldown Recovery Rate\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapPlayerCooldownRecovery4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_cooldown_speed_+%_final",
+        "max": -25,
+        "min": -30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 15,
+        "min": 15
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "Players have (30-25)% less Cooldown Recovery Rate\n15% more [Waystone|Waystones] found in Area\n12% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersBaseSelfCriticalMultiplier1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_base_self_critical_strike_multiplier_-%",
+        "max": 19,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "Monsters take (15-19)% reduced Extra Damage from [Critical|Critical Hits]\n10% more [Waystone|Waystones] found in Area\n18% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 18% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonstersBaseSelfCriticalMultiplier2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_base_self_critical_strike_multiplier_-%",
+        "max": 25,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "Monsters take (20-25)% reduced Extra Damage from [Critical|Critical Hits]\n10% more [Waystone|Waystones] found in Area\n18% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 18% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonstersBaseSelfCriticalMultiplier3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_base_self_critical_strike_multiplier_-%",
+        "max": 30,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "Monsters take (26-30)% reduced Extra Damage from [Critical|Critical Hits]\n10% more [Waystone|Waystones] found in Area\n18% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 18% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonstersBaseSelfCriticalMultiplier4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_base_self_critical_strike_multiplier_-%",
+        "max": 30,
+        "min": 26
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_final_and_rare_monster_modifiers_chance_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "Monsters take (26-30)% reduced Extra Damage from [Critical|Critical Hits]\n10% more [Waystone|Waystones] found in Area\n18% more [Rarity|Magic and Rare] Monsters\nRare Monsters have 18% more chance of [MonsterModifiers|Monster Modifiers]"
+  },
+  "MapMonstersCurseEffectOnSelf1": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_curse_effect_on_self_+%_final",
+        "max": -20,
+        "min": -30
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "(30-20)% less [BuffEffect|effect] of [Curse|Curses] on Monsters\n10% more [Waystone|Waystones] found in Area\n10% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersCurseEffectOnSelf2": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_curse_effect_on_self_+%_final",
+        "max": -30,
+        "min": -40
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "(40-30)% less [BuffEffect|effect] of [Curse|Curses] on Monsters\n10% more [Waystone|Waystones] found in Area\n10% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersCurseEffectOnSelf3": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_curse_effect_on_self_+%_final",
+        "max": -40,
+        "min": -50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "(50-40)% less [BuffEffect|effect] of [Curse|Curses] on Monsters\n10% more [Waystone|Waystones] found in Area\n10% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersCurseEffectOnSelf4": {
+    "domain": "area",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monsters_curse_effect_on_self_+%_final",
+        "max": -40,
+        "min": -50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "(50-40)% less [BuffEffect|effect] of [Curse|Curses] on Monsters\n10% more [Waystone|Waystones] found in Area\n10% more [Rarity] of Items found in this Area"
+  },
+  "MapMonstersStealCharges1": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monsters_steal_charges",
+        "max": 15,
+        "min": 10
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (10-15)% chance to steal Power, Frenzy and Endurance charges on Hit\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonstersStealCharges2": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monsters_steal_charges",
+        "max": 20,
+        "min": 15
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (15-20)% chance to steal Power, Frenzy and Endurance charges on Hit\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonstersStealCharges3": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monsters_steal_charges",
+        "max": 25,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (20-25)% chance to steal Power, Frenzy and Endurance charges on Hit\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapMonstersStealCharges4": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monsters_steal_charges",
+        "max": 25,
+        "min": 20
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 7,
+        "min": 7
+      }
+    ],
+    "text": "Monsters have (20-25)% chance to steal Power, Frenzy and Endurance charges on Hit\n10% more [Waystone|Waystones] found in Area\n7% more Pack size"
+  },
+  "MapAbyssalOverrun": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_overrun_extra_pits",
+        "max": 18,
+        "min": 14
+      },
+      {
+        "id": "map_abyss_overrun_no_monsters",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_abyss_num_additional_rare_monsters",
+        "max": 3,
+        "min": 3
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_abyss_tower_augment_quantity_+%_final_from_overrun_unique_tablet",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Area contains (14-18) additional [ContainsAbyss|Abysses]\nArea is overrun by the Abyssal\n3 additional [Rarity|Rare] Monsters are spawned from [ContainsAbyss|Abysses]"
+  },
+  "MapAbyssalAdditionalPits": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_overrun_extra_pits",
+        "max": 3,
+        "min": 2
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "Area contains (2-3) additional [ContainsAbyss|Abysses]"
+  },
+  "MapAbyssalIncreasedAbyssMonsters": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_monster_spawn_amount_+%",
+        "max": 100,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "[ContainsAbyss|Abysses] spawn (50-100)% increased Monsters"
+  },
+  "MapAbyssalAbyssMonsterExperience": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_monster_experience_+%",
+        "max": 100,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 16,
+        "min": 16
+      }
+    ],
+    "text": "Abyssal Monsters grant (50-100)% increased Experience"
+  },
+  "MapAbyssCracksAlwaysLeadToDepths": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_contains_abyss_depths_with_no_boss",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "Abysses lead to an Abyssal Depths"
+  },
+  "MapAbyssAlwaysContainsBoss": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_contains_abyss_boss",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "Abysses lead to an Abyssal Boss"
+  },
+  "MapAbyssCracksAllMagicMonsterChance": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_%_chance_path_spawns_at_least_magic_monsters",
+        "max": 60,
+        "min": 40
+      },
+      {
+        "id": "map_abyss_%_chance_chasm_spawns_at_least_magic_monsters",
+        "max": 80,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_number_of_magic_packs_+%",
+        "max": 40,
+        "min": 40
+      }
+    ],
+    "text": "Abyss Cracks have (40-60)% chance to spawn all Monsters as at least Magic\nAbyss Pits have (50-80)% chance to spawn all Monsters as at least Magic"
+  },
+  "MapAbyssDifficultyRewardIncreasePerPit": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_monsters_enhanced_per_chasm_closed",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "[ContainsAbyss|Abyssal] Monsters have increased Difficulty and Reward for each closed Pit"
+  },
+  "MapAbyssContainsHarvester": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monster_additional_abyssal_monolithic_slug_packs",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 12,
+        "min": 12
+      }
+    ],
+    "text": "Area contains an additional Incubator Queen"
+  },
+  "MapAbyssModManaSiphonGround": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ground_mana_siphoning_mana_degeneration_per_minute",
+        "max": 1200,
+        "min": 1200
+      },
+      {
+        "id": "map_ground_mana_siphoning_base_lightning_damage_to_deal_per_minute",
+        "max": 7200,
+        "min": 7200
+      },
+      {
+        "id": "map_ground_effect_radius",
+        "max": 16,
+        "min": 16
+      },
+      {
+        "id": "map_ground_effect_patches_per_100_tiles",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_ground_mana_siphoning",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 35,
+        "min": 35
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "Area has patches of Mana Siphoning Ground"
+  },
+  "MapAbyssRareMonstersAbyssalModifier": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_natural_rare_monsters_have_x_additional_abyssal_modifiers",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_number_of_rare_packs_+%",
+        "max": 30,
+        "min": 30
+      }
+    ],
+    "text": "[NaturalSpawn|Natural] [Rarity|Rare] Monsters in Area have 1 extra Abyssal [MonsterModifiers|Modifier]"
+  },
+  "MapAbyssRareMonstersSoulEater": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_natural_rare_monsters_have_soul_eater",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_player_soul_eater_souls_stolen_on_rare_kill",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 18,
+        "min": 18
+      }
+    ],
+    "text": "[NaturalSpawn|Natural] [Rarity|Rare] Monsters in Area [SoulEaterMonster|Eat the Souls] of slain Monsters in their [Presence]\nPlayers steal the [EatenSoul|Eaten Souls] of Slain [Rarity|Rare] Monsters in Area"
+  },
+  "MapAbyssPackUnionofSouls": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 3,
+        "min": 3
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 5,
+        "min": 5
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 22,
+        "min": 22
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 20,
+        "min": 20
+      }
+    ],
+    "text": ""
+  },
+  "MapAbyssRaresBossUnionofSouls": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_number_of_rare_packs_+%",
+        "max": 50,
+        "min": 50
+      }
+    ],
+    "text": ""
+  },
+  "MapAbyssGuaranteeRewards": {
+    "domain": "desecrated",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_abyss_no_reward_chance_+%",
+        "max": -100,
+        "min": -100
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      },
+      {
+        "id": "map_number_of_magic_packs_+%",
+        "max": 40,
+        "min": 40
+      },
+      {
+        "id": "map_number_of_rare_packs_+%",
+        "max": 30,
+        "min": 30
+      }
+    ],
+    "text": "[ContainsAbyss|Abyss] Pits in Area always have Rewards"
+  },
+  "MapAbyssVines": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monster_add_x_grasping_vines_on_hit",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 22,
+        "min": 22
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 30,
+        "min": 30
+      }
+    ],
+    "text": "Monsters inflict 1 [GraspingVines|Grasping Vine] on [Hit]"
+  },
+  "MapAbyssActionSpeed": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_speed_+%_final_per_recent_skill_use",
+        "max": -3,
+        "min": -3
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 45,
+        "min": 45
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "Players have 3% less Movement and [SkillSpeed|Skill Speed] for each time they've used a Skill [Recently]"
+  },
+  "MapAbyssDamageRotation": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_uber_map_player_damage_cycle",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_number_of_rare_packs_+%",
+        "max": 50,
+        "min": 50
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 40,
+        "min": 40
+      }
+    ],
+    "text": "Players and their [Minion|Minions] deal no damage for 3 out of every 10 seconds"
+  },
+  "MapAbyssMarkedForDeath": {
+    "domain": "desecrated",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_player_death_mark_on_rare_unique_kill_ms",
+        "max": 10000,
+        "min": 10000
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 10,
+        "min": 10
+      },
+      {
+        "id": "map_item_drop_rarity_+%_final_from_map",
+        "max": 40,
+        "min": 40
+      },
+      {
+        "id": "map_item_drop_quantity_+%",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 25,
+        "min": 25
+      }
+    ],
+    "text": "Players are [MarkedforDeath|Marked for Death] for 10 seconds\nafter killing a [Rarity|Rare or Unique] monster"
+  },
+  "TowerAddIrradiatedToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_irradiated_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds [ContainsIrradiated|Irradiated] to a Map \n10 uses remaining"
+  },
+  "TowerAddBreachToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_breach_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds an [ContainsBreach|Otherworldy Breach] to a Map \n10 uses remaining"
+  },
+  "TowerAddExpeditionToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_expedition_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds a [ContainsExpedition|Kalguuran Expedition] to a Map \n10 uses remaining"
+  },
+  "TowerAddDeliriumToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_delirium_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds a [ContainsDelirium|Mirror of Delirium] to a Map \n10 uses remaining"
+  },
+  "TowerAddRitualToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_ritual_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds [ContainsRitual|Ritual Altars] to a Map \n10 uses remaining"
+  },
+  "TowerAddMapBossesToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_map_bosses_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "[ContainsMapBoss|Empowers] the [MapBoss|Map Boss] of a Map \n10 uses remaining"
+  },
+  "TowerAddAbyssToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_abyss_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds [ContainsAbyss|Abysses] to a Map \n10 uses remaining"
+  },
+  "TowerAddIncursionToMapsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_incursion_to_X_maps",
+        "max": 10,
+        "min": 10
+      }
+    ],
+    "text": "Adds [ContainsIncursion|Vaal Beacons] to a Map \n10 uses remaining"
+  },
+  "TowerAddIrradiatedToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_irradiated_to_X_maps",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Adds [ContainsIrradiated|Irradiated] to a Map \n1 use remaining"
+  },
+  "TowerAddBreachToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_breach_to_X_maps",
+        "max": 5,
+        "min": 5
+      }
+    ],
+    "text": "Adds an [ContainsBreach|Otherworldy Breach] to a Map \n5 uses remaining"
+  },
+  "TowerAddExpeditionToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_expedition_to_X_maps",
+        "max": 5,
+        "min": 5
+      }
+    ],
+    "text": "Adds a [ContainsExpedition|Kalguuran Expedition] to a Map \n5 uses remaining"
+  },
+  "TowerAddDeliriumToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_delirium_to_X_maps",
+        "max": 5,
+        "min": 5
+      }
+    ],
+    "text": "Adds a [ContainsDelirium|Mirror of Delirium] to a Map \n5 uses remaining"
+  },
+  "TowerAddRitualToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_ritual_to_X_maps",
+        "max": 5,
+        "min": 5
+      }
+    ],
+    "text": "Adds [ContainsRitual|Ritual Altars] to a Map \n5 uses remaining"
+  },
+  "TowerAddMapBossesToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_map_bosses_to_X_maps",
+        "max": 5,
+        "min": 5
+      }
+    ],
+    "text": "[ContainsMapBoss|Empowers] the [MapBoss|Map Boss] of a Map \n5 uses remaining"
+  },
+  "TowerAddAbyssToMapsImplicitUnique": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_abyss_to_X_maps",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Adds [ContainsAbyss|Abysses] to a Map \n1 use remaining"
+  },
+  "qweTabletMods_StartHere": {
+    "domain": "area",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_monsters_%_all_damage_to_gain_as_fire",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_monster_potency_+%_final_from_map",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": ""
+  },
+  "TowerDroppedItemQuantityIncrease1": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_item_drop_quantity_+%",
+        "max": 10,
+        "min": 4
+      }
+    ],
+    "text": "(4-10)% increased Quantity of Items found in Map"
+  },
+  "TowerMonsterEffectiveness1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_monster_potency_+%",
+        "max": 15,
+        "min": 10
+      }
+    ],
+    "text": "Monsters have (10-15)% increased [MonsterEffectiveness|Effectiveness]"
+  },
+  "TowerDroppedItemRarityIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_item_drop_rarity_+%",
+        "max": 12,
+        "min": 8
+      }
+    ],
+    "text": "(8-12)% increased [Rarity] of Items found in Map"
+  },
+  "TowerPackSizeIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_pack_size_+%",
+        "max": 7,
+        "min": 5
+      }
+    ],
+    "text": "(5-7)% increased Pack Size in Map"
+  },
+  "TowerMagicPackIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_number_of_magic_packs_+%",
+        "max": 40,
+        "min": 30
+      }
+    ],
+    "text": "Map has (30-40)% increased [Rarity|Magic] Monsters"
+  },
+  "TowerRarePackIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_number_of_rare_packs_+%",
+        "max": 35,
+        "min": 25
+      }
+    ],
+    "text": "Map has (25-35)% increased number of [Rarity|Rare] Monsters"
+  },
+  "TowerMonsterRarityIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_number_of_magic_and_rare_packs_+%_and_rare_monster_modifiers_chance_%",
+        "max": 20,
+        "min": 15
+      }
+    ],
+    "text": "Map has (15-20)% increased [MonsterRarity|Monster Rarity]"
+  },
+  "TowerDroppedGoldIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_extra_gold_piles_chance_%",
+        "max": 35,
+        "min": 25
+      }
+    ],
+    "text": "(25-35)% increased Gold found in Map"
+  },
+  "TowerExperienceGainIncrease1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_experience_gain_+%",
+        "max": 18,
+        "min": 12
+      }
+    ],
+    "text": "(12-18)% increased Experience gain in Map"
+  },
+  "TowerRareChestCount1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_addtional_rare_chest_amount",
+        "max": 3,
+        "min": 2
+      }
+    ],
+    "text": "Map contains (2-3) additional [Rarity|Rare] Chests"
+  },
+  "TowerMapDroppedMapsIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_map_item_drop_chance_+%",
+        "max": 40,
+        "min": 30
+      }
+    ],
+    "text": "(30-40)% increased Quantity of [Waystone|Waystones] found in Map"
+  },
+  "TowerRareAdditionalModChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_rare_monster_additional_modifier_chance_%_with_rollover",
+        "max": 80,
+        "min": 50
+      }
+    ],
+    "text": "[Rarity|Rare] Monsters in Map have a (50-80)% [Surpassing] chance to have an additional Modifier"
+  },
+  "TowerAdditionalShrineChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_shrine_chance_+%",
+        "max": 100,
+        "min": 70
+      }
+    ],
+    "text": "Map has (70-100)% increased chance to contain [Shrine|Shrines]"
+  },
+  "TowerAdditionalShrine1": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_num_extra_shrines",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_pack_size_+%",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains an additional [Shrine]"
+  },
+  "TowerAdditionalStrongboxChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_strongbox_chance_+%",
+        "max": 100,
+        "min": 70
+      }
+    ],
+    "text": "Map has (70-100)% increased chance to contain [Strongbox|Strongboxes]"
+  },
+  "TowerAdditionalStrongbox1": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_num_extra_strongboxes",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_pack_size_+%",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains an additional [Strongbox]"
+  },
+  "TowerAdditionalEssenceChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_monolith_chance_+%",
+        "max": 100,
+        "min": 70
+      }
+    ],
+    "text": "Map has (70-100)% increased chance to contain [Essence|Essences]"
+  },
+  "TowerAdditionalEssence1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_extra_monoliths",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_item_drop_rarity_+%",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains an additional [Essence]"
+  },
+  "TowerAdditionalSpiritChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_tormented_spirit_chance_+%",
+        "max": 100,
+        "min": 70
+      }
+    ],
+    "text": "Map has (70-100)% increased chance to contain [AzmeriSpirit|Azmeri Spirits]"
+  },
+  "TowerAdditionalAzmeriWisp1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_spawn_extra_torment_spirits",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_item_drop_rarity_+%",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains 1 additional [AzmeriSpirit|Azmeri Spirit]"
+  },
+  "TowerAdditionalExileChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_rogue_exile_chance_+%",
+        "max": 100,
+        "min": 70
+      }
+    ],
+    "text": "Map has (70-100)% increased chance to contain [RogueExile|Rogue Exiles]"
+  },
+  "TowerAdditionalExile1": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_spawn_extra_exiles",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_map_item_drop_chance_+%",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_item_drop_rarity_+%",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map is inhabited by 1 additional Rogue Exile"
+  },
+  "TowerAdditionalStoneCircle": {
+    "domain": "tablet",
+    "side": "prefix",
+    "stats": [
+      {
+        "id": "map_num_extra_stone_circles",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Map contains an additional [StoneSummoningCircle|Summoning Circle]"
+  },
+  "TowerStoneCircleChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_stone_circle_chance_+%",
+        "max": 100,
+        "min": 70
+      }
+    ],
+    "text": "Map has (70-100)% increased chance to contain a [StoneSummoningCircle|Summoning Circle]"
+  },
+  "TowerMapAdditionalModifier": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_number_of_additional_mods",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Map has 1 additional random Modifier"
+  },
+  "TowerMapAdditionalUniqueMonsterModifier": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_unique_monster_num_additional_modifiers",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[Rarity|Unique] Monsters have 1 additional Rare [MonsterModifiers|Modifier]"
+  },
+  "TowerBreachMagicMonsterIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_number_of_magic_packs_+%",
+        "max": 70,
+        "min": 40
+      }
+    ],
+    "text": "Breaches in Map spawn (40-70)% increased Magic Monsters"
+  },
+  "TowerBreachRareMonsterIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_X_additional_rare_monsters",
+        "max": 2,
+        "min": 1
+      }
+    ],
+    "text": "Breaches in Map spawn (1-2) additional Rare Monsters"
+  },
+  "TowerBreachDensityIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_monster_quantity_+%",
+        "max": 10,
+        "min": 5
+      }
+    ],
+    "text": "[ContainsBreach|Breaches] in Map have (5-10)% increased Pack Size"
+  },
+  "TowerBreachSpeedIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_time_passed_+%",
+        "max": 30,
+        "min": 10
+      },
+      {
+        "id": "map_breach_monster_quantity_+%",
+        "max": 8,
+        "min": 3
+      }
+    ],
+    "text": "[ContainsBreach|Breaches] in Map open and close (10-30)% faster\n[ContainsBreach|Breaches] in Map have (3-8)% increased Pack Size"
+  },
+  "TowerBreachChestAdditional": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 3,
+        "min": 1
+      }
+    ],
+    "text": ""
+  },
+  "TowerBreachMonsterSplinterIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_monster_splinter_quantity_+%",
+        "max": 30,
+        "min": 15
+      }
+    ],
+    "text": "(15-30)% increased Quantity of [ContainsBreach|Breach] Splinters dropped by [ContainsBreach|Breach] Monsters in Map"
+  },
+  "TowerBreach3AdditionalChance": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_%_chance_for_3_additional_breach",
+        "max": 10,
+        "min": 6
+      }
+    ],
+    "text": "Map has (6-10)% chance to contain three additional [ContainsBreach|Breaches]"
+  },
+  "TowerBreachAdditionalChance": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_%_chance_for_1_additional_breach",
+        "max": 30,
+        "min": 15
+      }
+    ],
+    "text": "Map has (15-30)% chance to contain an additional [ContainsBreach|Breach]"
+  },
+  "TowerBreachHivebloodQuantity": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_breach_hiveblood_quantity_+%",
+        "max": 60,
+        "min": 30
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(30-60)% increased Quantity of Hiveblood found in Map"
+  },
+  "TowerBreachWombgiftQuantity": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_breach_wombgift_quantity_+%",
+        "max": 60,
+        "min": 30
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(30-60)% increased Quantity of [BreachWombgift|Wombgifts] found in Map"
+  },
+  "TowerBreachWombgiftLevelChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_breach_wombgift_additional_item_level_chance_%",
+        "max": 30,
+        "min": 10
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[BreachWombgift|Wombgifts] have (10-30)% chance to drop one Level higher in Map"
+  },
+  "TowerBreachBossChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_chance_for_breaches_to_contain_boss_+%",
+        "max": 50,
+        "min": 20
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Unstable [ContainsBreach|Breaches] in Map have (20-50)% increased chance to contain Vruun, Marshal of Xesht"
+  },
+  "TowerBreachAdditionalRares": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_unstable_breach_enrage_x_additional_rare_monsters",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Unstable [ContainsBreach|Breaches] in Map spawn (1-2) additional [Rarity|Rare] Monsters when Stabilised"
+  },
+  "TowerBreachRareMonsterPotency": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_breach_rare_monster_potency_+%",
+        "max": 20,
+        "min": 5
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(5-20)% increased [MonsterEffectiveness|Effectiveness] of [Rarity|Rare] [ContainsBreach|Breach] Monsters in Map"
+  },
+  "TowerBreachMonsterQuantity": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_breach_monster_quantity_+%",
+        "max": 15,
+        "min": 5
+      },
+      {
+        "id": "breach_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsBreach|Breaches] in Map have (5-15)% increased Pack Size"
+  },
+  "TowerExpeditionExplosionRadius": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_explosion_area_of_effect_+%",
+        "max": 10,
+        "min": 5
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(5-10)% increased [ContainsExpedition|Expedition] Explosive Area of Effect in Map"
+  },
+  "TowerExpeditionExplosionPlacement": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_maximum_placement_distance_+%",
+        "max": 20,
+        "min": 10
+      }
+    ],
+    "text": "(10-20)% increased [ContainsExpedition|Expedition] Explosive Placement Range in Map"
+  },
+  "TowerExpeditionLogbookIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "expedition_monsters_logbook_chance_+%",
+        "max": 25,
+        "min": 15
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(15-25)% increased Quantity of [Logbook|Expedition Logbooks] dropped by [Runic] Monsters in Map"
+  },
+  "TowerExpeditionRareMonsters": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_rare_monsters_+%",
+        "max": 35,
+        "min": 25
+      }
+    ],
+    "text": "(25-35)% increased number of [Rarity|Rare] [ContainsExpedition|Expedition] Monsters in Map"
+  },
+  "TowerExpeditionRunicMonsters": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_elite_marker_count_+%",
+        "max": 25,
+        "min": 15
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains (15-25)% increased number of [Runic] Monster Markers"
+  },
+  "TowerExpeditionIncreasedVerisium": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_verisium_stack_size_+%",
+        "max": 25,
+        "min": 15
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Monsters from [ContainsExpedition2|Verisium Remnants] drop (15-25)% increased Verisium"
+  },
+  "TowerExpeditionUnearthedRares": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_first_X_unearthed_runic_monsters_are_rare",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "The first (1-2) unearthed [Runic|Runic Monsters] will be [Rarity|Rare] Monsters in Map"
+  },
+  "TowerExpeditionAdditionalSentinels": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_num_sentinels_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] contain (1-2) Additional [ExpeditionSentinel|Verisium Sentries] in Map"
+  },
+  "TowerExpeditionIncreasedMonsterRarity": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_number_of_magic_and_rare_packs_+%_and_rare_monster_modifiers_chance_%",
+        "max": 25,
+        "min": 15
+      },
+      {
+        "id": "expedition_elite_pack_size_+%",
+        "max": 20,
+        "min": 20
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(15-25)% increased [ContainsExpedition|Expedition] [MonsterRarity|Monster Rarity] in Map"
+  },
+  "TowerExpeditionFrozenBosses": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_num_frozen_bosses_+",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] contain 1 Additional Boss encased in ice in Map"
+  },
+  "TowerExpeditionBuriedStrongboxes": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_num_buried_strongboxes_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] contain (1-2) buried [Strongbox|Strongboxes] in Map"
+  },
+  "TowerExpeditionVaalRemnants": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_num_vaal_relics_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] contain (1-2) [ExpeditionVaalRelic|Vaal Relics] in Map"
+  },
+  "TowerExpeditionChanceForVerisiumRemnant": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_remnants_surpassing_chance_%",
+        "max": 40,
+        "min": 30
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] have +(30-40)% [Surpassing] chance to contain an additional [ContainsExpedition2|Verisium Remnant]"
+  },
+  "TowerExpeditionChanceForTwinnedElites": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_twinned_elites_surpassing_chance_%",
+        "max": 40,
+        "min": 30
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] have +(30-40)% [Surpassing] chance to Duplicate [Runic] Monsters in Map"
+  },
+  "TowerExpedition2RunicModPassoverChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_expedition_remnants_pass_2_runic_modifiers_chance_%",
+        "max": 35,
+        "min": 25
+      },
+      {
+        "id": "expedition_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsExpedition2|Verisium Remnants] have +(25-35)% chance to add an additional Runic [MonsterModifiers|Modifier] in Map"
+  },
+  "TowerExpeditionArtifactIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_expedition_artifact_quantity_+%",
+        "max": 30,
+        "min": 15
+      }
+    ],
+    "text": "(15-30)% increased quantity of [ContainsExpedition|Expedition] Artifacts dropped by Monsters in Map"
+  },
+  "TowerExpeditionRelicIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_expedition_relics_+",
+        "max": 2,
+        "min": 1
+      }
+    ],
+    "text": "[ContainsExpedition|Expeditions] in Map have +(1-2) Remnants"
+  },
+  "TowerExpeditionRelicModEffect": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_expedition_relic_mod_effect_+%",
+        "max": 18,
+        "min": 12
+      }
+    ],
+    "text": "(12-18)% increased Effect of [ContainsExpedition|Expedition] Remnants in Map"
+  },
+  "TowerDeliriumMonsterSplinterIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_delirium_splinter_stack_size_+%",
+        "max": 30,
+        "min": 15
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(15-30)% increased Stack size of Simulacrum Splinters found in Map"
+  },
+  "TowerDeliriumRewardProgressIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 30,
+        "min": 15
+      }
+    ],
+    "text": ""
+  },
+  "TowerDeliriumFogDissipationDelay": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 6000,
+        "min": 3000
+      }
+    ],
+    "text": ""
+  },
+  "TowerDeliriumFogDissipationDelayNew": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_affliction_secondary_wave_delay_seconds_+",
+        "max": 12,
+        "min": 6
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Fog in Map lasts (6-12) additional seconds before dissipating"
+  },
+  "TowerDeliriumFogPersistence": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_affliction_secondary_wave_acceleration_+%",
+        "max": -20,
+        "min": -30
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Fog in Map dissipates (30-20)% slower"
+  },
+  "TowerDeliriumDifficultyIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_affliction_encounter_monster_depth_+%",
+        "max": 30,
+        "min": 15
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Fog in Map applies (15-30)% increased [Delirious|Deliriousness] to Players"
+  },
+  "TowerDeliriumPackSizeIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_affliction_pack_size_+%",
+        "max": 30,
+        "min": 15
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Monsters in Map have (15-30)% increased Pack Size"
+  },
+  "TowerDeliriumDoodadsIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_delirium_doodads_+%_final",
+        "max": 30,
+        "min": 15
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium Fog] in Map spawns (15-30)% increased [FracturingMirror|Fracturing Mirrors]"
+  },
+  "TowerDeliriumRareMonsterPause": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_killing_rare_monsters_pauses_delirium_mirror_timer_for_x_seconds",
+        "max": 5,
+        "min": 3
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Slaying [Rarity|Rare] Monsters in Map pauses the [ContainsDelirium|Delirium] Mirror Timer for (3-5) seconds"
+  },
+  "TowerDeliriumBossChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_affliction_encounter_boss_chance_+%",
+        "max": 30,
+        "min": 15
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Encounters in Map are (15-30)% more likely to spawn [Rarity|Unique] Bosses"
+  },
+  "TowerDeliriumAdditionalRewardType": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "dummy_stat_display_nothing",
+        "max": 24,
+        "min": 8
+      }
+    ],
+    "text": ""
+  },
+  "TowerDeliriumAdditionalShardsChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_delirium_special_event_all_chance_+%",
+        "max": 26,
+        "min": 12
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium Fog] in Map spawns (12-26)% increased [FracturingMirrorShard|Mirror Shards]"
+  },
+  "TowerRitualTributeIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_tribute_+%",
+        "max": 30,
+        "min": 18
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Monsters Sacrificed at [ContainsRitual|Ritual Altars] in Map grant (18-30)% increased Tribute"
+  },
+  "TowerRitualRerollCostIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_rewards_reroll_cost_+%_final",
+        "max": -20,
+        "min": -30
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Rerolling Favours at [ContainsRitual|Ritual Altars] in Map costs (30-20)% reduced Tribute"
+  },
+  "TowerRitualDeferCostIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_defer_reward_tribute_cost_+%",
+        "max": -20,
+        "min": -30
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Deferring Favours at [ContainsRitual|Ritual Altars] in Map costs (30-20)% reduced Tribute"
+  },
+  "TowerRitualDeferSpeed": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_deferred_rewards_are_offered_again_+%_sooner",
+        "max": 40,
+        "min": 25
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Favours Deferred at [ContainsRitual|Ritual Altars] in Map reappear (25-40)% sooner"
+  },
+  "TowerRitualAdditionalReroll": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_additional_reward_rerolls",
+        "max": 3,
+        "min": 1
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsRitual|Ritual Altars] in Map allow rerolling Favours (1-3) additional times"
+  },
+  "TowerRitualChanceForNoCost": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_offered_rewards_from_rerolls_have_permyriad_chance_to_cost_no_tribute",
+        "max": 600,
+        "min": 300
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Favours Rerolled at [ContainsRitual|Ritual Altars] in Map have (3-6)% chance to cost no Tribute"
+  },
+  "TowerRitualRareMonsters": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_magic_monsters_+%",
+        "max": 70,
+        "min": 35
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Revived Monsters from [ContainsRitual|Ritual Altars] in Map have (35-70)% increased chance to be [Rarity|Magic]"
+  },
+  "TowerRitualMagicMonsters": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_rare_monsters_+%",
+        "max": 40,
+        "min": 25
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Revived Monsters from [ContainsRitual|Ritual Altars] in Map have (25-40)% increased chance to be [Rarity|Rare]"
+  },
+  "TowerRitualOmenChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_ritual_omen_chance_+%",
+        "max": 70,
+        "min": 35
+      },
+      {
+        "id": "ritual_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsRitual|Ritual] Favours in Map have (35-70)% increased chance to be [Omen|Omens]"
+  },
+  "TowerMapBossAdditionalStrongbox": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "maps_with_powerful_bosses_additional_strongbox_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains (1-2) additional [Strongbox|Strongboxes]"
+  },
+  "TowerMapBossAdditionalShrine": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "maps_with_powerful_bosses_additional_shrine_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains (1-2) additional [Shrine|Shrines]"
+  },
+  "TowerMapBossAdditionalEssence": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "maps_with_powerful_bosses_additional_essence_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains (1-2) additional [Essence|Essences]"
+  },
+  "TowerMapBossAdditionalSpirit": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "maps_with_powerful_bosses_additional_spirit_+",
+        "max": 2,
+        "min": 1
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains (1-2) additional [AzmeriSpirit|Azmeri Spirits]"
+  },
+  "TowerMapBossWaystoneChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_map_boss_bonus_map_drop_chance_+%",
+        "max": 30,
+        "min": 18
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(18-30)% increased Quantity of [Waystone|Waystones] dropped by [MapBoss|Map Bosses]"
+  },
+  "TowerMapBossExperience": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_boss_experience_+%_final",
+        "max": 80,
+        "min": 40
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[MapBoss|Map Bosses] grant (40-80)% increased Experience"
+  },
+  "TowerMapBossRarity": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_boss_item_rarity_+%",
+        "max": 60,
+        "min": 35
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(35-60)% increased [Rarity] of Items dropped by [MapBoss|Map Bosses]"
+  },
+  "TowerMapBossQuantity": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_boss_dropped_item_quantity_+%",
+        "max": 20,
+        "min": 13
+      },
+      {
+        "id": "map_contains_powerful_map_boss",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(13-20)% increased Quantity of Items dropped by [MapBoss|Map Bosses]"
+  },
+  "UniqueBreachMinimumRadius": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_unstable_breach_additional_x_seconds_before_collapse",
+        "max": 120,
+        "min": 120
+      }
+    ],
+    "text": "Unstable [ContainsBreach|Breaches] in Map take 120 additional seconds to collapse after timer is filled"
+  },
+  "UniqueBreachHiveAdditionalWaves": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_hives_additional_waves_+",
+        "max": 5,
+        "min": 2
+      }
+    ],
+    "text": "[ContainsBreach|Breach] Hives in Map have (2-5) additional waves of Hiveborn Monsters"
+  },
+  "UniqueBreachUnstableAdditionalRares": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_unstable_breach_enrage_x_additional_rare_monsters",
+        "max": 5,
+        "min": 2
+      }
+    ],
+    "text": "Unstable [ContainsBreach|Breaches] in Map spawn (2-5) additional [Rarity|Rare] Monsters when Stabilised"
+  },
+  "UniqueExpeditionExplosionRemovesLife": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_expedition_monster_spawn_with_half_life",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[ContainsExpedition|Expedition] Monsters in your Maps spawn with half of their Life missing"
+  },
+  "UniqueExpeditionTwinnedElites": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_expedition_twinned_elites",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[Runic] Monsters in your Maps are Duplicated"
+  },
+  "UniqueRitualUnlimitedRerolls": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_ritual_unlimited_reward_rerolls",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Can Reroll Favours at [ContainsRitual|Ritual Altars] in your Maps twice as many times"
+  },
+  "UniqueRitualTributeCostIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_ritual_offered_and_defer_rewards_tribute_cost_+%",
+        "max": 15,
+        "min": 10
+      }
+    ],
+    "text": "Favours at [ContainsRitual|Ritual Altars] in Area costs (10-15)% increased Tribute"
+  },
+  "UniqueDeliriumEndlessFog": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_delirium_fog_never_dissipates",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Fog in your Maps never dissipates"
+  },
+  "UniqueTowerBreachDensityIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_breach_monster_quantity_+%",
+        "max": 10,
+        "min": -20
+      }
+    ],
+    "text": "[ContainsBreach|Breaches] in Map have (-20-10)% increased Pack Size"
+  },
+  "UniqueDeliriumDifficultyIncrease": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_affliction_encounter_monster_depth_+%",
+        "max": 10,
+        "min": -10
+      },
+      {
+        "id": "delirium_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsDelirium|Delirium] Fog in Map applies (-10-10)% increased [Delirious|Deliriousness] to Players"
+  },
+  "UniqueMapBossPossession": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_boss_is_possessed",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[MapBoss|Map Bosses] are Hunted by [AzmeriSpirit|Azmeri Spirits]"
+  },
+  "UniqueMapBossAdditionalModifier": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_unique_boss_num_additional_modifiers",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[MapBoss|Map Bosses] have 1 additional [MonsterModifiers|Modifier]"
+  },
+  "UniqueMapsAccessedWithoutConnection": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "local_tablet_make_maps_in_radius_available",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Can only be applied to [PrecursorTower|Precursor Tower Maps]\nCompleting the Tower makes all nearby Maps accessible"
+  },
+  "UniqueMapsAddIrridiationWhenCompleting": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_add_irradiation_instead_of_completing",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "If Map was not previously [IrradiatedNonAtlas|Irradiated], completing Map adds [IrradiatedNonAtlas|Irradiation] instead"
+  },
+  "UniqueMapAbyssOverrun": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "map_abyss_overrun_extra_pits",
+        "max": 18,
+        "min": 14
+      },
+      {
+        "id": "map_abyss_overrun_no_monsters",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "map_abyss_num_additional_rare_monsters",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_map_item_drop_chance_+%_final_from_map",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_pack_size_+%_final_from_map",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "map_abyss_tower_augment_quantity_+%_final_from_overrun_unique_tablet",
+        "max": -75,
+        "min": -75
+      }
+    ],
+    "text": "Map contains (14-18) additional [ContainsAbyss|Abysses]\nMap is overrun by the [ContainsAbyss|Abyssal]"
+  },
+  "TowerAbyssMonsterIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_monster_spawn_amount_+%",
+        "max": 30,
+        "min": 20
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsAbyss|Abysses] in Map spawn (20-30)% increased Monsters"
+  },
+  "TowerAbyssRareMonsterIncrease": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_num_additional_rare_monsters",
+        "max": 3,
+        "min": 2
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(2-3) additional [Rarity|Rare] Monsters are spawned from [ContainsAbyss|Abysses] in Map"
+  },
+  "TowerAbyssEnhancedMonstersPerChasm": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_monsters_enhanced_per_chasm_closed",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "[ContainsAbyss|Abyssal] Monsters in Map have increased Difficulty and Reward for each closed Pit"
+  },
+  "TowerAbyssEffectivenessPerChasm": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_monster_potency_+%_per_chasm_closed",
+        "max": 12,
+        "min": 8
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsAbyss|Abyssal] Monsters have (8-12)% increased [MonsterEffectiveness|Effectiveness] for each closed Pit, up to 100%"
+  },
+  "TowerAbyssDepthsChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_depths_chance_+%",
+        "max": 20,
+        "min": 10
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsAbyss|Abysses] in Map have (10-20)% increased chance to lead to an [AbyssalDepths|Abyssal Depths]"
+  },
+  "TowerAbyssAdditionalChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_num_extra_abysses",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map contains an additional [ContainsAbyss|Abyss]"
+  },
+  "TowerAbyssIncreasedRewards": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_no_reward_chance_+%",
+        "max": -50,
+        "min": -50
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "[ContainsAbyss|Abyss] Pits in Map are twice as likely to have Rewards"
+  },
+  "TowerAbyss4AdditionalChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_chance_for_4_additional_abysses_%",
+        "max": 40,
+        "min": 20
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Map has (20-40)% chance to contain four additional [ContainsAbyss|Abysses]"
+  },
+  "TowerAbyssExtraModifiers": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_monster_abyssal_modifier_chance_+%",
+        "max": 30,
+        "min": 20
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(20-30)% increased chance for [ContainsAbyss|Abyssal] monsters in Map to have [AbyssalModifiers|Abyssal Modifiers]"
+  },
+  "TowerAbyssExtraTickets": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_abyss_ticket_chance_+%",
+        "max": 30,
+        "min": 20
+      },
+      {
+        "id": "abyss_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(20-30)% increased chance for [Abyssalify|Desecrated] Currency from [ContainsAbyss|Abysses] in Map"
+  },
+  "TowerIncursionPackSize": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_vaal_beacon_pack_size_+%",
+        "max": 30,
+        "min": 10
+      },
+      {
+        "id": "incursion_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(10-30)% increased Pack Size for Monsters around [ContainsIncursion|Vaal Beacons] in Map"
+  },
+  "TowerIncursionExtraPacks": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_vaal_beacon_extra_packs_+",
+        "max": 1,
+        "min": 1
+      },
+      {
+        "id": "incursion_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "1 extra pack of Monsters around [ContainsIncursion|Vaal Beacons] in Map"
+  },
+  "TowerIncursionExtraPacksChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_vaal_beacon_extra_packs_chance_%",
+        "max": 60,
+        "min": 30
+      },
+      {
+        "id": "incursion_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(30-60)% chance for an extra packs of Monsters around [ContainsIncursion|Vaal Beacons] in Map"
+  },
+  "TowerIncursionSecondaryEncounters": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_vaal_beacon_secondary_encounter_chance_+%",
+        "max": 50,
+        "min": 25
+      },
+      {
+        "id": "incursion_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(25-50)% increased chance [ContainsIncursion|Vaal Beacons] summon additional Monsters in Map"
+  },
+  "TowerIncursionTokenChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_token_chance_+%",
+        "max": 10,
+        "min": 5
+      },
+      {
+        "id": "incursion_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(5-10)% chance to gain an additional Crystal from [ContainsIncursion|Vaal Beacons] in Map"
+  },
+  "TowerIncursionBossChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_vaal_beacon_boss_added_to_area_chance_%",
+        "max": 25,
+        "min": 10
+      }
+    ],
+    "text": "(10-25)% chance to add a [ContainsIncursion|Vaal Beacon] [Rarity|Unique] Monster to the Map"
+  },
+  "TowerIncursionRareChestChance": {
+    "domain": "tablet",
+    "side": "suffix",
+    "stats": [
+      {
+        "id": "map_incursion_vaal_beacon_chest_rare_chance_+%",
+        "max": 60,
+        "min": 30
+      },
+      {
+        "id": "incursion_additional_core_league_level",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "(30-60)% increased chance [ContainsIncursion|Vaal Beacon] Chests are [Rarity|Rare] in Map"
+  },
+  "UniqueTabletConquerorsCannotBeUsedOnHuntingGroundsImplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_irradiated_to_X_maps",
+        "max": 3,
+        "min": 3
+      },
+      {
+        "id": "local_tablet_cannot_be_applied_to_hunting_grounds",
+        "max": 0,
+        "min": 0
+      }
+    ],
+    "text": "Adds [ContainsIrradiated|Irradiated] to a Map \n3 uses remaining"
+  },
+  "UniqueTabletConquerorsCannotBeUsedOnHuntingGroundsExplicit": {
+    "domain": "tablet",
+    "side": "unique",
+    "stats": [
+      {
+        "id": "tower_add_irradiated_to_X_maps",
+        "max": 0,
+        "min": 0
+      },
+      {
+        "id": "local_tablet_cannot_be_applied_to_hunting_grounds",
+        "max": 1,
+        "min": 1
+      }
+    ],
+    "text": "Cannot be applied to Hunting Grounds"
+  }
+}

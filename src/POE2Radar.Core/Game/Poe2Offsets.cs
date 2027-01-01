@@ -253,6 +253,9 @@ public static class Poe2
     /// NON-uniques (currency/runes/essences/…), which the shared .dds art can't disambiguate across tiers.</summary>
     public static class BaseComponent
     {
+        // POE2 1.0: bit 0 matched three corrupted waystones (4 and 6 affixes)
+        // and the uncorrupted 6-affix control in the same inventory.
+        public const int CorruptionFlags = 0xC7;
         public const int NameRow        = 0x10; // → row carrying the rendered display name
         public const int RowDisplayName = 0x30; // row + this → UTF-16 display base-type name
     }

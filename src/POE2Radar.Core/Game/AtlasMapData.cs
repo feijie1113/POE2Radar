@@ -18,8 +18,7 @@ namespace POE2Radar.Core.Game;
 /// ids, so the id key is only used during load).</para>
 ///
 /// <para>Loaded once; read-only. Unmapped ids degrade gracefully (the live name still shows). Mirrors
-/// <see cref="ZoneGuide"/> / <see cref="EntityNameResolver"/>. The <c>translates</c> blocks are imported
-/// but unused for now (English-only) so localization stays a future drop-in.</para>
+/// <see cref="ZoneGuide"/> / <see cref="EntityNameResolver"/>. Translations are display-only; rule keys stay unchanged.</para>
 /// </summary>
 public sealed class AtlasMapData
 {
@@ -62,6 +61,28 @@ public sealed class AtlasMapData
     public string? ContentIcon(string? name)
         => !string.IsNullOrEmpty(name) && _contentIcon.TryGetValue(name, out var i) ? i : null;
 
+    private readonly Dictionary<string,string> _zh = new(StringComparer.OrdinalIgnoreCase)
+    {
+        [Poe2Atlas.NexusTag] = "\u8150\u5316\u8056\u57df",
+        ["Castle"] = "\u5f81\u670d\u8005\u57ce\u5821", ["Usable Outpost"] = "\u53ef\u7528\u62db\u52df\u524d\u54e8",
+        ["Player Hideout"] = "\u85cf\u8eab\u8655", ["Corruption"] = "\u8150\u5316",
+        ["Boss"] = "\u982d\u76ee", ["Tower"] = "\u9ad8\u5854", ["Citadel"] = "\u57ce\u585e",
+        ["Unique"] = "\u50b3\u5947\u5730\u5716", ["Merchant"] = "\u5546\u4eba", ["Normal"] = "\u4e00\u822c\u5730\u5716",
+        ["Deadly Map Boss"] = "\u81f4\u547d\u5730\u5716\u982d\u76ee", ["Grand Mirror"] = "\u5de8\u578b\u955c\u5b50",
+        ["lineage"] = "\u8840\u8108", ["arbiter"] = "\u4ef2\u88c1\u8005"
+    };
+
+    public string? OverlayLabel(string? key) => key != null && _zh.TryGetValue(key, out var zh) ? zh : key;
+
+    private void ReadTranslation(JsonElement row, string? code)
+    {
+        if (!row.TryGetProperty("translates", out var table) || !table.TryGetProperty("traditional chinese", out var tw)) return;
+        var name = tw.ValueKind == JsonValueKind.String ? tw.GetString() : tw.ValueKind == JsonValueKind.Object ? Str(tw, "name") : null;
+        if (string.IsNullOrWhiteSpace(name)) return;
+        _zh.TryAdd(Str(row, "name"), name);
+        if (code != null) _zh.TryAdd(code, name);
+    }
+
     private static AtlasMapData LoadEmbedded()
     {
         var data = new AtlasMapData();
@@ -77,6 +98,7 @@ public sealed class AtlasMapData
                     foreach (var prop in doc.RootElement.EnumerateObject())
                     {
                         var v = prop.Value;
+                        data.ReadTranslation(v, prop.Name);
                         IReadOnlyList<string> tags = NoTags;
                         if (v.TryGetProperty("tags", out var ta) && ta.ValueKind == JsonValueKind.Array)
                         {
@@ -101,6 +123,7 @@ public sealed class AtlasMapData
                     foreach (var prop in doc.RootElement.EnumerateObject())
                     {
                         var v = prop.Value;
+                        data.ReadTranslation(v, null);
                         var name = Str(v, "name");
                         if (name.Length == 0) continue;
                         var icon = Str(v, "icon");

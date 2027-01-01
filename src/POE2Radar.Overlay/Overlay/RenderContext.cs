@@ -303,4 +303,6 @@ public sealed record RenderContext(
     SekhemasAdvisor.Plan? SekhemasPlan = null,
     IReadOnlyDictionary<uint, SekhemasAdvisor.Marker>? SekhemasMarkers = null,
     IReadOnlyList<(int x, int y)>? SekhemasRoute = null,
-    string? FireEstimateText = null);
+    string? FireEstimateText = null,
+    NumVec2? MapEntry = null,
+    IReadOnlyList<Poe2Live.EntityDot>? MapEntities = null, ShrinePin[]? Shrines = null, Poe2Live.BossFloor? BossRoom = null);

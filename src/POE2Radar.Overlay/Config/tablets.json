@@ -1,0 +1,201 @@
+{
+  "enabled": true,
+  "name": "碑牌刷图",
+  "unknownColor": "#D1D5DB",
+  "blockedColor": "#FF5050",
+  "weights": {
+    "stat:map_monster_potency_+%": 1.3333,
+    "stat:map_item_drop_rarity_+%": 1.1667,
+    "stat:map_pack_size_+%": 2.8571,
+    "stat:map_number_of_magic_packs_+%": 0.35,
+    "stat:map_number_of_rare_packs_+%": 0.5714,
+    "stat:map_number_of_magic_and_rare_packs_+%_and_rare_monster_modifiers_chance_%": 1.0,
+    "stat:map_extra_gold_piles_chance_%": 0.1714,
+    "stat:map_experience_gain_+%": 0.3333,
+    "stat:map_addtional_rare_chest_amount": 4.6667,
+    "stat:map_map_item_drop_chance_+%": 0.15,
+    "stat:map_rare_monster_additional_modifier_chance_%_with_rollover": 0.175,
+    "stat:map_shrine_chance_+%": 0.14,
+    "stat:map_num_extra_shrines": 14.0,
+    "stat:map_strongbox_chance_+%": 0.14,
+    "stat:map_num_extra_strongboxes": 14.0,
+    "stat:map_monolith_chance_+%": 0.14,
+    "stat:map_extra_monoliths": 14.0,
+    "stat:map_tormented_spirit_chance_+%": 0.14,
+    "stat:map_spawn_extra_torment_spirits": 14.0,
+    "stat:map_rogue_exile_chance_+%": 0.14,
+    "stat:map_spawn_extra_exiles": 14.0,
+    "stat:map_num_extra_stone_circles": 14.0,
+    "stat:map_stone_circle_chance_+%": 0.14,
+    "stat:map_number_of_additional_mods": 14.0,
+    "stat:map_unique_monster_num_additional_modifiers": 14.0
+  },
+  "rules": [],
+  "types": {
+    "BreachAugment": {
+      "weights": {
+        "stat:map_breach_hiveblood_quantity_+%": 0.2333,
+        "stat:map_breach_wombgift_quantity_+%": 0.2333,
+        "stat:map_breach_wombgift_additional_item_level_chance_%": 0.4667,
+        "stat:map_chance_for_breaches_to_contain_boss_+%": 0.28,
+        "stat:map_unstable_breach_enrage_x_additional_rare_monsters": 7.0,
+        "stat:map_breach_rare_monster_potency_+%": 0.7,
+        "stat:map_breach_monster_quantity_+%": 1.3333
+      },
+      "rules": []
+    },
+    "ExpeditionAugment": {
+      "weights": {
+        "stat:map_expedition_explosion_area_of_effect_+%": 0.6,
+        "stat:map_expedition_maximum_placement_distance_+%": 0.3,
+        "stat:expedition_monsters_logbook_chance_+%": 0.8,
+        "stat:map_expedition_rare_monsters_+%": 0.4,
+        "stat:map_expedition_elite_marker_count_+%": 0.56,
+        "stat:map_verisium_stack_size_+%": 0.56,
+        "stat:map_expedition_first_X_unearthed_runic_monsters_are_rare": 7.0,
+        "stat:map_expedition_num_sentinels_+": 7.0,
+        "stat:map_expedition_number_of_magic_and_rare_packs_+%_and_rare_monster_modifiers_chance_%": 0.56,
+        "stat:map_expedition_num_frozen_bosses_+": 14.0,
+        "stat:map_expedition_num_buried_strongboxes_+": 7.0,
+        "stat:map_expedition_num_vaal_relics_+": 7.0,
+        "stat:map_expedition_remnants_surpassing_chance_%": 0.35,
+        "stat:map_expedition_twinned_elites_surpassing_chance_%": 0.35,
+        "stat:map_expedition_remnants_pass_2_runic_modifiers_chance_%": 0.4
+      },
+      "rules": []
+    },
+    "DeliriumAugment": {
+      "weights": {
+        "stat:map_delirium_splinter_stack_size_+%": 0.6667,
+        "stat:map_affliction_secondary_wave_delay_seconds_+": 0.5,
+        "stat:map_affliction_secondary_wave_acceleration_+%": -0.2,
+        "stat:map_affliction_encounter_monster_depth_+%": 0.4667,
+        "stat:map_affliction_pack_size_+%": 0.4667,
+        "stat:map_delirium_doodads_+%_final": 0.4667,
+        "stat:map_killing_rare_monsters_pauses_delirium_mirror_timer_for_x_seconds": 2.8,
+        "stat:map_affliction_encounter_boss_chance_+%": 0.4667,
+        "stat:map_delirium_special_event_all_chance_+%": 0.5385
+      },
+      "rules": []
+    },
+    "RitualAugment": {
+      "weights": {
+        "stat:map_ritual_tribute_+%": 0.4667,
+        "stat:map_ritual_rewards_reroll_cost_+%_final": -0.4667,
+        "stat:map_ritual_defer_reward_tribute_cost_+%": -0.4667,
+        "stat:map_ritual_deferred_rewards_are_offered_again_+%_sooner": 0.35,
+        "stat:map_ritual_additional_reward_rerolls": 4.6667,
+        "stat:map_ritual_offered_rewards_from_rerolls_have_permyriad_chance_to_cost_no_tribute": 0.0233,
+        "stat:map_ritual_magic_monsters_+%": 0.2,
+        "stat:map_ritual_rare_monsters_+%": 0.35,
+        "stat:map_ritual_omen_chance_+%": 0.2857
+      },
+      "rules": []
+    },
+    "MapBossAugment": {
+      "weights": {
+        "stat:maps_with_powerful_bosses_additional_strongbox_+": 7.0,
+        "stat:maps_with_powerful_bosses_additional_shrine_+": 7.0,
+        "stat:maps_with_powerful_bosses_additional_essence_+": 7.0,
+        "stat:maps_with_powerful_bosses_additional_spirit_+": 7.0,
+        "stat:map_map_boss_bonus_map_drop_chance_+%": 0.4667,
+        "stat:map_boss_experience_+%_final": 0.075,
+        "stat:map_boss_item_rarity_+%": 0.2333,
+        "stat:map_boss_dropped_item_quantity_+%": 1.0
+      },
+      "rules": []
+    },
+    "AbyssAugment": {
+      "weights": {
+        "stat:map_abyss_monster_spawn_amount_+%": 0.4667,
+        "stat:map_abyss_num_additional_rare_monsters": 4.6667,
+        "stat:map_abyss_monsters_enhanced_per_chasm_closed": 14.0,
+        "stat:map_abyss_monster_potency_+%_per_chasm_closed": 1.1667,
+        "stat:map_abyss_depths_chance_+%": 0.7,
+        "stat:map_num_extra_abysses": 20.0,
+        "stat:map_abyss_no_reward_chance_+%": -0.28,
+        "stat:map_chance_for_4_additional_abysses_%": 0.35,
+        "stat:map_abyss_monster_abyssal_modifier_chance_+%": 0.4667,
+        "stat:map_abyss_ticket_chance_+%": 0.4667
+      },
+      "rules": []
+    },
+    "IncursionAugment": {
+      "weights": {
+        "stat:map_incursion_vaal_beacon_pack_size_+%": 0.4667,
+        "stat:map_incursion_vaal_beacon_extra_packs_+": 14.0,
+        "stat:map_incursion_vaal_beacon_extra_packs_chance_%": 0.2333,
+        "stat:map_incursion_vaal_beacon_secondary_encounter_chance_+%": 0.28,
+        "stat:map_incursion_token_chance_+%": 1.4,
+        "stat:map_incursion_vaal_beacon_boss_added_to_area_chance_%": 0.56,
+        "stat:map_incursion_vaal_beacon_chest_rare_chance_+%": 0.2333
+      },
+      "rules": []
+    },
+    "GenericAugment": {
+      "weights": {},
+      "rules": []
+    }
+  },
+  "stages": [
+    {
+      "name": "未成型",
+      "minCount": 0,
+      "colors": {
+        "0": "#C9D1DD",
+        "6": "#67C8FF",
+        "10": "#56E69B",
+        "14": "#D594FF",
+        "18": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "双词缀",
+      "minCount": 2,
+      "colors": {
+        "0": "#C9D1DD",
+        "14": "#67C8FF",
+        "22": "#56E69B",
+        "30": "#D594FF",
+        "36": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "三词缀",
+      "minCount": 3,
+      "colors": {
+        "0": "#C9D1DD",
+        "22": "#67C8FF",
+        "32": "#56E69B",
+        "43": "#D594FF",
+        "52": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    },
+    {
+      "name": "成品",
+      "minCount": 4,
+      "colors": {
+        "0": "#C9D1DD",
+        "30": "#67C8FF",
+        "45": "#56E69B",
+        "60": "#D594FF",
+        "75": "#FFD454"
+      },
+      "weights": {},
+      "rules": []
+    }
+  ],
+  "finalMinCount": 4,
+  "corrupted": {
+    "name": "腐化成品",
+    "weights": {},
+    "rules": []
+  },
+  "overrides": {}
+}

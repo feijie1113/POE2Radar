@@ -53,6 +53,16 @@ public sealed class DisplayRules
     private readonly object _gate = new();
     private List<DisplayRule> _rules = new();           // under _gate (authoritative, ordered)
     private volatile Compiled[] _snapshot = Array.Empty<Compiled>(); // immutable; lock-free reads
+    private volatile Compiled[] _remember = [];
+
+    internal string? PositionGroup(Poe2Live.EntityDot e)
+    {
+        if (e.Category is not (Poe2Live.EntityCategory.Object or Poe2Live.EntityCategory.Other)) return null;
+        var completed = e with { IconComplete = true };
+        foreach (var rule in _remember)
+            if (rule.Matches(in completed)) return rule.Rule.Name;
+        return null;
+    }
     private volatile int _generation;
 
     private static readonly JsonSerializerOptions Json = new()
@@ -189,6 +199,12 @@ public sealed class DisplayRules
         var rules = new List<DisplayRule>();
 
         // 1) State hides (precede everything — mirror the old IsDrawable corpse/opened/complete gate).
+        rules.Add(new DisplayRule { Name = "Breach Used", Categories = ["Object", "Other"],
+            Match = ["/Brequel/BrequelInitiator"], Encounter = "Complete",
+            Shape = "Portal", Color = "#39FFD0", Size = 8 });
+        rules.Add(new DisplayRule { Name = "Ritual Used", Categories = ["Object", "Other"],
+            Match = ["/Ritual/RitualRuneInteractable", "/Ritual/RitualRuneObject"], Encounter = "Complete",
+            Shape = "Star", Color = "#39FFD0", Size = 7 });
         rules.Add(new DisplayRule { Name = "Hide dead monsters",        Categories = new() { "Monster" }, Life = "Dead",     Hide = true });
         rules.Add(new DisplayRule { Name = "Hide opened chests",        Categories = new() { "Chest" },   Chest = "Opened",  Hide = true });
         rules.Add(new DisplayRule { Name = "Hide completed encounters", Encounter = "Complete",                              Hide = true });
@@ -311,6 +327,7 @@ public sealed class DisplayRules
         var compiled = new Compiled[_rules.Count];
         for (var i = 0; i < _rules.Count; i++) compiled[i] = new Compiled(_rules[i]);
         _snapshot = compiled;
+        _remember = compiled.Where(c => c.Rule is { Enabled: true, Hide: false, Encounter: "Complete", Match.Count: > 0 }).ToArray();
         _generation++;
     }
 

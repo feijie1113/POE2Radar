@@ -44,7 +44,7 @@ internal sealed class WaystoneCheck
 
     // InspectItem yields internal IDs and English lines. Secondary stats carry
     // rewards (pack size, rarity) even when the primary modifier is a curse.
-    private static string? Alias(string stat) => stat switch
+    internal static string? Alias(string stat) => stat switch
     {
         "map_monsters_ailment_threshold_+%" => "異常狀態門檻",
         "map_monsters_elemental_ailment_chance_+%" => "元素異常狀態施加",

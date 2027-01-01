@@ -203,6 +203,11 @@ public sealed partial class Poe2Live
     private bool TrialObjectiveUsed(nint entity, string metadata)
     {
         if (SekhemasAdvisor.Classify(metadata) is not (SekhemasAdvisor.MarkerKind.Crystal or SekhemasAdvisor.MarkerKind.Lever or SekhemasAdvisor.MarkerKind.Exit)) return false;
+        return HasActiveState(entity, static (name, _) => name is "deactivated" or "destroyed" or "lever_pull");
+    }
+
+    private bool HasActiveState(nint entity, Func<string, long, bool> matches)
+    {
         var sm = ResolveComponent(entity, "StateMachine");
         if (sm == 0) return false;
         var first = Ptr(sm + 0x160);
@@ -217,7 +222,7 @@ public sealed partial class Poe2Live
             var address = names + i * 0xC0;
             if (!_reader.TryReadStruct<int>(address + 0x10, out var length) || length is < 1 or > 32) continue;
             var namePtr = length < 16 ? address : Ptr(address);
-            if (namePtr != 0 && _reader.ReadStringUtf8(namePtr, length) is "deactivated" or "destroyed" or "lever_pull") return true;
+            if (namePtr != 0 && matches(_reader.ReadStringUtf8(namePtr, length), value)) return true;
         }
         return false;
     }

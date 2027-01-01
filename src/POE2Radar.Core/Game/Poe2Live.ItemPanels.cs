@@ -4,10 +4,11 @@ namespace POE2Radar.Core.Game;
 
 public sealed partial class Poe2Live
 {
-    public readonly record struct ItemModInfo(string ModId, IReadOnlyList<int> Values, IReadOnlyList<string> TranslatedLines);
+    public readonly record struct ItemModInfo(string ModId, IReadOnlyList<int> Values, IReadOnlyList<string> TranslatedLines, AffixKind Kind = AffixKind.Explicit);
     public readonly record struct ItemDetails(nint ItemAddr, Rarity Rarity, bool Identified, string Metadata,
-        string? BaseName, int Sockets, IReadOnlyList<ItemModInfo> Mods, string? Art = null, int Stack = 1);
-    public readonly record struct UiItemSlot(UiItemPanelKind Panel, nint Element, ItemDetails Item, float X, float Y, float W, float H, bool InViewport = true);
+        string? BaseName, int Sockets, IReadOnlyList<ItemModInfo> Mods, string? Art = null, int Stack = 1, int? Level = null, bool? Corrupted = null, bool Complete = true);
+    public readonly record struct UiItemSlot(UiItemPanelKind Panel, nint Element, ItemDetails Item, float X, float Y, float W, float H, bool InViewport = true, int? Column = null, int? Row = null);
+    public static bool IsTablet(string metadata) => metadata.StartsWith("Metadata/Items/TowerAugment/", StringComparison.Ordinal);
     public static bool IsWaystone(string metadata, string? name)
     {
         if (!metadata.StartsWith("Metadata/Items/", StringComparison.OrdinalIgnoreCase)) return false;
@@ -77,6 +78,9 @@ public sealed partial class Poe2Live
             items.Add((el, item));
         }
 
+        bool stashWindow = inspectWaystones && texts.Any(t => UiItemPanelClassifier.StashTitle(t.Value) &&
+            TryUiElementRect(t.Key,winW,winH,out var titleX,out var titleY,out _,out _) &&
+            titleX >= 0 && titleX < winW * .48f && titleY >= 0 && titleY < winH * .25f);
         var result = new List<UiItemSlot>();
         var itemCache = new Dictionary<nint, ItemDetails>();
         var viewportCache = new Dictionary<nint, (bool Ok, float X, float Y, float W, float H, nint Parent)>();
@@ -97,7 +101,7 @@ public sealed partial class Poe2Live
                             if (texts.TryGetValue(g, out var caption)) labels.Add(caption);
                 }
             }
-            if (labels.Count == 0) continue;
+            if (labels.Count == 0 && !stashWindow) continue;
             var rects = new List<(nint Element, nint Item, float X, float Y, float W, float H)>();
             foreach (var (el, item) in group.Take(maxSlots))
             {
@@ -115,8 +119,9 @@ public sealed partial class Poe2Live
             var inventoryGrid = includeInventory && left >= winW * 0.48f &&
                 TryUiElementRect(grid, winW, winH, out _, out _, out var gw, out var gh) &&
                 gw * gh >= rects.Max(r => r.W * r.H) * 3f;
-            var kind = UiItemPanelClassifier.Classify(labels.ToArray(), left, top, width, height, rects.Count, winW, winH, inventoryGrid);
+            var kind = UiItemPanelClassifier.Classify(labels.ToArray(), left, top, width, height, rects.Count, winW, winH, inventoryGrid, stashWindow);
             if (kind == UiItemPanelKind.Unknown) continue;
+            var hasGrid = TryUiElementRect(grid,winW,winH,out var gx,out var gy,out var gridWidth,out var gridHeight);
             foreach (var r in rects)
             {
                 if (ct.IsCancellationRequested || watch.ElapsedMilliseconds >= 400 || result.Count >= maxSlots) { complete = false; break; }
@@ -128,19 +133,30 @@ public sealed partial class Poe2Live
                     var metadata = ReadMetadata(r.Item);
                     if (!metadata.StartsWith("Metadata/Items/", StringComparison.Ordinal)) continue;
                     var (rarity, art, identified, name) = ReadIdentityFromItem(r.Item);
-                    var stone = inspectWaystones && kind != UiItemPanelKind.Npc && IsWaystone(metadata, name);
+                    var stone = inspectWaystones && kind != UiItemPanelKind.Npc && (IsWaystone(metadata, name) || IsTablet(metadata));
                     if (!stone && !valuation && !inspectMods) continue;
                     var inspection = stone || (inspectMods && kind != UiItemPanelKind.Inventory)
                         ? InspectItem(r.Item, identified) : null;
                     var mods = inspection?.Affixes.Select(a => new ItemModInfo(a.Id, a.Values,
-                        ItemModTranslator.Shared.RenderMod(a.Id, a.Values))).ToArray() ?? [];
+                        ItemModTranslator.Shared.RenderMod(a.Id, a.Values), a.Kind)).ToArray() ?? [];
                     var stack = 1;
                     if (valuation && ResolveComponent(r.Item, "Stack") is var stackComp && stackComp != 0 &&
                         _reader.TryReadStruct<int>(stackComp + Poe2.StackComponent.Count, out var count) && count > 0) stack = count;
-                    details = new ItemDetails(r.Item, rarity, identified, metadata, name, inspection?.SocketCount ?? 0, mods, art, stack);
+                    bool? corrupted = null;
+                    if (stone && ResolveComponent(r.Item, "Base") is var itemBase && itemBase != 0 &&
+                        _reader.TryReadStruct<byte>(itemBase + Poe2.BaseComponent.CorruptionFlags, out var flags))
+                        corrupted = (flags & 1) != 0;
+                    details = new ItemDetails(r.Item, rarity, identified, metadata, name, inspection?.SocketCount ?? 0, mods, art, stack, inspection?.ItemLevel, corrupted, inspection?.Complete ?? false);
                     itemCache[r.Item] = details;
                 }
-                result.Add(new UiItemSlot(kind, r.Element, details, r.X, r.Y, r.W, r.H, inViewport));
+                int? column=null, row=null;
+                if (hasGrid && r.X>=gx-2 && r.Y>=gy-2 && r.X+r.W<=gx+gridWidth+2 && r.Y+r.H<=gy+gridHeight+2 &&
+                    Math.Abs(r.W-r.H)<2 && r.W>2 && r.H>2)
+                {
+                    column=1+(int)Math.Round((r.X-gx)/r.W);
+                    row=1+(int)Math.Round((r.Y-gy)/r.H);
+                }
+                result.Add(new UiItemSlot(kind, r.Element, details, r.X, r.Y, r.W, r.H, inViewport,column,row));
             }
         }
         return new(result, complete);
@@ -173,7 +189,7 @@ public sealed partial class Poe2Live
         if (el == 0 || item == 0 || Ptr(el + Poe2.UiElement.Self) != el ||
             (Ptr(el + Poe2.Ritual.TileSlotItem) != item && Ptr(el + Poe2.Ritual.AlternateTileSlotItem) != item)) return false;
         var cur = el;
-        for (var depth = 0; cur != 0 && depth < 16; depth++)
+        for (var depth = 0; cur != 0 && depth < 24; depth++)
         {
             if (!IsVisible(cur)) return false;
             var parent = Ptr(cur + Poe2.UiElement.Parent);
